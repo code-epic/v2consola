@@ -382,6 +382,31 @@ export interface AccesoUsuarioResumen {
   ultimo_acceso: string;
 }
 
+export interface ProcesoBackupInfo {
+  id: string;
+  driver: string;
+  db: string;
+  coleccion?: string;
+  modo: string;
+  archivo: string;
+  estado: "en_proceso" | "completado" | "error" | string;
+  usuario: string;
+  inicio: string;
+  fin?: string;
+  duracion_seg: number;
+  tamano_bytes: number;
+  tamano_humano: string;
+  error?: string;
+}
+
+export interface ArchivoBackupInfo {
+  nombre: string;
+  extension: string;
+  tamano_bytes: number;
+  tamano_humano: string;
+  fecha: string;
+}
+
 export interface EjecucionHistorialInfo {
   id: string;
   usuario: string;
@@ -781,6 +806,46 @@ export class ApiService {
   }
 
   /**
+   * Lista los respaldos disponibles en system.BackupDir y los procesos de respaldo/restauración
+   * Endpoint Go: GET /v1/api/db/backups (ExecPipeBackupsList)
+   */
+  GetDbBackups(): Observable<{
+    directorio?: string;
+    procesos?: ProcesoBackupInfo[];
+    descargas?: ArchivoBackupInfo[];
+  }> {
+    const url = this.URL + "db/backups";
+    return this.http.get<any>(url, this.httpOptions);
+  }
+
+  /**
+   * Elimina un archivo de respaldo puntual de system.BackupDir
+   * Endpoint Go: DELETE /v1/api/db/backups/{file}
+   */
+  DeleteDbBackup(nombre: string): Observable<any> {
+    const url = `${this.URL}db/backups/${encodeURIComponent(nombre)}`;
+    return this.http.delete<any>(url, this.httpOptions);
+  }
+
+  /**
+   * Elimina uno, varios o limpia respaldos de system.BackupDir según payload JSON
+   * Endpoint Go: POST /v1/api/db/backups (ExecPipeBackupsDelete)
+   * Payload soportado:
+   * - { archivo: "nombre.zip" }
+   * - { archivos: ["a.zip", "b.zip"] }
+   * - { todos: true, tipo?: "mongo" | "mysql" | "postgres" }
+   */
+  DeleteDbBackupsBatch(payload: {
+    archivo?: string;
+    archivos?: string[];
+    todos?: boolean;
+    tipo?: "mongo" | "mysql" | "postgres" | "";
+  }): Observable<any> {
+    const url = `${this.URL}db/backups`;
+    return this.http.post<any>(url, payload, this.httpOptions);
+  }
+
+  /**
    * @param tipo png | base64
    * @returns QR
    */
@@ -996,5 +1061,25 @@ export class ApiService {
   ): Observable<any> {
     const url = `${this._resolveUrl(`recognition/tools/${encodeURIComponent(nombre)}/usage`)}?limite=${limite}`;
     return this.http.get<any>(url, this.httpOptions);
+  }
+
+  /**
+   * Detiene de forma segura un PID perteneciente a un binario de ./bin
+   * Endpoint Go: POST/DELETE recognition/tools/{nombre}/kill/{pid}
+   */
+  KillRecognitionToolPid(
+    nombre: string,
+    pid: number,
+    options?: { forzar?: boolean; senal?: "SIGTERM" | "SIGKILL" },
+  ): Observable<any> {
+    const url = this._resolveUrl(
+      `recognition/tools/${encodeURIComponent(nombre)}/kill/${encodeURIComponent(String(pid))}`,
+    );
+    const forzar = Boolean(options?.forzar || options?.senal === "SIGKILL");
+    const body = {
+      forzar,
+      senal: forzar ? "SIGKILL" : (options?.senal || "SIGTERM"),
+    };
+    return this.http.post<any>(url, body, this.httpOptions);
   }
 }

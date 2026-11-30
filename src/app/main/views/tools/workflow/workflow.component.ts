@@ -1502,11 +1502,11 @@ export class WorkflowComponent implements OnInit, OnDestroy {
       return { width: 900, height: 320, swimlanes: [], places: [], transitions: [], edges: [] };
     }
 
-    const COL_W = 212;
-    const COL_GAP = 124;
-    const PAD_X = 28;
-    const LANE_TOP = 18;
-    const HEADER_H = 38;
+    const COL_W = 248;
+    const COL_GAP = 0;
+    const PAD_X = 20;
+    const LANE_TOP = 16;
+    const HEADER_H = 40;
     const ROW_H = 136;
     const R = 22;
 
@@ -1875,7 +1875,7 @@ export class WorkflowComponent implements OnInit, OnDestroy {
         const fromLane = swimlanes[fromMeta.colIdx];
         const startX = goLeft ? from.cx - R - 2 : from.cx + R + 2;
         const startY = from.cy + 4;
-        const gutterX = goLeft ? fromLane.x - 24 - rejectSlot * 10 : fromLane.x + fromLane.width + 24 + rejectSlot * 10;
+        const gutterX = goLeft ? fromLane.x + 14 + rejectSlot * 10 : fromLane.x + fromLane.width - 14 - rejectSlot * 10;
         const endX = goLeft ? to.cx + R + 6 : to.cx - R - 6;
         const endY = to.cy + 6;
         const curveY = Math.max(maxBottomY - 12, Math.max(startY, endY) + 52) + rejectSlot * 30;

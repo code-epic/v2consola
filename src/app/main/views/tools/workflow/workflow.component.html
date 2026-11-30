@@ -1073,29 +1073,44 @@
                                   </filter>
                                 </defs>
 
-                                <!-- 1. Swimlanes / Segmentos por Estado -->
-                                @for (lane of petriDiagram.swimlanes; track lane.estadoId) {
-                                  <g class="petri-lane" [ngClass]="lane.role.toLowerCase()">
+                                <!-- 1. Swimlanes / Carriles Unidos (Estilo Diagrama de Actividad UML) -->
+                                @for (lane of petriDiagram.swimlanes; track lane.estadoId; let i = $index) {
+                                  <g class="petri-lane" [ngClass]="lane.role.toLowerCase()" [class.lane-alt]="i % 2 === 1">
                                     <rect
                                       [attr.x]="lane.x"
                                       [attr.y]="lane.y"
                                       [attr.width]="lane.width"
                                       [attr.height]="lane.height"
-                                      rx="14"
+                                      rx="0"
                                       class="lane-bg" />
                                     <rect
                                       [attr.x]="lane.x"
                                       [attr.y]="lane.y"
                                       [attr.width]="lane.width"
                                       height="40"
-                                      rx="14"
+                                      rx="0"
                                       class="lane-header" />
-                                    <text [attr.x]="lane.x + 14" [attr.y]="lane.y + 25" class="lane-id">#{{ lane.estadoId }}</text>
-                                    <text [attr.x]="lane.x + 42" [attr.y]="lane.y + 25" class="lane-title">{{ lane.area }}</text>
+                                    <line
+                                      [attr.x1]="lane.x"
+                                      [attr.y1]="lane.y + 40"
+                                      [attr.x2]="lane.x + lane.width"
+                                      [attr.y2]="lane.y + 40"
+                                      class="lane-header-line" />
+                                    <text [attr.x]="lane.x + 12" [attr.y]="lane.y + 25" class="lane-id">#{{ lane.estadoId }}</text>
+                                    <text [attr.x]="lane.x + 38" [attr.y]="lane.y + 25" class="lane-title">{{ lane.area }}</text>
                                   </g>
                                 }
+                                @if (petriDiagram.swimlanes.length > 0) {
+                                  <rect
+                                    [attr.x]="petriDiagram.swimlanes[0].x"
+                                    [attr.y]="petriDiagram.swimlanes[0].y"
+                                    [attr.width]="petriDiagram.swimlanes.length * petriDiagram.swimlanes[0].width"
+                                    [attr.height]="petriDiagram.swimlanes[0].height"
+                                    rx="10"
+                                    class="petri-board-frame" />
+                                }
 
-                                <!-- 2. Arcos / Aristas Bézier (SI, NO, LOOP) -->
+                                <!-- 2. Arcos / Aristas Bézier (SI, NO, LOOP) con Flujo Animado -->
                                 @for (edge of petriDiagram.edges; track edge.id) {
                                   @if (edge.kind !== 'LOOP' || showSelfLoops) {
                                     <g class="petri-edge-group" [ngClass]="edge.kind.toLowerCase()">
@@ -1106,6 +1121,12 @@
                                         class="petri-arc"
                                         [ngClass]="edge.kind.toLowerCase()"
                                         [attr.marker-end]="edge.kind === 'SI' ? 'url(#arrow-si)' : (edge.kind === 'NO' ? 'url(#arrow-no)' : 'url(#arrow-loop)')" />
+                                      @if (edge.kind === 'SI') {
+                                        <path
+                                          [attr.d]="edge.path"
+                                          fill="none"
+                                          class="petri-arc-flow si" />
+                                      }
                                       @if (edge.label) {
                                         <text
                                           [attr.x]="edge.labelX"
@@ -1141,10 +1162,19 @@
                                   </g>
                                 }
 
-                                <!-- 4. Lugares / Places (Círculos MEF con Token Inicial) -->
+                                <!-- 4. Lugares / Places (Círculos MEF con Token Inicial y Ficha Final Animados) -->
                                 @for (pl of petriDiagram.places; track pl.key) {
                                   <g class="petri-place-group" [ngClass]="pl.role.toLowerCase()" filter="url(#petri-shadow)">
                                     <title>#{{ pl.estadoId }} {{ pl.area }} · {{ pl.estatus }} ({{ pl.role }})</title>
+                                    @if (pl.role === 'INICIAL' || pl.role === 'FINAL') {
+                                      <circle
+                                        [attr.cx]="pl.cx"
+                                        [attr.cy]="pl.cy"
+                                        [attr.r]="pl.r"
+                                        fill="none"
+                                        class="petri-pulse-ring"
+                                        [ngClass]="pl.role === 'INICIAL' ? 'inicio' : 'fin'" />
+                                    }
                                     <circle
                                       [attr.cx]="pl.cx"
                                       [attr.cy]="pl.cy"

@@ -83,7 +83,21 @@
               <div class="rt-mini-card">
                 <div class="rt-mc-row">
                   <strong class="mono">PID {{ p.pid }}</strong>
-                  <span class="rt-pill-ok">{{ p.estado }}</span>
+                  <div class="d-flex align-items-center" style="gap: 6px;">
+                    <span class="rt-pill-ok">{{ p.estado }}</span>
+                    <button type="button"
+                      class="btn btn-outline-danger d-inline-flex align-items-center justify-content-center"
+                      style="width: 24px; height: 24px; padding: 0; border-radius: 6px;"
+                      [disabled]="killingPid === p.pid"
+                      [title]="'Detener PID ' + p.pid + ' (' + selectedTool.nombre + ')'"
+                      (click)="detenerProcesoPid(p)">
+                      @if (killingPid === p.pid) {
+                        <span class="spinner-border spinner-border-sm" style="width: 10px; height: 10px;" role="status"></span>
+                      } @else {
+                        <span [data-feather]="'power'" [inner]="true" [size]="'12'"></span>
+                      }
+                    </button>
+                  </div>
                 </div>
                 <div class="rt-mc-meta">
                   <span>Usuario: {{ p.usuario_so }}</span>

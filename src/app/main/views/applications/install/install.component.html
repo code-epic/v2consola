@@ -10,7 +10,7 @@
           <div id="stepper1" class="bs-stepper horizontal-wizard-example">
             <div class="bs-stepper-header">
               <div class="step" data-target="#account-details">
-                <button class="step-trigger">
+                <button type="button" class="step-trigger">
                   <span class="bs-stepper-box">1</span>
                   <span class="bs-stepper-label">
                     <span class="bs-stepper-title">Registrar</span>
@@ -20,7 +20,7 @@
               </div>
               <div class="line"><i data-feather="chevron-right" class="font-medium-2"></i></div>
               <div class="step" data-target="#personal-info">
-                <button class="step-trigger">
+                <button type="button" class="step-trigger">
                   <span class="bs-stepper-box">2</span>
                   <span class="bs-stepper-label">
                     <span class="bs-stepper-title">Conexiones</span>
@@ -549,12 +549,21 @@
                             [formControl]="driverCtrl"
                             (change)="onDriverChange($event)"
                             bindLabel="name"
+                            groupBy="groupLabel"
                             name="driver"
                             id="driver"
                             [readonly]="!bDescarga || isRestoring"
-                            placeholder="Seleccione driver de base de datos..."
+                            placeholder="Seleccione driver de base de datos o MongoDB..."
                             [class.error]="accountDetailsForm.submitted && driverCtrl.invalid">
                             
+                            <!-- Custom Group Header Template -->
+                            <ng-template ng-optgroup-tmp let-item="item">
+                              <div class="d-flex align-items-center justify-content-between py-25 px-25"
+                                   style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #5b4c91;">
+                                <span>{{ item.groupLabel }}</span>
+                              </div>
+                            </ng-template>
+
                             <!-- Custom Option Template -->
                             <ng-template ng-option-tmp let-item="item">
                               <div class="driver-option-item d-flex align-items-center justify-content-between py-25">
@@ -597,6 +606,25 @@
                           <div class="pastel-error-hint">
                             <span [data-feather]="'alert-circle'" [size]="12" class="mr-25"></span>
                             ¡Este campo es requerido!
+                          </div>
+                        }
+
+                        <!-- Acceso rápido a conexiones MongoDB (NoSQL) -->
+                        @if (mongoDrivers.length > 0 && bDescarga && !isRestoring) {
+                          <div class="d-flex align-items-center flex-wrap mt-75" style="gap: 6px;">
+                            <span class="font-small-1 font-weight-bold text-muted mr-25">Acceso MongoDB:</span>
+                            @for (m of mongoDrivers; track m.id) {
+                              <button type="button"
+                                class="btn btn-sm d-inline-flex align-items-center"
+                                [ngClass]="(driver?.id || driverCtrl.value?.id) === m.id ? 'btn-primary' : 'btn-outline-primary'"
+                                style="padding: 0.2rem 0.55rem; font-size: 0.73rem; gap: 5px; border-radius: 7px;"
+                                [title]="m.descripcion + ' (' + m.basedatos + ')'"
+                                (click)="onDriverChange(m)">
+                                <img src="assets/images/icons/db/mongodb.svg" alt="MongoDB" style="width: 13px; height: 13px; object-fit: contain;" />
+                                <span>{{ m.id }}</span>
+                                <small style="opacity: 0.85;">· {{ m.basedatos }}</small>
+                              </button>
+                            }
                           </div>
                         }
                       </div>
@@ -882,6 +910,96 @@
                         </button>
                       }
                     </div>
+
+                    <!-- Historial de Respaldos Disponibles del Driver Seleccionado (GET /v1/api/db/backups) -->
+                    @if (isDriverSelected() && backupDescargasDriver.length > 0) {
+                      <div class="mt-2 pt-2 border-top">
+                        <div class="d-flex align-items-center justify-content-between flex-wrap mb-1">
+                          <div class="d-flex align-items-center">
+                            <span class="badge badge-light-primary mr-75 px-75 py-50">
+                              <i data-feather="hard-drive" class="mr-25"></i> Respaldos del Driver
+                            </span>
+                            <span class="font-small-2 text-muted">
+                              {{ backupDescargasDriver.length }} archivo(s) disponibles para <strong>{{ driver?.basedatos || driverCtrl.value?.basedatos }}</strong>
+                            </span>
+                          </div>
+                          <div class="d-flex align-items-center mt-50 mt-sm-0">
+                            @if (backupDescargasDriver.length > 8) {
+                              <button type="button" class="btn btn-sm btn-flat-primary mr-50"
+                                (click)="showAllBackups = !showAllBackups"
+                                [ngbTooltip]="showAllBackups ? 'Mostrar solo los 8 respaldos más recientes' : 'Mostrar el historial completo de respaldos de este driver'"
+                                placement="top" container="body">
+                                {{ showAllBackups ? 'Ver recientes' : 'Ver todos (' + backupDescargasDriver.length + ')' }}
+                              </button>
+                            }
+                            @if (backupDescargasDriver.length > 1) {
+                              <button type="button"
+                                class="backup-icon-action-btn backup-icon-danger mr-50"
+                                (click)="confirmarLimpiarRespaldosDriver()"
+                                [disabled]="isLoadingBackups"
+                                [ngbTooltip]="'Eliminar todos los respaldos de ' + (driver?.basedatos || driverCtrl.value?.basedatos || 'este driver') + ' (' + backupDescargasDriver.length + ')'"
+                                placement="top" container="body">
+                                <i [data-feather]="'trash-2'" [size]="15"></i>
+                              </button>
+                            }
+                            <button type="button"
+                              class="backup-icon-action-btn backup-icon-primary"
+                              (click)="cargarBackupsDisponibles()"
+                              [disabled]="isLoadingBackups"
+                              ngbTooltip="Actualizar listado de respaldos disponibles"
+                              placement="top" container="body">
+                              <i [data-feather]="'refresh-cw'" [size]="15" [class.spin-refresh]="isLoadingBackups"></i>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div class="table-responsive">
+                          <table class="table table-sm table-hover mb-0">
+                            <thead>
+                              <tr>
+                                <th>Archivo de Respaldo</th>
+                                <th>Tamaño</th>
+                                <th>Fecha</th>
+                                <th class="text-right">Acciones</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              @for (item of backupDescargasFiltradas; track item.nombre) {
+                                <tr>
+                                  <td class="font-small-3 font-weight-bold text-slate-matte">
+                                    <code>{{ item.nombre }}</code>
+                                  </td>
+                                  <td class="font-small-2 text-muted">
+                                    <span class="badge badge-light-secondary">{{ item.tamano_humano || '0 B' }}</span>
+                                  </td>
+                                  <td class="font-small-2 text-muted">
+                                    {{ item.fecha | date:'dd/MM/yyyy HH:mm:ss' }}
+                                  </td>
+                                  <td class="text-right">
+                                    <div class="d-inline-flex align-items-center">
+                                      <button type="button"
+                                        class="backup-icon-action-btn backup-icon-primary mr-50"
+                                        (click)="descargarArchivoRespaldo(item)"
+                                        [ngbTooltip]="'Descargar respaldo ' + item.nombre + ' (' + (item.tamano_humano || '0 B') + ')'"
+                                        placement="top" container="body">
+                                        <i [data-feather]="'download'" [size]="15"></i>
+                                      </button>
+                                      <button type="button"
+                                        class="backup-icon-action-btn backup-icon-danger"
+                                        (click)="confirmarEliminarRespaldo(item)"
+                                        [ngbTooltip]="'Eliminar respaldo ' + item.nombre + ' del servidor'"
+                                        placement="top" container="body">
+                                        <i [data-feather]="'trash-2'" [size]="15"></i>
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    }
                 </form>
               </div>
             </form>

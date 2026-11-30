@@ -914,5 +914,61 @@
   100% { left: 115%; }
 }
 
+/* Botones de icono elegantes para Respaldos del Driver */
+.backup-icon-action-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  &.backup-icon-primary {
+    background-color: #f4f2fb;
+    border-color: #dcd5f2;
+    color: #5b537d;
+
+    &:hover:not(:disabled) {
+      background-color: #6e5fa8;
+      border-color: #6e5fa8;
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+  }
+
+  &.backup-icon-danger {
+    background-color: #fef2f2;
+    border-color: #fecaca;
+    color: #b91c1c;
+
+    &:hover:not(:disabled) {
+      background-color: #dc2626;
+      border-color: #dc2626;
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+  }
+}
+
+.spin-refresh {
+  animation: sandraSpinIcon 0.9s linear infinite;
+}
+
+@keyframes sandraSpinIcon {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+
 
 

@@ -93,6 +93,18 @@ interface PerfilSave {
   Rol: Rol
 }
 
+export interface ProfileAppGroup {
+  key: string;
+  id?: any;
+  nombre: string;
+  version: string;
+  descripcion: string;
+  total: number;
+  activos: number;
+  inactivos: number;
+  perfiles: any[];
+}
+
 
 
 
@@ -150,24 +162,39 @@ export class ProfileComponent implements OnInit {
   perfilNombreCtrl = new FormControl('')
   perfilDescripcionCtrl = new FormControl('')
   searchValueCtrl = new FormControl('')
+  appSearchCtrl = new FormControl('')
 
   public selectedStatusFilter: string = 'all'; // 'all' | 'activos' | 'inactivos'
+  public profileViewStep: 'apps' | 'cases' = 'apps';
+  public casesDisplayMode: 'cards' | 'table' = 'table';
+  public selectedAppGroup: ProfileAppGroup | null = null;
+  public appGroups: ProfileAppGroup[] = [];
+  public filteredAppGroups: ProfileAppGroup[] = [];
+  public filteredAppCases: any[] = [];
 
   get totalPerfiles(): number {
     return this.tempPerfil ? this.tempPerfil.length : 0;
   }
 
   get totalActivos(): number {
-    return this.tempPerfil ? this.tempPerfil.filter(p => p.estatus == 1 || p.estatus === true || p.estatus === '1').length : 0;
+    return this.tempPerfil ? this.tempPerfil.filter(p => this.isPerfilActivo(p)).length : 0;
   }
 
   get totalInactivos(): number {
-    return this.tempPerfil ? this.tempPerfil.filter(p => p.estatus == 0 || p.estatus === false || p.estatus === '0').length : 0;
+    return this.tempPerfil ? this.tempPerfil.filter(p => !this.isPerfilActivo(p)).length : 0;
+  }
+
+  isPerfilActivo(p: any): boolean {
+    return p?.estatus == 1 || p?.estatus === true || p?.estatus === '1';
   }
 
   setStatusFilter(filter: string) {
     this.selectedStatusFilter = filter;
-    this.applyCombinedFilters();
+    if (this.profileViewStep === 'apps') {
+      this.applyAppGroupFilters();
+    } else {
+      this.applyCombinedFilters();
+    }
   }
 
   clearSearch() {
@@ -175,21 +202,176 @@ export class ProfileComponent implements OnInit {
     this.applyCombinedFilters();
   }
 
+  clearAppSearch() {
+    this.appSearchCtrl.setValue('');
+    this.applyAppGroupFilters();
+  }
+
   verTodos() {
     this.searchValueCtrl.setValue('');
+    this.appSearchCtrl.setValue('');
     this.selectedStatusFilter = 'all';
+    this.applyAppGroupFilters();
     this.applyCombinedFilters();
   }
 
   recargar() {
+    this.CargarListaAplicaciones();
     this.listarPerfiles();
+  }
+
+  openAppCases(group: ProfileAppGroup) {
+    this.selectedAppGroup = group;
+    this.profileViewStep = 'cases';
+    this.searchValueCtrl.setValue('', { emitEvent: false });
+    this.selectedStatusFilter = 'all';
+    this.applyCombinedFilters();
+    this.cdr.detectChanges();
+  }
+
+  backToAppGroups() {
+    this.selectedAppGroup = null;
+    this.profileViewStep = 'apps';
+    this.selectedStatusFilter = 'all';
+    this.applyAppGroupFilters();
+    if (this.active !== 1) {
+      this.active = 1;
+      if (this.navWithIcons) this.navWithIcons.select(1);
+    }
+    this.cdr.detectChanges();
+  }
+
+  setCasesDisplayMode(mode: 'cards' | 'table') {
+    this.casesDisplayMode = mode;
+    this.cdr.detectChanges();
+  }
+
+  nuevoPerfilParaApp(group?: ProfileAppGroup | null, event?: Event): void {
+    if (event) {
+      event.stopPropagation();
+    }
+    this.nuevoPerfil();
+    if (group?.id !== undefined && group?.id !== null && group?.id !== '') {
+      this.perfilAplicacionCtrl.setValue(group.id);
+    }
+  }
+
+  buildAppGroups(): void {
+    const groupMap = new Map<string, ProfileAppGroup>();
+
+    // 1. Sembrar catálogo desde lstAplicaciones (para enriquecer id, versión y descripción)
+    (this.lstAplicaciones || []).forEach((app: any) => {
+      const nombre = String(app?.nombre || app?.id || 'Sin Aplicación').trim();
+      const key = nombre.toLowerCase();
+      if (!groupMap.has(key)) {
+        groupMap.set(key, {
+          key,
+          id: app?.id,
+          nombre,
+          version: String(app?.version || app?.VERSION || '1.0'),
+          descripcion: String(app?.comentario || app?.descripcion || 'Aplicación corporativa registrada'),
+          total: 0,
+          activos: 0,
+          inactivos: 0,
+          perfiles: [],
+        });
+      }
+    });
+
+    // 2. Agrupar perfiles/casos estrictamente por el campo `aplicacion` (sin usar `llave`)
+    (this.tempPerfil || []).forEach((p: any) => {
+      const rawAppField =
+        p?.aplicacion && typeof p.aplicacion === 'object'
+          ? (p.aplicacion.nombre ?? p.aplicacion.id ?? '')
+          : (p?.aplicacion ?? '');
+      const appRaw = String(rawAppField).trim() || 'Sin Aplicación';
+      const key = appRaw.toLowerCase();
+      let grp = groupMap.get(key);
+      if (!grp) {
+        // Intentar cruzar por id o nombre con lstAplicaciones usando exclusivamente `aplicacion`
+        const matchedApp = (this.lstAplicaciones || []).find(
+          (a: any) =>
+            String(a?.id ?? '').trim() === appRaw ||
+            String(a?.nombre ?? '').trim().toLowerCase() === key,
+        );
+        const resolvedName = matchedApp ? String(matchedApp.nombre).trim() : appRaw;
+        const resolvedKey = resolvedName.toLowerCase();
+        grp = groupMap.get(resolvedKey);
+        if (!grp) {
+          grp = {
+            key: resolvedKey,
+            id: matchedApp?.id,
+            nombre: resolvedName,
+            version: String(matchedApp?.version || p?.version || '1.0'),
+            descripcion: String(matchedApp?.comentario || matchedApp?.descripcion || 'Perfiles y casos de autorización'),
+            total: 0,
+            activos: 0,
+            inactivos: 0,
+            perfiles: [],
+          };
+          groupMap.set(resolvedKey, grp);
+        }
+      }
+      grp.perfiles.push(p);
+      grp.total++;
+      if (this.isPerfilActivo(p)) grp.activos++;
+      else grp.inactivos++;
+    });
+
+    // Ordenar: primero aplicaciones con perfiles (descendente por cantidad, luego alfabético)
+    const groups = Array.from(groupMap.values()).sort((a, b) => {
+      if (a.total > 0 && b.total === 0) return -1;
+      if (a.total === 0 && b.total > 0) return 1;
+      if (b.total !== a.total) return b.total - a.total;
+      return a.nombre.localeCompare(b.nombre);
+    });
+
+    this.appGroups = groups;
+
+    // Re-sincronizar aplicación seleccionada si ya estaba abierta
+    if (this.selectedAppGroup) {
+      const refreshed = groups.find((g) => g.key === this.selectedAppGroup?.key) || null;
+      this.selectedAppGroup = refreshed;
+      if (!refreshed) {
+        this.profileViewStep = 'apps';
+      }
+    }
+
+    this.applyAppGroupFilters();
+    this.applyCombinedFilters();
+  }
+
+  applyAppGroupFilters(): void {
+    const val = (this.appSearchCtrl.value || '').toLowerCase().trim();
+    const statusFilter = this.selectedStatusFilter;
+
+    this.filteredAppGroups = (this.appGroups || []).filter((g) => {
+      if (statusFilter === 'activos' && g.activos === 0) return false;
+      if (statusFilter === 'inactivos' && g.inactivos === 0) return false;
+
+      if (val) {
+        const matchApp =
+          g.nombre.toLowerCase().includes(val) ||
+          g.descripcion.toLowerCase().includes(val) ||
+          g.version.toLowerCase().includes(val);
+        const matchCase = g.perfiles.some(
+          (p: any) =>
+            (p?.nombre || '').toLowerCase().includes(val) ||
+            (p?.descripcion || '').toLowerCase().includes(val) ||
+            (p?.llave || '').toLowerCase().includes(val),
+        );
+        return matchApp || matchCase;
+      }
+      return true;
+    });
   }
 
   applyCombinedFilters() {
     const val = (this.searchValueCtrl.value || '').toLowerCase().trim();
     const statusFilter = this.selectedStatusFilter;
+    const sourceList = this.selectedAppGroup ? this.selectedAppGroup.perfiles : (this.tempPerfil || []);
 
-    const filtered = (this.tempPerfil || []).filter(d => {
+    const filtered = sourceList.filter(d => {
       // 1. Live search filter
       if (val) {
         const nombre = (d.nombre || '').toLowerCase();
@@ -204,16 +386,15 @@ export class ProfileComponent implements OnInit {
 
       // 2. Status filter
       if (statusFilter === 'activos') {
-        const isActive = d.estatus == 1 || d.estatus === true || d.estatus === '1';
-        if (!isActive) return false;
+        if (!this.isPerfilActivo(d)) return false;
       } else if (statusFilter === 'inactivos') {
-        const isInactive = d.estatus == 0 || d.estatus === false || d.estatus === '0';
-        if (!isInactive) return false;
+        if (this.isPerfilActivo(d)) return false;
       }
 
       return true;
     });
 
+    this.filteredAppCases = filtered;
     this.lstPerfil = filtered;
     this.page = 1;
     if (this.table) {
@@ -371,6 +552,7 @@ export class ProfileComponent implements OnInit {
           e.name = `${e.id}  (${e.nombre})`
           return e
         })
+        this.buildAppGroups();
         this.cdr.detectChanges();
       },
       (error) => {
@@ -402,7 +584,7 @@ export class ProfileComponent implements OnInit {
           });
           this.lstPerfil = data
           this.tempPerfil = data
-          this.applyCombinedFilters();
+          this.buildAppGroups();
         }
         this._isLoading.set(false);
         this.cdr.detectChanges();

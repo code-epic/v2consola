@@ -319,6 +319,7 @@
                               <th>Tiempo</th>
                               <th>Estado</th>
                               <th>Comando</th>
+                              <th class="text-center">Acción</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -336,6 +337,20 @@
                                 </td>
                                 <td><span class="perm-tag">{{ p.estado }}</span></td>
                                 <td class="cmd-cell" [title]="p.comando">{{ p.comando }}</td>
+                                <td class="text-center">
+                                  <button type="button"
+                                    class="btn btn-outline-danger d-inline-flex align-items-center justify-content-center"
+                                    style="width: 30px; height: 30px; padding: 0; border-radius: 7px;"
+                                    [disabled]="killingPid === p.pid"
+                                    [title]="'Detener PID ' + p.pid + ' (' + selectedTool.nombre + ')'"
+                                    (click)="detenerProcesoPid(p)">
+                                    @if (killingPid === p.pid) {
+                                      <span class="spinner-border spinner-border-sm" style="width: 12px; height: 12px;" role="status"></span>
+                                    } @else {
+                                      <span [data-feather]="'power'" [inner]="true" [size]="'14'"></span>
+                                    }
+                                  </button>
+                                </td>
                               </tr>
                             }
                           </tbody>

@@ -43,16 +43,11 @@ export class FeatherIconDirective implements OnChanges {
       height: this.size
     });
 
-    // Set SVG
-    if (this.inner || !this._nativeElement.parentNode) {
-      this._nativeElement.innerHTML = svg;
-    } else {
-      try {
-        this._nativeElement.outerHTML = svg;
-      } catch (e) {
-        // Fallback to innerHTML if outerHTML fails
-        this._nativeElement.innerHTML = svg;
-      }
-    }
+    // Set SVG inside the host element so Angular's DOM references (ViewContainerRef / @if / @for anchors) are never detached
+    this._nativeElement.innerHTML = svg;
+    this._nativeElement.style.display = 'inline-flex';
+    this._nativeElement.style.alignItems = 'center';
+    this._nativeElement.style.justifyContent = 'center';
+    this._nativeElement.style.lineHeight = '1';
   }
 }

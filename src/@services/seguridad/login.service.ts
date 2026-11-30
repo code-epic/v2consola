@@ -329,9 +329,13 @@ export class LoginService {
 
   private clearLocalStoragePreservingRemember(): void {
     const rememberedUser = localStorage.getItem("sandra_remember_user");
+    const savedUserId = localStorage.getItem("userId");
     localStorage.clear();
     if (rememberedUser) {
       localStorage.setItem("sandra_remember_user", rememberedUser);
+    }
+    if (savedUserId) {
+      localStorage.setItem("userId", savedUserId);
     }
   }
 

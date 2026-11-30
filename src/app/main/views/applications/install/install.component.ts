@@ -1,10 +1,10 @@
-import { Component, OnInit, OnDestroy, ViewEncapsulation, ViewChild, ChangeDetectorRef } from '@angular/core';
-import { Subject } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { Component, OnInit, AfterViewInit, OnDestroy, ViewEncapsulation, ViewChild, ChangeDetectorRef } from '@angular/core';
+import { Subject, forkJoin, of } from 'rxjs';
+import { takeUntil, catchError } from 'rxjs/operators';
 
 import { FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { ApiService, IAPICore } from '@services/apicore/api.service';
+import { ApiService, IAPICore, ProcesoBackupInfo, ArchivoBackupInfo } from '@services/apicore/api.service';
 import { NgbModal, NgbModalConfig, ModalDismissReasons, NgbModule } from '@ng-bootstrap/ng-bootstrap';
 import { SSB_IAplicacion } from '@services/applications/install.service';
 import Stepper from 'bs-stepper';
@@ -40,7 +40,7 @@ import { ContentHeaderComponent } from 'app/layout/components/content-header/con
 ]
 })
 
-export class InstallComponent implements OnInit, OnDestroy {
+export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
   private _unsubscribeAll = new Subject<void>();
   private _backupTimer: any = null;
   public isRestoring: boolean = false;
@@ -250,6 +250,13 @@ export class InstallComponent implements OnInit, OnDestroy {
   public bDescarga = true
   public bRestaurar = true
 
+  // Listado de respaldos y procesos (GET /v1/api/db/backups)
+  public backupDirectorio: string = '';
+  public backupProcesos: ProcesoBackupInfo[] = [];
+  public backupDescargas: ArchivoBackupInfo[] = [];
+  public isLoadingBackups: boolean = false;
+  public showAllBackups: boolean = false;
+
 
 
   constructor(
@@ -263,12 +270,7 @@ export class InstallComponent implements OnInit, OnDestroy {
     private cdr: ChangeDetectorRef
   ) { }
 
-  async ngOnInit() {
-    await this.ListarHostname();
-    await this.CargarListaConexiones();
-    await this.lstAplicaciones();
-    this.horizontalWizardStepper = new Stepper(document.querySelector('#stepper1'), {});
-
+  ngOnInit(): void {
     this.contentHeader = {
       headerTitle: 'Aplicaciones',
       actionButton: true,
@@ -290,7 +292,13 @@ export class InstallComponent implements OnInit, OnDestroy {
           }
         ]
       }
-    }
+    };
+
+    this.initStepperSafely();
+    this.ListarHostname();
+    this.CargarListaConexiones();
+    this.lstAplicaciones();
+    this.cargarBackupsDisponibles();
 
     this.mensajeService.progreso$
       .pipe(takeUntil(this._unsubscribeAll))
@@ -366,6 +374,24 @@ export class InstallComponent implements OnInit, OnDestroy {
       });
   }
 
+  ngAfterViewInit(): void {
+    this.initStepperSafely();
+  }
+
+  private initStepperSafely(): void {
+    if (this.horizontalWizardStepper) {
+      return;
+    }
+    const stepperEl = document.querySelector('#stepper1');
+    if (stepperEl) {
+      try {
+        this.horizontalWizardStepper = new Stepper(stepperEl, {});
+      } catch (e) {
+        console.warn('[InstallComponent] No se pudo inicializar bs-stepper:', e);
+      }
+    }
+  }
+
   ngOnDestroy(): void {
     this.detenerTimerRespaldo();
     this._unsubscribeAll.next();
@@ -396,6 +422,7 @@ export class InstallComponent implements OnInit, OnDestroy {
     this.restoreProgress = 0;
     this.operationMode = 'idle';
     this.backupPhase = 'idle';
+    this.cargarBackupsDisponibles();
     if (exito) {
       const msg = wasRestore
         ? 'Ciclo de restauración de base de datos completado con éxito'
@@ -403,6 +430,160 @@ export class InstallComponent implements OnInit, OnDestroy {
       this.utilservice.AlertMini('top-end', 'success', msg, 3000);
     }
     this.cdr.detectChanges();
+  }
+
+  public cargarBackupsDisponibles(): void {
+    this.isLoadingBackups = true;
+    this.apiService.GetDbBackups().subscribe({
+      next: (res) => {
+        this.isLoadingBackups = false;
+        this.backupDirectorio = res?.directorio || '';
+        this.backupProcesos = Array.isArray(res?.procesos) ? res.procesos : [];
+        this.backupDescargas = Array.isArray(res?.descargas) ? res.descargas : [];
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.isLoadingBackups = false;
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  public get backupDescargasDriver(): ArchivoBackupInfo[] {
+    if (!this.isDriverSelected() || !Array.isArray(this.backupDescargas) || this.backupDescargas.length === 0) {
+      return [];
+    }
+    const d = this.driver || this.driverCtrl.value;
+    const dbName = String(d?.basedatos || '').trim().toLowerCase();
+    if (!dbName || dbName === 'n/a') {
+      return [];
+    }
+    return this.backupDescargas.filter((item) => {
+      const nombre = String(item?.nombre || '').toLowerCase();
+      return nombre.startsWith(dbName + '_');
+    });
+  }
+
+  public get backupDescargasFiltradas(): ArchivoBackupInfo[] {
+    const list = this.backupDescargasDriver;
+    if (this.showAllBackups) {
+      return list;
+    }
+    return list.slice(0, 8);
+  }
+
+  public descargarArchivoRespaldo(archivo: ArchivoBackupInfo | string): void {
+    const fileName = typeof archivo === 'string' ? archivo : archivo?.nombre;
+    if (!fileName) return;
+    this.apiService.DwsCdn(
+      'bck-export/' + fileName,
+      'application/zip',
+      fileName,
+      () => {
+        this.utilservice.AlertMini('top-end', 'success', `Descargando ${fileName}`, 2500);
+      }
+    );
+  }
+
+  public confirmarEliminarRespaldo(archivo: ArchivoBackupInfo): void {
+    const fileName = archivo?.nombre;
+    if (!fileName) return;
+
+    Swal.fire({
+      title: '¿Eliminar respaldo?',
+      html: `¿Está seguro de que desea eliminar permanentemente el archivo <code>${fileName}</code>?`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar',
+      customClass: {
+        confirmButton: 'btn btn-danger',
+        cancelButton: 'btn btn-outline-secondary ml-1',
+      },
+      buttonsStyling: false,
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+
+      this.apiService.DeleteDbBackup(fileName).subscribe({
+        next: (res: any) => {
+          if (Array.isArray(res?.descargas)) {
+            this.backupDescargas = res.descargas;
+          } else {
+            this.backupDescargas = this.backupDescargas.filter((x) => x.nombre !== fileName);
+          }
+          this.utilservice.AlertMini('top-end', 'success', `Respaldo ${fileName} eliminado`, 2500);
+          this.cdr.detectChanges();
+        },
+        error: () => {
+          // Respaldo mediante POST /v1/api/db/backups con {"archivo": fileName}
+          this.apiService.DeleteDbBackupsBatch({ archivo: fileName }).subscribe({
+            next: (resBatch: any) => {
+              if (Array.isArray(resBatch?.descargas)) {
+                this.backupDescargas = resBatch.descargas;
+              } else {
+                this.backupDescargas = this.backupDescargas.filter((x) => x.nombre !== fileName);
+              }
+              this.utilservice.AlertMini('top-end', 'success', `Respaldo ${fileName} eliminado`, 2500);
+              this.cdr.detectChanges();
+            },
+            error: (err) => {
+              const msg =
+                err?.error?.msj ||
+                err?.error?.message ||
+                (typeof err?.error === 'string' ? err.error : '') ||
+                'No se pudo eliminar el archivo de respaldo en el servidor.';
+              this.utilservice.AlertMini('top-end', 'error', msg, 4000);
+            }
+          });
+        }
+      });
+    });
+  }
+
+  public confirmarLimpiarRespaldosDriver(): void {
+    const lista = this.backupDescargasDriver;
+    if (!lista || lista.length === 0) return;
+
+    const d = this.driver || this.driverCtrl.value;
+    const dbName = d?.basedatos || 'este driver';
+    const nombres = lista.map((item) => item.nombre);
+
+    Swal.fire({
+      title: '¿Limpiar respaldos del driver?',
+      html: `Se eliminarán permanentemente los <strong>${nombres.length}</strong> archivo(s) de respaldo asociados a <code>${dbName}</code>.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: `Sí, eliminar (${nombres.length})`,
+      cancelButtonText: 'Cancelar',
+      customClass: {
+        confirmButton: 'btn btn-danger',
+        cancelButton: 'btn btn-outline-secondary ml-1',
+      },
+      buttonsStyling: false,
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+
+      this.apiService.DeleteDbBackupsBatch({ archivos: nombres }).subscribe({
+        next: (res: any) => {
+          if (Array.isArray(res?.descargas)) {
+            this.backupDescargas = res.descargas;
+          } else {
+            const setEliminados = new Set(nombres);
+            this.backupDescargas = this.backupDescargas.filter((x) => !setEliminados.has(x.nombre));
+          }
+          this.utilservice.AlertMini('top-end', 'success', `Se eliminaron ${nombres.length} respaldo(s) de ${dbName}`, 3000);
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          const msg =
+            err?.error?.msj ||
+            err?.error?.message ||
+            (typeof err?.error === 'string' ? err.error : '') ||
+            'No se pudieron eliminar los respaldos seleccionados.';
+          this.utilservice.AlertMini('top-end', 'error', msg, 4000);
+        }
+      });
+    });
   }
 
   async ListarHostname() {
@@ -450,61 +631,246 @@ export class InstallComponent implements OnInit, OnDestroy {
   }
 
 
+  public mongoDrivers: any[] = [];
+
+  public isSelectedDriverMongo(): boolean {
+    const d = this.driver || this.driverCtrl.value;
+    if (!d) return false;
+    return this.isMongoDriver(d);
+  }
+
+  /**
+   * Registra o sincroniza el driver principal MGDBA en la colección general `sys-drivers` de Sandra
+   * para que `cargarDatosDeConexion("MGDBA")` en el backend Go lo encuentre igual que MySQL y Postgres.
+   */
+  private asegurarMgdbaEnColeccionSistema(appName: string, existingDoc?: any): any {
+    const principalMongoId = environment.driver?.PRINCIPAL || 'MGDBA';
+    const dbName = existingDoc?.basedatos || environment.driver?.DATA_BASE || environment.BD || 'code-epic';
+    const targetAppName = appName || environment.ID || 'sandra.app.consola';
+
+    const payload = {
+      id: principalMongoId,
+      driver: 'mongodb',
+      basedatos: dbName,
+      host: existingDoc?.host || 'localhost',
+      puerto: existingDoc?.puerto ? String(existingDoc.puerto) : '27017',
+      usuario: existingDoc?.usuario || '',
+      clave: existingDoc?.clave || '',
+      url: existingDoc?.url || '',
+      protocolo: existingDoc?.protocolo || 'mongodb',
+      descripcion: existingDoc?.descripcion || 'Sandra Server MongoDB (Consola)',
+      aplicacion: existingDoc?.aplicacion || targetAppName,
+      estatus: existingDoc?.estatus !== undefined ? existingDoc.estatus : true,
+    };
+
+    const needsPersist =
+      !existingDoc ||
+      String(existingDoc.driver || '').toLowerCase() !== 'mongodb' ||
+      !existingDoc.basedatos ||
+      !existingDoc.aplicacion;
+
+    if (needsPersist) {
+      const obj = {
+        coleccion: environment.colecciones.SYS_DRIVERS,
+        objeto: payload,
+        donde: JSON.stringify({ id: principalMongoId }),
+        driver: principalMongoId,
+        upsert: true,
+      };
+      this.apiService.ExecColeccion(obj).subscribe({
+        next: () => {
+          console.info('[InstallComponent] Driver MGDBA sincronizado en colección sys-drivers:', payload);
+        },
+        error: (err) => {
+          console.warn('[InstallComponent] No se pudo sincronizar MGDBA en sys-drivers:', err);
+        },
+      });
+    }
+
+    return payload;
+  }
+
+  private isMongoDriver(item: any): boolean {
+    const raw = `${item?.driver || ''} ${item?.id || ''} ${item?.descripcion || ''}`.toLowerCase();
+    return raw.includes('mongo') || String(item?.id || '').toUpperCase() === 'MGDBA';
+  }
+
+  private normalizeDriverEntry(e: any, groupLabel: string): any {
+    const driverType = String(e?.driver || (String(e?.id || '').toUpperCase() === 'MGDBA' ? 'mongodb' : '')).trim();
+    const descripcion = String(e?.descripcion || e?.name || e?.id || 'Conexión').trim();
+    const basedatos = String(e?.basedatos || (driverType.toLowerCase().includes('mongo') ? 'sandra' : 'N/A')).trim();
+    return {
+      ...e,
+      driver: driverType || 'database',
+      descripcion,
+      basedatos,
+      groupLabel,
+      name: `${this.seleccionarTipoDriver(driverType)}: ${descripcion} (${basedatos})`,
+    };
+  }
+
   CargarDrivers() {
-    this.xAPI = {} as IAPICore;
-    this.xAPI.funcion = environment.functions.LISTAR_DRIVERS_APLICACION;
-    this.xAPI.parametros = this.iApp.nombre || '';
-    this.drivers = [];
-    this.apiService.Ejecutar(this.xAPI).subscribe({
-      next: (datax) => {
-        if (Array.isArray(datax)) {
-          this.drivers = datax.map((e) => {
-            e.name = this.seleccionarTipoDriver(e.driver) + ": " + e.descripcion + " (" + e.basedatos + ")";
-            return e;
-          });
-          // Si ya había un driver seleccionado, re-sincronizar el objeto
-          if (this.driver) {
-            const currentId = this.driver?.id ?? this.driver;
-            const found = this.drivers.find(d => d.id === currentId);
-            if (found) {
-              this.driver = found;
-              this.driverCtrl.setValue(found, { emitEvent: false });
-            }
-          } else if (this.drivers.length === 1) {
-            this.onDriverChange(this.drivers[0]);
+    const reqAppDrivers: IAPICore = {
+      funcion: environment.functions.LISTAR_DRIVERS_APLICACION,
+      parametros: this.iApp.nombre || '',
+      valores: {},
+    };
+    const reqAllDrivers: IAPICore = {
+      funcion: environment.functions.LISTAR_DRIVERS,
+      parametros: '',
+      valores: {},
+    };
+
+    const allDrivers$ =
+      Array.isArray(this.ListaConexiones) && this.ListaConexiones.length > 0
+        ? of(this.ListaConexiones)
+        : this.apiService.Ejecutar(reqAllDrivers).pipe(catchError(() => of([])));
+
+    forkJoin({
+      appDrivers: this.apiService.Ejecutar(reqAppDrivers).pipe(catchError(() => of([]))),
+      allDrivers: allDrivers$,
+    }).subscribe({
+      next: ({ appDrivers, allDrivers }) => {
+        const appList = Array.isArray(appDrivers)
+          ? appDrivers
+          : Array.isArray(appDrivers?.Cuerpo)
+            ? appDrivers.Cuerpo
+            : [];
+        const globalList = Array.isArray(allDrivers)
+          ? allDrivers
+          : Array.isArray(allDrivers?.Cuerpo)
+            ? allDrivers.Cuerpo
+            : [];
+
+        const byId = new Map<string, any>();
+        const targetApp = String(this.iApp?.nombre || '').trim().toLowerCase();
+        const consoleAppId = String(environment.ID || 'sandra.app.consola').trim().toLowerCase();
+        const isConsoleApp =
+          !!targetApp &&
+          (targetApp === consoleAppId ||
+            targetApp === 'consola' ||
+            targetApp === 'v2consola' ||
+            targetApp.endsWith('.consola'));
+
+        const belongsToCurrentApp = (raw: any): boolean => {
+          if (!targetApp) return false;
+          const appField =
+            raw?.aplicacion && typeof raw.aplicacion === 'object'
+              ? (raw.aplicacion.nombre ?? raw.aplicacion.name ?? raw.aplicacion.identificador ?? '')
+              : (raw?.aplicacion ?? raw?.app ?? '');
+          return String(appField).trim().toLowerCase() === targetApp;
+        };
+
+        // 1. Conexiones devueltas directamente por _SYS_CDrivers para la aplicación actual
+        appList.forEach((raw: any) => {
+          const idKey = String(raw?.id ?? '').trim();
+          if (!idKey) return;
+          const group = this.isMongoDriver(raw)
+            ? 'Conexiones MongoDB (NoSQL)'
+            : 'Conexiones de la Aplicación';
+          byId.set(idKey, this.normalizeDriverEntry(raw, group));
+        });
+
+        // 2. Complementar solo con conexiones MongoDB de LESBDrivers que estén asociadas a esta aplicación
+        globalList.forEach((raw: any) => {
+          if (!this.isMongoDriver(raw) || !belongsToCurrentApp(raw)) return;
+          const idKey = String(raw?.id ?? '').trim();
+          if (!idKey || byId.has(idKey)) return;
+          byId.set(idKey, this.normalizeDriverEntry(raw, 'Conexiones MongoDB (NoSQL)'));
+        });
+
+        // 3. Si la aplicación seleccionada es la Consola (sandra.app.consola / consola),
+        //    asegurar que MGDBA exista en la colección `sys-drivers` de Sandra y asociarlo
+        const principalMongoId = environment.driver?.PRINCIPAL || 'MGDBA';
+        const globalMgdba = globalList.find(
+          (d: any) => String(d?.id ?? '').trim().toUpperCase() === principalMongoId.toUpperCase(),
+        );
+        if (isConsoleApp) {
+          const mgdbaSynced = this.asegurarMgdbaEnColeccionSistema(this.iApp.nombre, globalMgdba);
+          if (!byId.has(principalMongoId)) {
+            byId.set(principalMongoId, this.normalizeDriverEntry(mgdbaSynced, 'Conexiones MongoDB (NoSQL)'));
           }
         }
+
+        // Reorganizar: primero conexiones SQL/otras de la aplicación, luego sus conexiones MongoDB
+        const appGroupItems: any[] = [];
+        const mongoGroupItems: any[] = [];
+        byId.forEach((item) => {
+          if (item.groupLabel === 'Conexiones MongoDB (NoSQL)') {
+            mongoGroupItems.push(item);
+          } else {
+            appGroupItems.push(item);
+          }
+        });
+
+        appGroupItems.sort((a, b) => String(a.descripcion).localeCompare(String(b.descripcion)));
+        mongoGroupItems.sort((a, b) => String(a.descripcion).localeCompare(String(b.descripcion)));
+
+        this.mongoDrivers = mongoGroupItems;
+        this.drivers = [...appGroupItems, ...mongoGroupItems];
+
+        // Re-sincronizar si ya había un driver seleccionado
+        if (this.driver) {
+          const currentId = this.driver?.id ?? this.driver;
+          const found = this.drivers.find((d) => d.id === currentId);
+          if (found) {
+            this.driver = found;
+            this.driverCtrl.setValue(found, { emitEvent: false });
+          } else {
+            this.driver = null;
+            this.driverCtrl.setValue(null, { emitEvent: false });
+          }
+        } else if (this.drivers.length === 1) {
+          this.onDriverChange(this.drivers[0]);
+        }
+
         this.cdr.detectChanges();
       },
       error: (error) => {
         console.error('Error al cargar drivers:', error);
-      }
+      },
     });
   }
 
   seleccionarTipoDriver(id: string): string {
-    switch (id) {
+    switch ((id || '').toLowerCase()) {
       case 'mysql6':
-        return 'MySQL Database'
       case 'mysql8':
-        return 'MySQL Database'
+      case 'mysql':
+        return 'MySQL Database';
+      case 'mariadb':
+        return 'MariaDB Database';
       case 'mongodb':
-        return 'Mongo Database'
+      case 'mongo':
+        return 'MongoDB Database';
       case 'postgres96':
-        return 'Postgres 9.6'
+        return 'Postgres 9.6';
       case 'postgres13':
-        return 'Postgres 13'
+      case 'postgres':
+        return 'Postgres 13';
+      case 'sqlserver':
+      case 'sqlserver17':
+      case 'mssql':
+        return 'SQL Server';
+      case 'couchdb':
+        return 'CouchDB';
+      case 'rethinkdb':
+        return 'RethinkDB';
       case 'oracle19c':
-        return 'Oracle 19c'
+        return 'Oracle 19c';
       default:
-        return id || 'Database Driver'
+        return id || 'Database Driver';
     }
   }
 
   onDriverChange(selected: any): void {
     this.driver = selected;
     this.driverCtrl.setValue(selected);
+    this.showAllBackups = false;
     this.CambiarVisibilidadDriver(selected);
+    if (this.isDriverSelected()) {
+      this.cargarBackupsDisponibles();
+    }
     if (this.isDriverSelected() && this.selectedFile && !this.isUploading) {
       this.bRestaurar = false;
     } else {
@@ -918,10 +1284,11 @@ export class InstallComponent implements OnInit, OnDestroy {
       return;
     }
 
-    // 1. Validar tipo de archivo (.sql, .zip, .dump)
+    // 1. Validar tipo de archivo (.sql, .zip, .dump, .gz, .archive, .bson, .json, .csv)
     const lowerName = file.name.toLowerCase();
-    if (!lowerName.endsWith('.sql') && !lowerName.endsWith('.zip') && !lowerName.endsWith('.dump')) {
-      this.utilservice.AlertMini('top-end', 'error', 'Formato no permitido. Solo archivos .sql, .zip o .dump', 4000);
+    const allowedExts = ['.sql', '.zip', '.dump', '.gz', '.archive', '.bson', '.json', '.csv'];
+    if (!allowedExts.some((ext) => lowerName.endsWith(ext))) {
+      this.utilservice.AlertMini('top-end', 'error', 'Formato no permitido. Use .sql, .zip, .dump, .archive, .json o .csv', 4000);
       return;
     }
 
@@ -1161,12 +1528,13 @@ export class InstallComponent implements OnInit, OnDestroy {
       message: { percentage: 0, total: 100 }
     });
 
-    const restore = {
-      "id": localStorage.getItem('userId'),
-      "driver": driverId,
-      "hash": Hash,
-      "file": Archivo
+    const restore: any = {
+      id: this.utilservice.uuidv4(),
+      driver: driverId,
+      hash: Hash,
+      file: Archivo,
     };
+
     this.apiService.ExecRestore(restore).subscribe({
       next: () => {
         // el websocket informará el progreso
@@ -1264,24 +1632,41 @@ export class InstallComponent implements OnInit, OnDestroy {
       message: { bytes: 0, speed: 0 }
     });
 
+    const isMongo = this.isSelectedDriverMongo();
     const dump = {
-      "id": localStorage.getItem('userId'),
-      "driver": driverId,
+      id: this.utilservice.uuidv4(),
+      driver: driverId,
     };
 
     this.apiService.ExecBackup(dump).subscribe({
-      next: () => {
+      next: (res: any) => {
+        if (res?.file && !this.backupFileName) {
+          this.backupFileName = res.file;
+        }
+        if (Array.isArray(res?.procesos)) {
+          this.backupProcesos = res.procesos;
+        }
+        if (Array.isArray(res?.descargas)) {
+          this.backupDescargas = res.descargas;
+        }
         // Sandra enviará los chunks de progreso por WebSocket
         if (this.backupPhase === 'connecting') {
           this.backupPhase = 'dumping';
-          this.backupStatusLabel = 'Extrayendo esquema y bloques de datos...';
+          this.backupStatusLabel = isMongo
+            ? 'Extrayendo colecciones y bloques de datos de MongoDB...'
+            : 'Extrayendo esquema y bloques de datos...';
           this.cdr.detectChanges();
         }
       },
       error: (error) => {
         console.error('Error al ejecutar backup:', error);
+        const serverErr =
+          error?.error?.msj ||
+          error?.error?.message ||
+          (typeof error?.error === 'string' ? error.error : '') ||
+          'Error al solicitar el respaldo de la base de datos.';
         this.finalizarCicloRespaldo(false);
-        this.utilservice.AlertMini('top-end', 'error', 'Error al solicitar el respaldo de la base de datos.', 4000);
+        this.utilservice.AlertMini('top-end', 'error', serverErr, 4500);
       }
     });
   }

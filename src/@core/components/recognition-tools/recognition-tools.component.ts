@@ -17,6 +17,7 @@ import {
   AnalisisUsoTool,
   RecognitionToolDetailResponse,
 } from '@services/apicore/api.service';
+import Swal from 'sweetalert2';
 
 @Component({
   selector: 'app-recognition-tools',
@@ -230,6 +231,110 @@ export class RecognitionToolsComponent implements OnInit, OnDestroy {
     } else if (this._selectedUsage()) {
       this.verUsoGlobal();
     }
+  }
+
+  private _killingPid = signal<number | null>(null);
+  get killingPid() { return this._killingPid(); }
+
+  detenerProcesoPid(proc: any) {
+    const tool = this._selectedTool();
+    if (!tool || !proc?.pid) return;
+
+    const pidNum = Number(proc.pid);
+    Swal.fire({
+      title: `¿Detener proceso PID ${pidNum}?`,
+      html: `
+        <div style="text-align:left; font-size:0.84rem; color:#4b5563;">
+          <p style="margin:0 0 10px 0; text-align:center; color:#64748b;">
+            Se detendrá el proceso del binario <strong style="color:#5b4c91;">${tool.nombre}</strong>.
+          </p>
+          <div style="background:#faf9fd; border:1px solid #e3dff2; border-radius:10px; padding:10px 12px; margin-bottom:10px;">
+            <div style="display:flex; justify-content:space-between; gap:8px;">
+              <span style="color:#6b7280; font-weight:600;">PID / Usuario:</span>
+              <span style="color:#1f2937; font-weight:700; font-family:monospace;">${pidNum} · ${proc.usuario_so || '---'}</span>
+            </div>
+            <div style="padding-top:6px; margin-top:6px; border-top:1px dashed #e5e2f0;">
+              <div style="color:#6b7280; font-weight:600; margin-bottom:2px;">Comando:</div>
+              <div style="font-family:monospace; font-size:0.75rem; color:#334155; word-break:break-all;">${proc.comando || tool.nombre}</div>
+            </div>
+          </div>
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.8rem; color:#844453; background:#f8f1f3; border:1px solid #e4cdd3; border-radius:8px; padding:8px 10px; margin:0;">
+            <input type="checkbox" id="swal-kill-force-rt" style="width:15px; height:15px; accent-color:#844453;" />
+            <span><strong>Forzar cierre inmediato (SIGKILL)</strong> · Por defecto envía SIGTERM</span>
+          </label>
+        </div>
+      `,
+      icon: 'warning',
+      iconColor: '#844453',
+      showCancelButton: true,
+      confirmButtonText: 'Detener proceso',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true,
+      focusCancel: true,
+      preConfirm: () => {
+        const chk = document.getElementById('swal-kill-force-rt') as HTMLInputElement | null;
+        return { forzar: Boolean(chk?.checked) };
+      },
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+      const forzar = Boolean(result.value?.forzar);
+      this._killingPid.set(pidNum);
+      this.cdr.markForCheck();
+
+      this.apiService.KillRecognitionToolPid(tool.nombre, pidNum, { forzar }).subscribe({
+        next: (res: any) => {
+          this._killingPid.set(null);
+          const msj =
+            res?.msj ||
+            res?.Msj ||
+            `Señal ${forzar ? 'SIGKILL' : 'SIGTERM'} enviada al PID ${pidNum} (${tool.nombre})`;
+          Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'success',
+            iconColor: '#6e5fa8',
+            showConfirmButton: false,
+            timer: 3500,
+            timerProgressBar: true,
+            background: '#ffffff',
+            html: `
+              <div style="text-align:left; font-size:0.82rem; line-height:1.4; color:#4b5563;">
+                <div style="font-weight:700; color:#5b4c91; margin-bottom:2px;">Proceso detenido</div>
+                <div style="font-size:0.76rem; color:#64748b;">${msj}</div>
+              </div>
+            `,
+          });
+          setTimeout(() => {
+            this.verDetalle(tool, true);
+            this.cargarHerramientas();
+          }, 450);
+          this.cdr.markForCheck();
+        },
+        error: (err) => {
+          this._killingPid.set(null);
+          const errMsg =
+            err?.error?.msj ||
+            err?.error?.Msj ||
+            `No se pudo detener el PID ${pidNum}.`;
+          Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'error',
+            showConfirmButton: false,
+            timer: 4200,
+            timerProgressBar: true,
+            background: '#ffffff',
+            html: `
+              <div style="text-align:left; font-size:0.82rem; line-height:1.4; color:#4b5563;">
+                <div style="font-weight:700; color:#844453; margin-bottom:2px;">Error al detener PID ${pidNum}</div>
+                <div style="font-size:0.76rem; color:#64748b;">${errMsg}</div>
+              </div>
+            `,
+          });
+          this.cdr.markForCheck();
+        },
+      });
+    });
   }
 
   volverLista() {

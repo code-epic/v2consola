@@ -1454,15 +1454,23 @@
 
 .petri-lane {
   .lane-bg {
-    fill: rgba(255, 255, 255, 0.9);
-    stroke: #e4e0f2;
-    stroke-width: 1.2;
+    fill: #ffffff;
+    stroke: #e2ddf0;
+    stroke-width: 1;
+  }
+  &.lane-alt .lane-bg {
+    fill: #faf9fd;
   }
   .lane-header {
     fill: #f4f2fb;
   }
   &.inicial .lane-header { fill: #eeeaf9; }
   &.final .lane-header { fill: #eaf2ee; }
+
+  .lane-header-line {
+    stroke: #dcd5f2;
+    stroke-width: 1;
+  }
 
   .lane-id {
     font-size: 10.5px;
@@ -1476,6 +1484,13 @@
   }
 }
 
+.petri-board-frame {
+  fill: none;
+  stroke: #cfc7ea;
+  stroke-width: 1.4;
+  pointer-events: none;
+}
+
 .petri-arc {
   stroke-width: 2;
   stroke-linecap: round;
@@ -1486,17 +1501,37 @@
   }
   &.no {
     stroke: #9e5a6a;
-    stroke-dasharray: 6 4;
+    stroke-dasharray: 6 5;
+    animation: petriFlowReject 1.4s linear infinite;
   }
   &.loop {
     stroke: #94a3b8;
     stroke-width: 1.4;
-    stroke-dasharray: 3 3;
+    stroke-dasharray: 3 4;
+    animation: petriFlowLoop 2.2s linear infinite;
+  }
+}
+
+.petri-arc-flow {
+  pointer-events: none;
+  stroke-linecap: round;
+
+  &.si {
+    stroke: #a8d5be;
+    stroke-width: 2.2;
+    stroke-dasharray: 5 19;
+    opacity: 0.85;
+    animation: petriFlowForward 1.6s linear infinite;
   }
 }
 
 .petri-edge-group:hover .petri-arc {
   stroke-width: 2.8;
+}
+
+.petri-edge-group:hover .petri-arc-flow.si {
+  animation-duration: 0.9s;
+  opacity: 1;
 }
 
 .petri-arc-label {
@@ -1564,6 +1599,24 @@
     fill: #f8f1f3;
   }
 
+  .petri-pulse-ring {
+    pointer-events: none;
+    transform-box: fill-box;
+    transform-origin: center;
+
+    &.inicio {
+      stroke: #6e5fa8;
+      stroke-width: 1.8;
+      animation: petriNodePulse 2.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
+    }
+
+    &.fin {
+      stroke: #262b36;
+      stroke-width: 1.6;
+      animation: petriNodePulse 3s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
+    }
+  }
+
   .petri-place-inner-ring {
     stroke: #262b36;
     stroke-width: 1.4;
@@ -1572,10 +1625,16 @@
 
   .petri-final-token {
     fill: #262b36;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: petriTokenBreathe 3s ease-in-out infinite;
   }
 
   .petri-token {
     fill: #6e5fa8;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: petriTokenBreathe 2.4s ease-in-out infinite;
   }
 
   .petri-place-id {
@@ -1633,6 +1692,60 @@
     background: #ffffff;
     color: #4a3c7d;
     box-shadow: 0 1px 2px rgba(91, 83, 125, 0.1);
+  }
+}
+
+/* Animaciones SVG del Diagrama de Red de Petri */
+@keyframes petriFlowForward {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes petriFlowReject {
+  from {
+    stroke-dashoffset: 22;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes petriFlowLoop {
+  from {
+    stroke-dashoffset: 14;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes petriNodePulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.52;
+  }
+  70% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@keyframes petriTokenBreathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.86);
+    opacity: 0.82;
   }
 }
 
