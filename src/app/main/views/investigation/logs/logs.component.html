@@ -1,53 +1,771 @@
-<div class="content-wrapper container-xxl p-0">
+<div class="content-wrapper container-xxl p-0 sre-logs-page">
   <div class="content-body">
-    <!-- content-header component -->
     <app-content-header [contentHeader]="contentHeader"></app-content-header>
 
-    <section class="invoice-list-wrapper">
-      <div class="card">
-        <div class="row">
-          <div class="col-md-12 col-12">
+    <!-- =================================================================== -->
+    <!-- BANNER SEMÁFORO SRE (SALUD GLOBAL + ACCIONES RÁPIDAS)               -->
+    <!-- =================================================================== -->
+    <div class="sre-health-banner mb-150" [ngClass]="'state-' + globalTrafficLight">
+      <div class="sre-health-left">
+        <div class="sre-traffic-light" aria-label="Semáforo de salud SRE">
+          <span class="tl-bulb bulb-green" [class.lit]="globalTrafficLight === 'green'"></span>
+          <span class="tl-bulb bulb-amber" [class.lit]="globalTrafficLight === 'amber'"></span>
+          <span class="tl-bulb bulb-red" [class.lit]="globalTrafficLight === 'red'"></span>
+        </div>
+        <div class="sre-health-copy">
+          <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+            <span class="sre-status-pill" [ngClass]="'pill-' + globalTrafficLight">
+              <span class="status-dot"></span>
+              {{ globalHealthLabel }}
+            </span>
+            <span class="sre-sync-meta" *ngIf="lastRefreshAt">
+              Última lectura: {{ lastRefreshAt | date:'HH:mm:ss' }}
+            </span>
+          </div>
+          <p class="sre-health-summary mb-0 mt-25">{{ globalHealthSummary }}</p>
+        </div>
+      </div>
 
+      <div class="sre-health-actions">
+        <button
+          type="button"
+          class="sre-btn-soft"
+          (click)="ejecutarRotacionAutomatica()"
+          [disabled]="isExecutingMaintenance"
+          ngbTooltip="Evaluar archivos .log contra el límite configurado y rotar automáticamente los que excedan"
+          placement="bottom"
+          container="body">
+          <span [data-feather]="'rotate-cw'" [size]="15"></span>
+          <span>Rotar Auto</span>
+        </button>
+        <button
+          type="button"
+          class="sre-btn-primary"
+          (click)="confirmarComprimirTodos()"
+          [disabled]="isExecutingMaintenance || activeLogFiles.length === 0"
+          ngbTooltip="Comprimir y respaldar todos los archivos .log activos en el formato seleccionado"
+          placement="bottom"
+          container="body">
+          <span [data-feather]="'archive'" [size]="15"></span>
+          <span>Respaldar Todos</span>
+        </button>
+        <button
+          type="button"
+          class="sre-icon-btn"
+          (click)="cargarInventarioLogs(false)"
+          [disabled]="isLoadingList"
+          ngbTooltip="Actualizar inventario y métricas de logs"
+          placement="bottom"
+          container="body">
+          <span [data-feather]="'refresh-cw'" [size]="15" [class.sre-spin]="isLoadingList"></span>
+        </button>
+      </div>
+    </div>
 
-            <!-- Log Selection Grid -->
-            <section class="log-selection-section">
-              <div class="log-selection-grid">
-                @for (option of logOptions; track option.id) {
+    <!-- =================================================================== -->
+    <!-- CINTA DE ALERTAS INTELIGENTES SRE (SOLO SI EXISTEN HALLAZGOS)       -->
+    <!-- =================================================================== -->
+    @if (sreAlerts.length > 0) {
+      <div class="sre-alerts-grid mb-150">
+        @for (alert of sreAlerts; track alert.title) {
+          <div class="sre-alert-chip" [ngClass]="'alert-' + alert.severity">
+            <div class="alert-left">
+              <span class="alert-dot"></span>
+              <div class="alert-text">
+                <strong>{{ alert.title }}</strong>
+                <span>{{ alert.detail }}</span>
+              </div>
+            </div>
+            @if (alert.actionLabel) {
+              <button
+                type="button"
+                class="alert-action-btn"
+                (click)="ejecutarAccionAlerta(alert)">
+                {{ alert.actionLabel }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <!-- =================================================================== -->
+    <!-- 4 TARJETAS KPI SRE                                                  -->
+    <!-- =================================================================== -->
+    <div class="sre-kpi-grid mb-150">
+      <!-- KPI 1: Capacidad Máxima vs Límite -->
+      <div class="sre-kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Pico de Cuota (.log)</span>
+          <span class="kpi-icon" [ngClass]="'icon-' + globalTrafficLight">
+            <span [data-feather]="'activity'" [size]="16"></span>
+          </span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-value">{{ maxUsagePercent | number:'1.0-1' }}%</span>
+          <span class="kpi-sub">de {{ maxLimitLogMB }} MB</span>
+        </div>
+        <div class="sre-meter mt-50">
+          <div
+            class="sre-meter-fill"
+            [ngClass]="maxUsagePercent >= 90 ? 'fill-red' : (maxUsagePercent >= 70 ? 'fill-amber' : 'fill-green')"
+            [style.width.%]="maxUsagePercent > 100 ? 100 : maxUsagePercent">
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 2: Logs Activos vs Respaldos -->
+      <div class="sre-kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Inventario Activo / Respaldos</span>
+          <span class="kpi-icon icon-purple">
+            <span [data-feather]="'hard-drive'" [size]="16"></span>
+          </span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-value">{{ activeLogFiles.length }}</span>
+          <span class="kpi-sub">.log ({{ formatBytes(totalActiveBytes) }})</span>
+        </div>
+        <div class="kpi-foot">
+          <span>{{ backupLogFiles.length }} respaldo(s) comprimido(s) · {{ formatBytes(totalBackupBytes) }}</span>
+        </div>
+      </div>
+
+      <!-- KPI 3: Política de Rotación y Formato -->
+      <div class="sre-kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Política de Rotación</span>
+          <span class="kpi-icon icon-purple">
+            <span [data-feather]="'shield'" [size]="16"></span>
+          </span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-value">.{{ formatLog | uppercase }}</span>
+          <span class="kpi-sub">Límite {{ maxLimitLogMB }} MB</span>
+        </div>
+        <div class="kpi-foot">
+          @if (autoRotateIntervalMin > 0) {
+            <span>Vigilante activo cada <strong>{{ autoRotateIntervalMin }} min</strong></span>
+          } @else {
+            <span>Rotación automática bajo demanda</span>
+          }
+        </div>
+      </div>
+
+      <!-- KPI 4: Telemetría del Stream Activo -->
+      <div class="sre-kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Severidad en Stream</span>
+          <span
+            class="kpi-icon"
+            [ngClass]="(streamStats.fatal + streamStats.error) > 0 ? 'icon-red' : (streamStats.warn > 0 ? 'icon-amber' : 'icon-green')">
+            <span [data-feather]="'terminal'" [size]="16"></span>
+          </span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-value">{{ streamStats.fatal + streamStats.error }}</span>
+          <span class="kpi-sub">errores ({{ errorRatePercent }}%)</span>
+        </div>
+        <div class="kpi-foot d-flex align-items-center" style="gap: 8px;">
+          <span class="sev-mini sev-warn">{{ streamStats.warn }} WARN</span>
+          <span class="sev-mini sev-info">{{ streamStats.info }} INFO</span>
+          <span class="sev-mini sev-muted">{{ streamStats.total }} líneas</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- CONTENEDOR PRINCIPAL CON PESTAÑAS SRE                               -->
+    <!-- =================================================================== -->
+    <div class="card sre-workspace-card">
+      <!-- Barra de pestañas -->
+      <div class="sre-tabs-header">
+        <div class="sre-tab-pills">
+          <button
+            type="button"
+            class="sre-tab-btn"
+            [class.active]="activeTab === 'monitor'"
+            (click)="activeTab = 'monitor'">
+            <span [data-feather]="'terminal'" [size]="15"></span>
+            <span>Monitor &amp; Stream en Vivo</span>
+            @if (isFollowLive && isStreaming) {
+              <span class="live-dot-badge">LIVE</span>
+            }
+          </button>
+          <button
+            type="button"
+            class="sre-tab-btn"
+            [class.active]="activeTab === 'inventory'"
+            (click)="activeTab = 'inventory'">
+            <span [data-feather]="'layers'" [size]="15"></span>
+            <span>Inventario, Backups &amp; Mantenimiento</span>
+            <span class="tab-count">{{ allFiles.length }}</span>
+          </button>
+        </div>
+
+        @if (activeLogFile && activeTab === 'monitor') {
+          <div class="sre-active-file-pill">
+            <span class="tl-dot" [ngClass]="'dot-' + getFileTrafficLight(activeLogFile)"></span>
+            <code>{{ activeLogFile.nombre }}</code>
+            <span class="meta-sep">·</span>
+            <span>{{ activeLogFile.tamano_humano }}</span>
+          </div>
+        }
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- TAB 1: MONITOR & STREAM EN VIVO (VER, ANALIZAR Y SEGUIMIENTO)     -->
+      <!-- ================================================================= -->
+      @if (activeTab === 'monitor') {
+        <div class="sre-monitor-layout">
+          <!-- Panel lateral izquierdo: Lista de archivos .log activos -->
+          <aside class="sre-files-rail">
+            <div class="rail-header">
+              <span>Logs Activos (.log)</span>
+              <span class="rail-count">{{ activeLogFiles.length }}</span>
+            </div>
+
+            @if (activeLogFiles.length === 0) {
+              <div class="rail-empty">
+                <span [data-feather]="'inbox'" [size]="22"></span>
+                <span>Sin archivos .log activos</span>
+              </div>
+            } @else {
+              <div class="rail-list">
+                @for (file of activeLogFiles; track file.nombre) {
                   <div
-                    class="log-option-card"
-                    [class.active]="selectedLogType() === option.id"
-                    [ngClass]="option.class"
-                    (click)="selectOption(option)">
-                    <div class="card-icon">
-                      <span [data-feather]="option.icon"></span>
+                    class="rail-item"
+                    [class.active]="activeLogFile?.nombre === file.nombre"
+                    (click)="seleccionarArchivoParaStream(file, false)">
+                    <div class="rail-item-top">
+                      <span class="tl-dot" [ngClass]="'dot-' + getFileTrafficLight(file)"></span>
+                      <span class="rail-name" [title]="file.nombre">{{ file.nombre }}</span>
                     </div>
-                    <div class="card-content">
-                      <h3>{{ option.title }}</h3>
-                      <p>{{ option.description }}</p>
+                    <div class="rail-item-meta">
+                      <span>{{ file.tamano_humano }}</span>
+                      <span>{{ file.porcentaje_uso || 0 | number:'1.0-1' }}%</span>
                     </div>
-                    <div class="card-action-indicator">
-                      <span [data-feather]="'arrow-right'"></span>
+                    <div class="sre-meter meter-xs">
+                      <div
+                        class="sre-meter-fill"
+                        [ngClass]="'fill-' + getFileTrafficLight(file)"
+                        [style.width.%]="(file.porcentaje_uso || 0) > 100 ? 100 : (file.porcentaje_uso || 0)">
+                      </div>
                     </div>
                   </div>
                 }
               </div>
+            }
+          </aside>
 
-              <!-- Log Viewer Container with Animation -->
-              @if (nameFnx() !== '') {
-                <div class="log-viewer-wrapper">
-                  <div class="log-viewer-container slide-up-fade">
-                    <app-query-log [rawLogs]="nameFnx()"></app-query-log>
-                  </div>
+          <!-- Área derecha: Controles SRE + Consola NDJSON + Inspector -->
+          <div class="sre-console-panel">
+            <!-- Barra de controles del Stream -->
+            <div class="sre-console-toolbar">
+              <div class="toolbar-group">
+                <!-- Toggle Follow Live -->
+                <button
+                  type="button"
+                  class="sre-ctrl-btn"
+                  [class.ctrl-live]="isFollowLive"
+                  (click)="toggleFollowLive()"
+                  [disabled]="!activeLogFile"
+                  [ngbTooltip]="isFollowLive ? 'Desactivar seguimiento en tiempo real (follow=false)' : 'Activar seguimiento en tiempo real (follow=true)'"
+                  placement="top"
+                  container="body">
+                  <span class="live-indicator" [class.pulsing]="isFollowLive && isStreaming"></span>
+                  <span>{{ isFollowLive ? 'En Vivo' : 'Seguir' }}</span>
+                </button>
+
+                <!-- Pausar / Reanudar -->
+                <button
+                  type="button"
+                  class="sre-icon-btn-sm"
+                  (click)="togglePause()"
+                  [disabled]="!activeLogFile || (!isStreaming && !isPaused)"
+                  [ngbTooltip]="isPaused ? 'Reanudar salida (' + pausedBufferCount + ' pendientes)' : 'Pausar salida del stream'"
+                  placement="top"
+                  container="body">
+                  <span [data-feather]="isPaused ? 'play' : 'pause'" [size]="14"></span>
+                </button>
+
+                <!-- Recargar stream -->
+                <button
+                  type="button"
+                  class="sre-icon-btn-sm"
+                  (click)="iniciarStream()"
+                  [disabled]="!activeLogFile"
+                  ngbTooltip="Recargar stream desde el servidor"
+                  placement="top"
+                  container="body">
+                  <span [data-feather]="'refresh-cw'" [size]="14" [class.sre-spin]="isStreaming && !isFollowLive"></span>
+                </button>
+
+                <!-- Selector de líneas iniciales -->
+                <select
+                  class="sre-select-sm"
+                  [(ngModel)]="streamLinesLimit"
+                  (ngModelChange)="onStreamParamsChanged()"
+                  ngbTooltip="Cantidad de líneas iniciales (tail)"
+                  placement="top"
+                  container="body">
+                  <option [ngValue]="100">100 líneas</option>
+                  <option [ngValue]="200">200 líneas</option>
+                  <option [ngValue]="500">500 líneas</option>
+                  <option [ngValue]="1000">1000 líneas</option>
+                  <option [ngValue]="0">Completo</option>
+                </select>
+              </div>
+
+              <div class="toolbar-group toolbar-search-group">
+                <!-- Filtro en servidor (enviado por query filter=) -->
+                <div class="sre-search-box">
+                  <span [data-feather]="'filter'" [size]="13"></span>
+                  <input
+                    type="text"
+                    [(ngModel)]="serverFilter"
+                    (keyup.enter)="onStreamParamsChanged()"
+                    placeholder="Filtro servidor (Enter)..." />
+                </div>
+
+                <!-- Búsqueda instantánea en cliente -->
+                <div class="sre-search-box">
+                  <span [data-feather]="'search'" [size]="13"></span>
+                  <input
+                    type="text"
+                    [(ngModel)]="clientSearch"
+                    placeholder="Buscar en vista..." />
+                </div>
+              </div>
+
+              <div class="toolbar-group">
+                <button
+                  type="button"
+                  class="sre-icon-btn-sm"
+                  [class.active]="autoScroll"
+                  (click)="autoScroll = !autoScroll"
+                  [ngbTooltip]="autoScroll ? 'Auto-scroll activado' : 'Activar auto-scroll al final'"
+                  placement="top"
+                  container="body">
+                  <span [data-feather]="'chevrons-down'" [size]="14"></span>
+                </button>
+                <button
+                  type="button"
+                  class="sre-icon-btn-sm"
+                  [class.active]="wordWrap"
+                  (click)="wordWrap = !wordWrap"
+                  [ngbTooltip]="wordWrap ? 'Desactivar ajuste de línea' : 'Ajustar líneas largas (Word Wrap)'"
+                  placement="top"
+                  container="body">
+                  <span [data-feather]="'align-left'" [size]="14"></span>
+                </button>
+                <button
+                  type="button"
+                  class="sre-icon-btn-sm"
+                  (click)="copiarStreamFiltrado()"
+                  [disabled]="filteredStreamEntries.length === 0"
+                  ngbTooltip="Copiar líneas visibles al portapapeles"
+                  placement="top"
+                  container="body">
+                  <span [data-feather]="'copy'" [size]="14"></span>
+                </button>
+                @if (activeLogFile) {
+                  <button
+                    type="button"
+                    class="sre-icon-btn-sm"
+                    (click)="descargarArchivo(activeLogFile)"
+                    [ngbTooltip]="'Descargar ' + activeLogFile.nombre"
+                    placement="top"
+                    container="body">
+                    <span [data-feather]="'download'" [size]="14"></span>
+                  </button>
+                  <button
+                    type="button"
+                    class="sre-icon-btn-sm"
+                    (click)="confirmarComprimirArchivo(activeLogFile)"
+                    [ngbTooltip]="'Comprimir y respaldar ' + activeLogFile.nombre"
+                    placement="top"
+                    container="body">
+                    <span [data-feather]="'archive'" [size]="14"></span>
+                  </button>
+                  <button
+                    type="button"
+                    class="sre-icon-btn-sm danger"
+                    (click)="confirmarEliminarOTruncar(activeLogFile)"
+                    [ngbTooltip]="'Vaciar (truncar) ' + activeLogFile.nombre"
+                    placement="top"
+                    container="body">
+                    <span [data-feather]="'trash-2'" [size]="14"></span>
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Barra de Severidad y Chips de Filtrado SRE -->
+            <div class="sre-severity-bar-row">
+              <div class="severity-chips">
+                <button
+                  type="button"
+                  class="sev-chip"
+                  [class.active]="activeLevelFilter === 'ALL'"
+                  (click)="activeLevelFilter = 'ALL'">
+                  Todos <span>{{ streamStats.total }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="sev-chip chip-error"
+                  [class.active]="activeLevelFilter === 'ERROR'"
+                  (click)="activeLevelFilter = 'ERROR'">
+                  Error / Fatal <span>{{ streamStats.fatal + streamStats.error }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="sev-chip chip-warn"
+                  [class.active]="activeLevelFilter === 'WARN'"
+                  (click)="activeLevelFilter = 'WARN'">
+                  Warn <span>{{ streamStats.warn }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="sev-chip chip-info"
+                  [class.active]="activeLevelFilter === 'INFO'"
+                  (click)="activeLevelFilter = 'INFO'">
+                  Info <span>{{ streamStats.info }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="sev-chip chip-debug"
+                  [class.active]="activeLevelFilter === 'DEBUG'"
+                  (click)="activeLevelFilter = 'DEBUG'">
+                  Debug <span>{{ streamStats.debug }}</span>
+                </button>
+              </div>
+
+              <!-- Barra proporcional de severidad -->
+              @if (streamStats.total > 0) {
+                <div class="severity-stacked-bar" ngbTooltip="Distribución visual de severidad en el stream actual" placement="top" container="body">
+                  <span class="seg-error" [style.width.%]="severityDistribution.errorPct"></span>
+                  <span class="seg-warn" [style.width.%]="severityDistribution.warnPct"></span>
+                  <span class="seg-info" [style.width.%]="severityDistribution.infoPct"></span>
+                  <span class="seg-debug" [style.width.%]="severityDistribution.debugPct"></span>
+                  <span class="seg-other" [style.width.%]="severityDistribution.otherPct"></span>
                 </div>
               }
-            </section>
+            </div>
 
+            <!-- Aviso de error de conexión stream -->
+            @if (streamError) {
+              <div class="sre-stream-error">
+                <span [data-feather]="'alert-triangle'" [size]="15"></span>
+                <span>{{ streamError }}</span>
+              </div>
+            }
 
+            <!-- Aviso de pausa con eventos acumulados -->
+            @if (isPaused) {
+              <div class="sre-paused-banner">
+                <span>Stream en pausa · <strong>{{ pausedBufferCount }}</strong> línea(s) nuevas en cola</span>
+                <button type="button" class="btn btn-sm btn-primary py-25 px-75" (click)="togglePause()">
+                  Reanudar ahora
+                </button>
+              </div>
+            }
+
+            <!-- Consola Oscura NDJSON -->
+            <div class="sre-terminal-viewport" #logConsoleViewport [class.wrap-lines]="wordWrap">
+              @if (!activeLogFile) {
+                <div class="terminal-empty">
+                  <span [data-feather]="'terminal'" [size]="30"></span>
+                  <h6>Seleccione un archivo .log del panel izquierdo</h6>
+                  <p>Inicie streaming NDJSON en tiempo real, filtre por severidad e inspeccione eventos JSON estructurados.</p>
+                </div>
+              } @else if (filteredStreamEntries.length === 0 && !isStreaming) {
+                <div class="terminal-empty">
+                  <span [data-feather]="'file-text'" [size]="28"></span>
+                  <h6>Sin líneas coincidentes</h6>
+                  <p>El archivo está vacío o el filtro actual no encontró coincidencias.</p>
+                </div>
+              } @else {
+                @for (entry of filteredStreamEntries; track entry.line) {
+                  <div
+                    class="log-line-row"
+                    [ngClass]="'lvl-' + entry.level.toLowerCase()"
+                    [class.selected]="selectedEntry?.line === entry.line"
+                    (click)="seleccionarEntrada(entry)">
+                    <span class="col-line">{{ entry.line }}</span>
+                    <span class="col-lvl">{{ entry.level }}</span>
+                    @if (entry.timestamp) {
+                      <span class="col-ts">{{ entry.timestamp }}</span>
+                    }
+                    @if (entry.source) {
+                      <span class="col-src">{{ entry.source }}</span>
+                    }
+                    <span class="col-msg">{{ entry.message }}</span>
+                  </div>
+                }
+              }
+            </div>
+
+            <!-- Inspector de Evento Seleccionado -->
+            @if (selectedEntry) {
+              <div class="sre-event-inspector">
+                <div class="inspector-head">
+                  <div class="d-flex align-items-center" style="gap: 8px;">
+                    <span class="inspector-lvl" [ngClass]="'lvl-' + selectedEntry.level.toLowerCase()">
+                      {{ selectedEntry.level }}
+                    </span>
+                    <strong>Inspector de Evento · Línea #{{ selectedEntry.line }}</strong>
+                    @if (selectedEntry.isJson) {
+                      <span class="badge badge-light-primary">JSON Estructurado</span>
+                    }
+                  </div>
+                  <div class="d-flex align-items-center" style="gap: 6px;">
+                    <button
+                      type="button"
+                      class="sre-icon-btn-sm"
+                      (click)="copiarEntrada(selectedEntry)"
+                      ngbTooltip="Copiar evento"
+                      placement="top"
+                      container="body">
+                      <span [data-feather]="'copy'" [size]="13"></span>
+                    </button>
+                    <button
+                      type="button"
+                      class="sre-icon-btn-sm"
+                      (click)="selectedEntry = null"
+                      ngbTooltip="Cerrar inspector"
+                      placement="top"
+                      container="body">
+                      <span [data-feather]="'x'" [size]="13"></span>
+                    </button>
+                  </div>
+                </div>
+
+                @if (selectedEntry.isJson && selectedEntry.jsonObj) {
+                  <div class="inspector-kv-grid">
+                    @for (kv of getJsonKeys(selectedEntry.jsonObj); track kv.key) {
+                      <div class="kv-row">
+                        <span class="kv-key">{{ kv.key }}</span>
+                        <code class="kv-val">{{ kv.value }}</code>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <pre class="inspector-raw">{{ selectedEntry.raw }}</pre>
+                }
+              </div>
+            }
           </div>
         </div>
-      </div>
-    </section>
+      }
 
+      <!-- ================================================================= -->
+      <!-- TAB 2: INVENTARIO, BACKUPS Y MANTENIMIENTO                        -->
+      <!-- ================================================================= -->
+      @if (activeTab === 'inventory') {
+        <div class="sre-inventory-panel">
+          <!-- Panel de Configuración de Mantenimiento Correctivo -->
+          <div class="sre-maint-bar">
+            <div class="maint-controls">
+              <div class="maint-field">
+                <label>Formato de respaldo</label>
+                <select class="sre-select-sm" [(ngModel)]="maintFormat">
+                  <option value="gz">.gz (GZIP)</option>
+                  <option value="zip">.zip (ZIP)</option>
+                  <option value="tar.gz">.tar.gz (TAR+GZIP)</option>
+                </select>
+              </div>
 
+              <div class="maint-field">
+                <label>Umbral rotación (MB)</label>
+                <input
+                  type="number"
+                  min="1"
+                  class="sre-input-sm"
+                  [(ngModel)]="maintCustomLimitMB"
+                  [placeholder]="maxLimitLogMB + ' MB'" />
+              </div>
+
+              <label class="maint-checkbox">
+                <input type="checkbox" [(ngModel)]="maintTruncate" />
+                <span>Truncar .log tras comprimir</span>
+              </label>
+            </div>
+
+            <div class="maint-actions">
+              @if (selectedFileNames.size > 0) {
+                <button
+                  type="button"
+                  class="sre-btn-soft"
+                  (click)="confirmarComprimirSeleccionados()"
+                  [disabled]="isExecutingMaintenance">
+                  <span [data-feather]="'archive'" [size]="14"></span>
+                  <span>Comprimir ({{ selectedFileNames.size }})</span>
+                </button>
+                <button
+                  type="button"
+                  class="sre-btn-danger"
+                  (click)="confirmarEliminarSeleccionados()"
+                  [disabled]="isExecutingMaintenance">
+                  <span [data-feather]="'trash-2'" [size]="14"></span>
+                  <span>Limpiar / Eliminar ({{ selectedFileNames.size }})</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- Filtros de Inventario -->
+          <div class="sre-inv-filter-row">
+            <div class="inv-filter-pills">
+              <button type="button" class="sev-chip" [class.active]="inventoryFilter === 'all'" (click)="inventoryFilter = 'all'">
+                Todos <span>{{ allFiles.length }}</span>
+              </button>
+              <button type="button" class="sev-chip" [class.active]="inventoryFilter === 'active'" (click)="inventoryFilter = 'active'">
+                Activos (.log) <span>{{ activeLogFiles.length }}</span>
+              </button>
+              <button type="button" class="sev-chip" [class.active]="inventoryFilter === 'backups'" (click)="inventoryFilter = 'backups'">
+                Respaldos <span>{{ backupLogFiles.length }}</span>
+              </button>
+              <button type="button" class="sev-chip chip-warn" [class.active]="inventoryFilter === 'alerts'" (click)="inventoryFilter = 'alerts'">
+                En Alerta <span>{{ alertFiles.length }}</span>
+              </button>
+            </div>
+
+            <div class="sre-search-box" style="min-width: 220px;">
+              <span [data-feather]="'search'" [size]="13"></span>
+              <input
+                type="text"
+                [(ngModel)]="inventorySearch"
+                placeholder="Filtrar por nombre o extensión..." />
+            </div>
+          </div>
+
+          <!-- Tabla Formal de Archivos -->
+          <div class="table-responsive">
+            <table class="table table-hover sre-inv-table mb-0">
+              <thead>
+                <tr>
+                  <th style="width: 36px;">
+                    <input
+                      type="checkbox"
+                      [checked]="isAllFilteredSelected()"
+                      (change)="toggleSelectAllFiltered()" />
+                  </th>
+                  <th>Estado</th>
+                  <th>Archivo</th>
+                  <th>Tipo</th>
+                  <th>Tamaño y Cuota</th>
+                  <th>Última Modificación</th>
+                  <th class="text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (filteredInventoryFiles.length === 0) {
+                  <tr>
+                    <td colspan="7" class="text-center py-3 text-muted">
+                      No se encontraron archivos para el filtro seleccionado.
+                    </td>
+                  </tr>
+                }
+                @for (file of filteredInventoryFiles; track file.nombre) {
+                  <tr>
+                    <td>
+                      <input
+                        type="checkbox"
+                        [checked]="selectedFileNames.has(file.nombre)"
+                        (change)="toggleSelectFile(file.nombre)" />
+                    </td>
+                    <td>
+                      <span class="sre-row-status" [ngClass]="'row-' + getFileTrafficLight(file)">
+                        <span class="tl-dot" [ngClass]="'dot-' + getFileTrafficLight(file)"></span>
+                        @if (file.comprimido) {
+                          <span>Respaldo</span>
+                        } @else if (file.excede_limite || (file.porcentaje_uso || 0) >= 90) {
+                          <span>Crítico</span>
+                        } @else if ((file.porcentaje_uso || 0) >= 70) {
+                          <span>Alerta</span>
+                        } @else {
+                          <span>Óptimo</span>
+                        }
+                      </span>
+                    </td>
+                    <td>
+                      <code class="file-code-name">{{ file.nombre }}</code>
+                    </td>
+                    <td>
+                      <span class="type-pill" [class.pill-backup]="file.comprimido">
+                        {{ file.comprimido ? 'COMPRIMIDO ' + (file.extension | uppercase) : 'ACTIVO .LOG' }}
+                      </span>
+                    </td>
+                    <td style="min-width: 170px;">
+                      <div class="d-flex align-items-center justify-content-between font-small-2 mb-25">
+                        <strong>{{ file.tamano_humano }}</strong>
+                        @if (!file.comprimido) {
+                          <span class="text-muted">{{ file.porcentaje_uso || 0 | number:'1.0-1' }}%</span>
+                        }
+                      </div>
+                      @if (!file.comprimido) {
+                        <div class="sre-meter meter-xs">
+                          <div
+                            class="sre-meter-fill"
+                            [ngClass]="'fill-' + getFileTrafficLight(file)"
+                            [style.width.%]="(file.porcentaje_uso || 0) > 100 ? 100 : (file.porcentaje_uso || 0)">
+                          </div>
+                        </div>
+                      }
+                    </td>
+                    <td class="font-small-2 text-muted">
+                      {{ file.fecha | date:'dd/MM/yyyy HH:mm:ss' }}
+                    </td>
+                    <td class="text-right">
+                      <div class="d-inline-flex align-items-center" style="gap: 6px;">
+                        @if (!file.comprimido) {
+                          <button
+                            type="button"
+                            class="sre-icon-btn-sm"
+                            (click)="seleccionarArchivoParaStream(file, true)"
+                            [ngbTooltip]="'Ver stream en vivo de ' + file.nombre"
+                            placement="top"
+                            container="body">
+                            <span [data-feather]="'terminal'" [size]="14"></span>
+                          </button>
+                          <button
+                            type="button"
+                            class="sre-icon-btn-sm"
+                            (click)="confirmarComprimirArchivo(file)"
+                            [ngbTooltip]="'Comprimir ' + file.nombre + ' en .' + maintFormat"
+                            placement="top"
+                            container="body">
+                            <span [data-feather]="'archive'" [size]="14"></span>
+                          </button>
+                        }
+                        <button
+                          type="button"
+                          class="sre-icon-btn-sm"
+                          (click)="descargarArchivo(file)"
+                          [ngbTooltip]="'Descargar ' + file.nombre + ' (' + file.tamano_humano + ')'"
+                          placement="top"
+                          container="body">
+                          <span [data-feather]="'download'" [size]="14"></span>
+                        </button>
+                        <button
+                          type="button"
+                          class="sre-icon-btn-sm danger"
+                          (click)="confirmarEliminarOTruncar(file)"
+                          [ngbTooltip]="file.comprimido ? 'Eliminar respaldo ' + file.nombre : 'Vaciar (truncar) log activo ' + file.nombre"
+                          placement="top"
+                          container="body">
+                          <span [data-feather]="'trash-2'" [size]="14"></span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    </div>
   </div>
 </div>

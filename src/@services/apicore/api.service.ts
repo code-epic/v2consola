@@ -407,6 +407,60 @@ export interface ArchivoBackupInfo {
   fecha: string;
 }
 
+export interface LogFileInfo {
+  nombre: string;
+  ubicacion: "log" | "backup" | string;
+  extension: string;
+  comprimido: boolean;
+  tamano_bytes: number;
+  tamano_humano: string;
+  limite_mb?: number;
+  porcentaje_uso?: number;
+  excede_limite: boolean;
+  fecha: string;
+}
+
+export interface LogsListResponse {
+  log_dir: string;
+  backup_dir: string;
+  max_limit_log_mb: number;
+  format_log: string;
+  auto_rotate_interval_min: number;
+  archivos: LogFileInfo[];
+}
+
+export interface LogStreamRow {
+  line: number;
+  text: string;
+}
+
+export interface LogsMaintenanceRequest {
+  accion: "compress" | "clean" | "rotate_auto";
+  archivo?: string;
+  archivos?: string[];
+  todos?: boolean;
+  formato?: "gz" | "zip" | "tar.gz";
+  truncar?: boolean;
+  max_limit_mb?: number;
+  backup_dir?: string;
+}
+
+export interface LogsMaintenanceResponse {
+  message: string;
+  accion: string;
+  formato?: string;
+  backup_dir?: string;
+  procesados: Array<Record<string, any>>;
+  omitidos: Array<{ archivo: string; motivo: string }>;
+  archivos: LogFileInfo[];
+}
+
+export interface LogsDeleteRequest {
+  archivo?: string;
+  archivos?: string[];
+  todos?: boolean;
+}
+
 export interface EjecucionHistorialInfo {
   id: string;
   usuario: string;
@@ -1081,5 +1135,164 @@ export class ApiService {
       senal: forzar ? "SIGKILL" : (options?.senal || "SIGTERM"),
     };
     return this.http.post<any>(url, body, this.httpOptions);
+  }
+
+  // =========================================================================
+  // LogService Endpoints (GET/DELETE/POST /v1/api/log/*)
+  // =========================================================================
+
+  /**
+   * Lista los archivos .log y respaldos comprimidos + configuración de límites y rotación
+   * Endpoint Go: GET /v1/api/log
+   */
+  GetLogsList(): Observable<LogsListResponse> {
+    const url = this._resolveUrl("log");
+    return this.http.get<LogsListResponse>(url, this.httpOptions);
+  }
+
+  /**
+   * Descarga de forma segura un .log o respaldo comprimido (.gz, .zip, .tar.gz)
+   * Endpoint Go: GET /v1/api/log/download/{file}
+   */
+  DownloadLogFile(fileName: string): Observable<Blob> {
+    const url = this._resolveUrl(`log/download/${encodeURIComponent(fileName)}`);
+    const opts = {
+      ...getHttpOptions(false),
+      responseType: "blob" as "json",
+    };
+    return this.http.get<any>(url, opts);
+  }
+
+  /**
+   * Ejecuta mantenimiento sobre logs: compress, clean, rotate_auto
+   * Endpoint Go: POST /v1/api/log/maintenance
+   */
+  LogsMaintenance(payload: LogsMaintenanceRequest): Observable<LogsMaintenanceResponse> {
+    const url = this._resolveUrl("log/maintenance");
+    return this.http.post<LogsMaintenanceResponse>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Elimina un respaldo comprimido o trunca un archivo .log puntual
+   * Endpoint Go: DELETE /v1/api/log/{file}
+   */
+  DeleteLogFile(fileName: string): Observable<any> {
+    const url = this._resolveUrl(`log/${encodeURIComponent(fileName)}`);
+    return this.http.delete<any>(url, this.httpOptions);
+  }
+
+  /**
+   * Elimina o trunca varios archivos de log / respaldos en lote
+   * Endpoint Go: DELETE /v1/api/log
+   */
+  DeleteLogsBatch(payload: LogsDeleteRequest): Observable<any> {
+    const url = this._resolveUrl("log");
+    return this.http.delete<any>(url, {
+      ...this.httpOptions,
+      body: payload,
+    });
+  }
+
+  /**
+   * Streaming NDJSON chunked de un archivo .log con soporte para tail (lines), filter y follow en vivo.
+   * Endpoint Go: GET /v1/api/log/stream/{file}?lines=N&follow=true|false&filter=...
+   * Retorna un AbortController para detener la conexión limpiamente en cualquier momento.
+   */
+  StreamLogFile(
+    fileName: string,
+    options: { lines?: number; follow?: boolean; filter?: string },
+    callbacks: {
+      onRow: (row: LogStreamRow) => void;
+      onOpen?: () => void;
+      onComplete?: () => void;
+      onError?: (err: Error) => void;
+    },
+  ): AbortController {
+    const controller = new AbortController();
+    const params: string[] = [];
+    if (options.lines !== undefined && options.lines !== null) {
+      params.push(`lines=${encodeURIComponent(String(options.lines))}`);
+    }
+    if (options.follow) {
+      params.push("follow=true");
+    }
+    if (options.filter && options.filter.trim()) {
+      params.push(`filter=${encodeURIComponent(options.filter.trim())}`);
+    }
+    const qs = params.length > 0 ? `?${params.join("&")}` : "";
+    const url = `${this._resolveUrl(`log/stream/${encodeURIComponent(fileName)}`)}${qs}`;
+    const token = sessionStorage.getItem("token") || "";
+
+    (async () => {
+      try {
+        const response = await fetch(url, {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/x-ndjson",
+          },
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          const errText = await response.text().catch(() => response.statusText);
+          throw new Error(errText || `HTTP ${response.status}`);
+        }
+
+        callbacks.onOpen?.();
+
+        if (!response.body) {
+          const fullText = await response.text();
+          for (const rawLine of fullText.split("\n")) {
+            const trimmed = rawLine.trim();
+            if (!trimmed) continue;
+            try {
+              callbacks.onRow(JSON.parse(trimmed) as LogStreamRow);
+            } catch {
+              // ignorar fragmentos inválidos
+            }
+          }
+          callbacks.onComplete?.();
+          return;
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split("\n");
+          buffer = parts.pop() || "";
+          for (const part of parts) {
+            const trimmed = part.trim();
+            if (!trimmed) continue;
+            try {
+              callbacks.onRow(JSON.parse(trimmed) as LogStreamRow);
+            } catch {
+              // ignorar líneas parciales
+            }
+          }
+        }
+
+        if (buffer.trim()) {
+          try {
+            callbacks.onRow(JSON.parse(buffer.trim()) as LogStreamRow);
+          } catch {
+            // ignorar
+          }
+        }
+        callbacks.onComplete?.();
+      } catch (err: any) {
+        if (err?.name === "AbortError" || controller.signal.aborted) {
+          return;
+        }
+        callbacks.onError?.(err instanceof Error ? err : new Error(String(err)));
+      }
+    })();
+
+    return controller;
   }
 }
