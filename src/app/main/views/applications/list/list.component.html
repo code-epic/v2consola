@@ -1,11 +1,9 @@
 <div class="content-wrapper container-xxl p-0">
   <div class="content-body">
-    <!-- content-header component -->
     <app-content-header [contentHeader]="contentHeader"></app-content-header>
 
-    <!-- Summary KPI Header Cards (Tonos Pasteles Serios y Corporativos) -->
+    <!-- Summary KPI Header Cards -->
     <div class="row match-height mb-2">
-      <!-- Total Aplicaciones -->
       <div class="col-xl-4 col-md-4 col-sm-6">
         <div class="card app-kpi-formal cursor-pointer"
              [class.active-kpi]="selectedStatusFilter === 'all'"
@@ -15,7 +13,7 @@
             <div class="d-flex flex-column">
               <span class="kpi-label">Total de Aplicaciones</span>
               <h3 class="kpi-value text-slate">{{ totalApps }}</h3>
-              <span class="kpi-subtext">Inventario global registrado</span>
+              <span class="kpi-subtext">Inventario global · {{ diskTotalApps }} en disco ({{ diskTotalSpace }})</span>
             </div>
             <div class="kpi-icon-box kpi-box-neutral">
               <span [data-feather]="'layers'" [size]="18"></span>
@@ -24,7 +22,6 @@
         </div>
       </div>
 
-      <!-- Clonadas / Activas -->
       <div class="col-xl-4 col-md-4 col-sm-6">
         <div class="card app-kpi-formal cursor-pointer"
              [class.active-kpi]="selectedStatusFilter === 'clonadas'"
@@ -43,7 +40,6 @@
         </div>
       </div>
 
-      <!-- Sin Clonar / Pendientes -->
       <div class="col-xl-4 col-md-4 col-sm-12">
         <div class="card app-kpi-formal cursor-pointer"
              [class.active-kpi]="selectedStatusFilter === 'sin-clonar'"
@@ -63,25 +59,190 @@
       </div>
     </div>
 
-    <!-- Application List & Filter Card -->
-    <section class="invoice-list-wrapper">
+    <!-- =================================================================== -->
+    <!-- PANEL DE TELEMETRÍA GIT EN VIVO (OCULTA LA LISTA MIENTRAS OPERA)    -->
+    <!-- =================================================================== -->
+    @if (gitOp.active) {
+      <div class="sandra-git-telemetry-card mb-2" [ngClass]="'phase-' + gitOp.phase">
+        <div class="git-telemetry-grid"></div>
+        <div class="git-telemetry-content">
+          <div class="d-flex align-items-center justify-content-between mb-1">
+            <span class="git-status-pill" [ngClass]="'pill-' + gitOp.phase">
+              <span class="status-dot" [class.pulsing]="gitOp.phase === 'connecting' || gitOp.phase === 'running' || gitOp.phase === 'syncing'"></span>
+              <span>{{ getGitActionTitle() }} · {{ gitOp.elapsedSeconds }}s</span>
+            </span>
+            @if (gitOp.phase === 'completed' || gitOp.phase === 'error') {
+              <button type="button" class="git-icon-btn" (click)="cerrarTelemetriaGit()" ngbTooltip="Volver al listado de aplicaciones" placement="left" container="body">
+                <span [data-feather]="'x'" [size]="14"></span>
+              </button>
+            }
+          </div>
+
+          <!-- Nodos Digitales: Sandra Core y Repositorio Git -->
+          <div class="git-digital-nodes">
+            <div class="git-core-hub">
+              <div class="sandra-emblem-wrap">
+                <div class="orbital-ring" [class.paused]="gitOp.phase === 'completed' || gitOp.phase === 'error'"></div>
+                <div class="sandra-logo-emblem">
+                  <img src="assets/images/logo/sandra.png" alt="Sandra Core"
+                    onerror="this.src='assets/images/logo/logo.svg'" />
+                </div>
+              </div>
+              <span class="hub-caption">SANDRA CORE</span>
+            </div>
+
+            <div class="git-data-stream">
+              <div class="stream-track" [class.stream-error]="gitOp.phase === 'error'" [class.stream-done]="gitOp.phase === 'completed'">
+                @if (gitOp.phase === 'connecting' || gitOp.phase === 'running' || gitOp.phase === 'syncing') {
+                  <span class="data-packet pkt-1"></span>
+                  <span class="data-packet pkt-2"></span>
+                  <span class="data-packet pkt-3"></span>
+                }
+              </div>
+              <div class="stream-metrics">
+                <span class="metric-pill">{{ gitOp.proyecto }}</span>
+                @if (gitOp.branch) {
+                  <span class="metric-sep">•</span>
+                  <span class="metric-rate">{{ gitOp.branch }}</span>
+                }
+              </div>
+            </div>
+
+            <div class="git-repo-hub">
+              <div class="repo-hub-ring" [class.ring-error]="gitOp.phase === 'error'" [class.ring-done]="gitOp.phase === 'completed'">
+                <span [data-feather]="gitOp.phase === 'error' ? 'alert-triangle' : (gitOp.phase === 'completed' ? 'check' : (gitOp.accion === 'merge-app' ? 'git-merge' : (gitOp.accion === 'pull-app' ? 'git-pull-request' : 'git-branch')))" [size]="22"></span>
+              </div>
+              <span class="hub-caption">{{ getGitHubCaption() }}</span>
+            </div>
+          </div>
+
+          <div class="text-center mt-1">
+            <h6 class="telemetry-title mb-50">{{ gitOp.statusLabel }}</h6>
+
+            @if (gitOp.percent !== null) {
+              <div class="git-progress-bar-wrap mx-auto mb-1">
+                <div class="git-progress-meta">
+                  <span>{{ gitOp.stageLabel || 'En progreso' }}</span>
+                  <strong>{{ gitOp.percent }}%</strong>
+                </div>
+                <div class="git-progress-track">
+                  <div class="git-progress-fill" [style.width.%]="gitOp.percent"></div>
+                </div>
+              </div>
+            }
+
+            @if (gitOp.phase === 'error' && gitOp.error) {
+              <div class="git-error-callout mx-auto mb-1">
+                <div class="error-callout-body">
+                  <span [data-feather]="'alert-circle'" [size]="16" class="flex-shrink-0"></span>
+                  <span>{{ gitOp.error }}</span>
+                </div>
+                <div class="error-callout-actions">
+                  @if (lastRetryAction) {
+                    <button type="button" class="btn btn-sm btn-primary" (click)="reintentarUltimaOperacion()">
+                      Reintentar
+                    </button>
+                  }
+                  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cerrarTelemetriaGit()">
+                    Volver al listado
+                  </button>
+                </div>
+              </div>
+            }
+
+            @if (gitOp.longRunningNotice) {
+              <div class="git-notice-pill mt-50">
+                <span [data-feather]="'clock'" [size]="13"></span>
+                <span>{{ gitOp.longRunningNotice }}</span>
+              </div>
+            }
+
+            @if (gitOp.conflicts.length > 0) {
+              <div class="git-conflict-box mx-auto mt-75 text-left">
+                <strong>Archivos en conflicto (se aplicó reversión automática):</strong>
+                <div class="mt-25">
+                  @for (c of gitOp.conflicts; track c) {
+                    <code class="mr-50">{{ c }}</code>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- Etapas -->
+            <div class="git-stages mt-1">
+              <div class="stage-step"
+                [class.active]="gitOp.phase === 'connecting'"
+                [class.done]="gitOp.phase === 'running' || gitOp.phase === 'syncing' || gitOp.phase === 'completed'">
+                <span class="stage-index">01</span>
+                <span>Conectividad</span>
+              </div>
+              <div class="stage-connector"></div>
+              <div class="stage-step"
+                [class.active]="gitOp.phase === 'running'"
+                [class.done]="gitOp.phase === 'syncing' || gitOp.phase === 'completed'">
+                <span class="stage-index">02</span>
+                <span>Ejecución Git</span>
+              </div>
+              <div class="stage-connector"></div>
+              <div class="stage-step"
+                [class.active]="gitOp.phase === 'syncing'"
+                [class.done]="gitOp.phase === 'completed'">
+                <span class="stage-index">03</span>
+                <span>Sincronización</span>
+              </div>
+              <div class="stage-connector"></div>
+              <div class="stage-step"
+                [class.active]="gitOp.phase === 'completed'"
+                [class.done]="gitOp.phase === 'completed'">
+                <span class="stage-index">04</span>
+                <span>Finalizado</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Botón para activar/ocultar detalles de muestreo -->
+          @if (gitOp.lines.length > 0) {
+            <div class="text-center mt-1">
+              <button
+                type="button"
+                class="git-details-toggle-btn"
+                (click)="toggleGitDetails()">
+                <span [data-feather]="'terminal'" [size]="12"></span>
+                <span>{{ showGitDetails ? 'Ocultar detalles' : 'Ver más detalles' }} ({{ gitOp.lines.length }})</span>
+                <span [data-feather]="showGitDetails ? 'chevron-up' : 'chevron-down'" [size]="12"></span>
+              </button>
+            </div>
+
+            @if (showGitDetails) {
+              <div class="git-live-log mt-75">
+                @for (line of gitOp.lines.slice(-12); track $index) {
+                  <div class="git-live-line">{{ line }}</div>
+                }
+              </div>
+            }
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Application List & Filter Card (Oculto mientras se ejecuta una operación Git) -->
+    @if (!gitOp.active) {
+      <section class="invoice-list-wrapper">
       <div class="card card-table-formal">
-        <!-- Filter Header -->
         <div class="card-header border-bottom py-1 px-2 bg-slate-subtle d-flex align-items-center justify-content-between">
           <div class="d-flex align-items-center">
             <span [data-feather]="'server'" class="text-slate mr-2" [size]="18"></span>
             <div>
               <h6 class="font-weight-bold mb-0 text-slate-800">Repositorios y Control de Versiones</h6>
-              <span class="text-muted font-small-1">Gestión operativa de código fuente y ramas de despliegue</span>
+              <span class="text-muted font-small-1">Gestión operativa Git con streaming en tiempo real</span>
             </div>
           </div>
-          <!-- Action Buttons in Card Header -->
-          <div class="d-flex align-items-center gap-1">
+          <div class="d-flex align-items-center" style="gap: 8px;">
             <button type="button" class="btn btn-formal-outline" (click)="verTodos()" ngbTooltip="Quita todos los filtros y muestra la lista completa">
               <span [data-feather]="'list'" [size]="14" class="mr-1"></span> Ver Todos
             </button>
-            <button type="button" class="btn btn-formal-ghost" (click)="recargar()" ngbTooltip="Recargar datos del servidor">
-              <span [data-feather]="'refresh-cw'" [size]="14" [class.fa-spin]="isLoading"></span>
+            <button type="button" class="git-icon-btn" (click)="recargar()" [disabled]="isLoading" ngbTooltip="Recargar inventario y estado en disco">
+              <span [data-feather]="'refresh-cw'" [size]="14" [class.git-spin]="isLoading"></span>
             </button>
           </div>
         </div>
@@ -89,10 +250,9 @@
         <!-- Filter Body -->
         <div class="card-body p-2 border-bottom bg-white">
           <div class="row align-items-end g-2">
-            <!-- Filtro por Lenguaje -->
             <div class="col-lg-3 col-md-4 col-sm-6">
               <label class="form-label-formal">
-                <span [data-feather]="'code'" [size]="12" class="mr-1 text-slate"></span>Lenguaje / Stack
+                <span [data-feather]="'code'" [size]="12" class="mr-1 text-slate"></span>Lenguaje
               </label>
               <ng-select [items]="lenguaje"
                 bindLabel="name"
@@ -109,7 +269,6 @@
               </ng-select>
             </div>
 
-            <!-- Búsqueda en Vivo -->
             <div class="col-lg-5 col-md-5 col-sm-6">
               <label class="form-label-formal">
                 <span [data-feather]="'search'" [size]="12" class="mr-1 text-slate"></span>Buscar Proyecto o Rama
@@ -122,7 +281,7 @@
                   type="text"
                   class="form-control"
                   placeholder="Escriba para filtrar por nombre, proyecto, rama..."
-                  (keyup)="filterUpdate($event)"
+                  (keyup)="filterUpdate()"
                   ngbTooltip="Búsqueda instantánea en tiempo real"
                   placement="top" />
                 @if (searchValueCtrl.value) {
@@ -135,7 +294,6 @@
               </div>
             </div>
 
-            <!-- Botones de Píldoras de Estado (Misma altura que inputs: 44px) -->
             <div class="col-lg-4 col-md-3 col-sm-12 d-flex justify-content-lg-end mt-2 mt-md-0">
               <div class="btn-group w-100 w-lg-auto formal-pill-group" role="group">
                 <button type="button" class="btn"
@@ -158,14 +316,14 @@
           </div>
         </div>
 
-        <!-- Datatable Table (Tonos Pasteles Serios) -->
-        <ngx-datatable [rows]="rowData" [rowHeight]="64" class="bootstrap core-bootstrap formal-enterprise-table"
+        <!-- Datatable -->
+        <ngx-datatable [rows]="rowData" [rowHeight]="66" class="bootstrap core-bootstrap formal-enterprise-table"
           [limit]="basicSelectedOption" [columnMode]="ColumnMode.force" [headerHeight]="44" [footerHeight]="44"
           [scrollbarH]="true" [class.loading]="isLoading" [loadingIndicator]="isLoading">
 
           <!-- Application Name & Avatar -->
-          <ngx-datatable-column name="APLICACION" [width]="280">
-            <ng-template let-column="column" ngx-datatable-header-template>
+          <ngx-datatable-column name="APLICACION" [width]="260">
+            <ng-template ngx-datatable-header-template>
               <div class="d-flex align-items-center">
                 <span [data-feather]="'box'" class="mr-1 text-slate" [size]="14"></span>
                 <span class="table-header-title">Aplicación</span>
@@ -182,8 +340,8 @@
                     </div>
                   }
                   <span class="badge-status-dot"
-                        [ngClass]="row.status == '1' ? 'status-online' : 'status-offline'"
-                        [ngbTooltip]="row.status == '1' ? 'Clonado en host local' : 'Pendiente de clonar'">
+                        [ngClass]="isAppClonada(row) ? 'status-online' : 'status-offline'"
+                        [ngbTooltip]="isAppClonada(row) ? 'Clonado en servidor local' : 'Pendiente de clonar'">
                   </span>
                 </div>
                 <div class="d-flex flex-column text-truncate">
@@ -204,8 +362,8 @@
           </ngx-datatable-column>
 
           <!-- Branch -->
-          <ngx-datatable-column name="RAMA" [width]="170" [cellClass]="'d-flex align-items-center justify-content-center'">
-            <ng-template let-column="column" ngx-datatable-header-template>
+          <ngx-datatable-column name="RAMA" [width]="160" [cellClass]="'d-flex align-items-center justify-content-center'">
+            <ng-template ngx-datatable-header-template>
               <div class="w-100 text-center d-flex align-items-center justify-content-center">
                 <span [data-feather]="'git-branch'" class="mr-1 text-slate" [size]="13"></span>
                 <span class="table-header-title">Rama Git</span>
@@ -228,26 +386,48 @@
             </ng-template>
           </ngx-datatable-column>
 
-          <!-- Project Identifier -->
-          <ngx-datatable-column name="PROYECTO" [width]="150" [cellClass]="'d-flex align-items-center justify-content-center'">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="w-100 text-center d-flex align-items-center justify-content-center">
+          <!-- Project Identifier & Disk Links -->
+          <ngx-datatable-column name="PROYECTO" [width]="230" [cellClass]="'d-flex align-items-center'">
+            <ng-template ngx-datatable-header-template>
+              <div class="d-flex align-items-center">
                 <span [data-feather]="'folder'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Proyecto</span>
+                <span class="table-header-title">Proyecto / Disco</span>
               </div>
             </ng-template>
             <ng-template let-row="row" ngx-datatable-cell-template>
-              <div class="w-100 text-center text-truncate px-1">
-                <span class="badge-pastel-mono" [ngbTooltip]="'Identificador: ' + row.proyecto">
-                  {{ row.proyecto }}
-                </span>
+              <div class="d-flex flex-column text-truncate w-100">
+                <div class="d-flex align-items-center flex-wrap" style="gap: 5px;">
+                  <span class="badge-pastel-mono" [ngbTooltip]="'Proyecto: ' + row.proyecto">
+                    {{ row.proyecto }}
+                  </span>
+                  @if (row.diskInfo?.ultimo_commit) {
+                    <code class="git-hash-pill" [ngbTooltip]="row.diskInfo.ultimo_mensaje || 'Último commit'" placement="top" container="body">
+                      {{ row.diskInfo.ultimo_commit }}
+                    </code>
+                  }
+                </div>
+                @if (row.diskInfo) {
+                  <div class="d-flex align-items-center flex-wrap mt-25" style="gap: 6px;">
+                    <small class="text-muted font-small-1">
+                      {{ row.diskInfo.espacio_humano }} · {{ row.diskInfo.archivos | number }} arch.
+                    </small>
+                    @if (row.diskInfo.symlinks && row.diskInfo.symlinks.length > 0) {
+                      @for (sym of row.diskInfo.symlinks; track sym) {
+                        <span class="disk-symlink-pill" [ngbTooltip]="sym" placement="top" container="body">
+                          <span [data-feather]="'link'" [size]="10"></span>
+                          /{{ extractSymlinkAlias(sym) }}
+                        </span>
+                      }
+                    }
+                  </div>
+                }
               </div>
             </ng-template>
           </ngx-datatable-column>
 
           <!-- Language -->
-          <ngx-datatable-column name="LENGUAJE" prop="lenguaje" [width]="120" [cellClass]="'d-flex align-items-center justify-content-center'">
-            <ng-template let-column="column" ngx-datatable-header-template>
+          <ngx-datatable-column name="LENGUAJE" prop="lenguaje" [width]="110" [cellClass]="'d-flex align-items-center justify-content-center'">
+            <ng-template ngx-datatable-header-template>
               <div class="w-100 text-center d-flex align-items-center justify-content-center">
                 <span [data-feather]="'code'" class="mr-1 text-slate" [size]="13"></span>
                 <span class="table-header-title">Lenguaje</span>
@@ -255,16 +435,14 @@
             </ng-template>
             <ng-template let-lenguaje="value" ngx-datatable-cell-template>
               <div class="w-100 text-center">
-                <span class="badge-pastel-lang" [ngbTooltip]="'Lenguaje: ' + lenguaje">
-                  {{ lenguaje || 'N/D' }}
-                </span>
+                <span class="badge-pastel-lang">{{ lenguaje || 'N/D' }}</span>
               </div>
             </ng-template>
           </ngx-datatable-column>
 
           <!-- Status Column -->
           <ngx-datatable-column name="ESTADO" [width]="120" [cellClass]="'d-flex align-items-center justify-content-center'">
-            <ng-template let-column="column" ngx-datatable-header-template>
+            <ng-template ngx-datatable-header-template>
               <div class="w-100 text-center d-flex align-items-center justify-content-center">
                 <span [data-feather]="'activity'" class="mr-1 text-slate" [size]="13"></span>
                 <span class="table-header-title">Estado</span>
@@ -272,199 +450,210 @@
             </ng-template>
             <ng-template let-row="row" ngx-datatable-cell-template>
               <div class="w-100 text-center">
-                @if (row.status == '1') {
-                  <span class="badge-pastel-sage" ngbTooltip="Repositorio clonado localmente">
+                @if (isAppClonada(row)) {
+                  <span class="badge-pastel-sage" ngbTooltip="Repositorio clonado en el servidor">
                     <span class="status-indicator-dot dot-sage mr-1"></span>Clonado
                   </span>
                 } @else {
-                  <span class="badge-pastel-sand" ngbTooltip="Pendiente de clonar en host">
-                    <span class="status-indicator-dot dot-sand mr-1"></span>Sin Clonar
+                  <span class="badge-pastel-sand" ngbTooltip="Pendiente de clonar en el servidor">
+                    <span class="status-indicator-dot dot-sand mr-1"></span>Pendiente
                   </span>
                 }
               </div>
             </ng-template>
           </ngx-datatable-column>
 
-          <!-- Actions Column with Context Menu (Tres Puntos) -->
-          <ngx-datatable-column name="ACCIONES" [width]="90" [sortable]="false" [canAutoResize]="false"
+          <!-- Ordered Inline Icon Actions -->
+          <ngx-datatable-column name="ACCIONES" [width]="185" [sortable]="false" [canAutoResize]="false"
             [cellClass]="'d-flex align-items-center justify-content-center'">
-            <ng-template let-column="column" ngx-datatable-header-template>
+            <ng-template ngx-datatable-header-template>
               <div class="w-100 text-center d-flex align-items-center justify-content-center">
                 <span [data-feather]="'sliders'" class="mr-1 text-slate" [size]="13"></span>
                 <span class="table-header-title">Acciones</span>
               </div>
             </ng-template>
             <ng-template ngx-datatable-cell-template let-row="row">
-              <div class="d-flex align-items-center justify-content-center w-100">
-
-                <!-- Contextual Menu Dropdown (Solo Tres Puntos) -->
-                <div ngbDropdown container="body" class="d-inline-block">
-                  <button ngbDropdownToggle type="button"
-                    class="btn btn-formal-icon btn-action-more hide-arrow"
-                    rippleEffect
-                    ngbTooltip="Opciones">
-                    <span [data-feather]="'more-vertical'" [size]="14"></span>
+              <div class="d-flex align-items-center justify-content-center" style="gap: 6px;">
+                @if (!isAppClonada(row)) {
+                  <button type="button"
+                    class="git-icon-btn"
+                    (click)="Clonar(row)"
+                    [disabled]="gitOp.active && (gitOp.phase === 'connecting' || gitOp.phase === 'running')"
+                    [ngbTooltip]="'Clonar ' + row.proyecto + ' en servidor'"
+                    placement="top" container="body">
+                    <span [data-feather]="'download-cloud'" [size]="14"></span>
                   </button>
-                  <div ngbDropdownMenu class="dropdown-menu-right formal-context-menu py-1">
-                    <div class="context-menu-header px-2 py-1">
-                      {{ row.proyecto }}
-                    </div>
+                }
 
-                    @if (row.origen && row.proyecto) {
-                      <a [href]="'https://' + row.origen + '/' + row.proyecto" target="_blank"
-                        ngbDropdownItem class="dropdown-item py-1 d-flex align-items-center cursor-pointer">
-                        <span [data-feather]="'external-link'" [size]="14" class="mr-2 text-slate"></span>
-                        <span>Abrir Repositorio</span>
-                      </a>
-                    }
+                @if (isAppClonada(row)) {
+                  <button type="button"
+                    class="git-icon-btn"
+                    (click)="Pull(row)"
+                    [disabled]="gitOp.active && (gitOp.phase === 'connecting' || gitOp.phase === 'running')"
+                    [ngbTooltip]="'Actualizar repositorio ' + row.proyecto"
+                    placement="top" container="body">
+                    <span [data-feather]="'git-pull-request'" [size]="14"></span>
+                  </button>
 
-                    <div class="dropdown-divider my-1"></div>
+                  @if (hasMultipleBranches(row)) {
+                    <button type="button"
+                      class="git-icon-btn"
+                      (click)="Modal(ModalMerge, row)"
+                      [disabled]="gitOp.active && (gitOp.phase === 'connecting' || gitOp.phase === 'running')"
+                      [ngbTooltip]="'Fusionar ramas en ' + row.proyecto"
+                      placement="top" container="body">
+                      <span [data-feather]="'git-merge'" [size]="14"></span>
+                    </button>
+                  }
 
-                    @if (row.status == '1') {
-                      <a (click)="Pull(row)" ngbDropdownItem class="dropdown-item py-1 d-flex align-items-center cursor-pointer">
-                        <span [data-feather]="'git-pull-request'" [size]="14" class="mr-2 text-sage"></span>
-                        <span>Actualizar (Git Pull)</span>
-                      </a>
-                    }
+                  <button type="button"
+                    class="git-icon-btn"
+                    (click)="ModalExePlay(ModalPlay, row)"
+                    [ngbTooltip]="'Ver historial de cambios de ' + row.proyecto"
+                    placement="top" container="body">
+                    <span [data-feather]="'terminal'" [size]="14"></span>
+                  </button>
+                }
 
-                    @if (row.status == '0') {
-                      <a (click)="Clonar(row)" ngbDropdownItem class="dropdown-item py-1 d-flex align-items-center cursor-pointer">
-                        <span [data-feather]="'download-cloud'" [size]="14" class="mr-2 text-sand"></span>
-                        <span>Clonar en Servidor</span>
-                      </a>
-                    }
-
-                    @if (row.rama && row.rama.split(',').length > 1 && row.status != '0') {
-                      <a (click)="Modal(ModalMerge, row)" ngbDropdownItem class="dropdown-item py-1 d-flex align-items-center cursor-pointer">
-                        <span [data-feather]="'git-merge'" [size]="14" class="mr-2 text-slate"></span>
-                        <span>Fusionar Ramas (Merge)</span>
-                      </a>
-                    }
-
-                    <div class="dropdown-divider my-1"></div>
-
-                    @if (row.status != '0') {
-                      <a (click)="ModalExePlay(ModalPlay, row)" ngbDropdownItem class="dropdown-item py-1 d-flex align-items-center cursor-pointer">
-                        <span [data-feather]="'terminal'" [size]="14" class="mr-2 text-slate"></span>
-                        <span>Consola de Logs</span>
-                      </a>
-                    }
-
-                    @if (row.status != '0') {
-                      <a (click)="ModalExeStatus(ModalStatus, row)" ngbDropdownItem class="dropdown-item py-1 d-flex align-items-center cursor-pointer">
-                        <span [data-feather]="'activity'" [size]="14" class="mr-2 text-slate"></span>
-                        <span>Estatus Git Local</span>
-                      </a>
-                    }
-                  </div>
-                </div>
-
+                @if (getRemoteRepoUrl(row)) {
+                  <a [href]="getRemoteRepoUrl(row)"
+                    target="_blank"
+                    class="git-icon-btn"
+                    ngbTooltip="Abrir repositorio remoto"
+                    placement="top" container="body">
+                    <span [data-feather]="'external-link'" [size]="14"></span>
+                  </a>
+                }
               </div>
             </ng-template>
           </ngx-datatable-column>
-
         </ngx-datatable>
       </div>
-    </section>
+      </section>
+    }
   </div>
 </div>
 
 <!-- ========================================================================= -->
-<!-- MODAL: CONSOLA DE LOGS (ESTILO FORMAL ENTERPRISE)                         -->
+<!-- MODAL: HISTORIAL GIT ESTRUCTURADO (GET /v1/api/git/log-app/{proyecto})    -->
 <!-- ========================================================================= -->
 <ng-template #ModalPlay let-modal>
-  <div class="formal-console-window">
-    <!-- Console Header -->
-    <div class="console-header d-flex align-items-center justify-content-between px-3 py-2">
-      <div class="d-flex align-items-center">
-        <span [data-feather]="'terminal'" [size]="15" class="text-slate mr-2"></span>
-        <div class="d-flex align-items-center flex-wrap">
-          <span class="console-title mr-2">Logs de Repositorio &bull; {{ proyecto }}</span>
-          @if (selectedApp?.rama) {
-            <span class="console-branch-pill">{{ selectedApp.rama.split(',')[0] }}</span>
-          }
+  <div class="git-modal-shell">
+    <div class="modal-header git-modal-header">
+      <div class="d-flex align-items-center" style="gap: 10px;">
+        <span class="git-header-icon">
+          <span [data-feather]="'terminal'" [size]="16"></span>
+        </span>
+        <div>
+          <h6 class="modal-title font-weight-bold mb-0">Historial Git · {{ proyecto }}</h6>
+          <small class="text-muted">{{ gitCommits.length }} commit(s) cargados</small>
         </div>
       </div>
 
-      <!-- Header actions -->
-      <div class="d-flex align-items-center gap-1">
-        <button type="button" class="btn btn-sm btn-swal-tool" (click)="copyTerminalContent(xrs)" ngbTooltip="Copiar al portapapeles">
-          Copiar Registros
+      <div class="d-flex align-items-center" style="gap: 6px;">
+        @if (selectedRamas.length > 0) {
+          <select class="form-control form-control-sm" [formControl]="gitLogRamaCtrl" (change)="verLogs(selectedApp, true)" style="width: 145px;">
+            <option value="">Rama actual</option>
+            @for (r of selectedRamas; track r) {
+              <option [value]="r">{{ r }}</option>
+            }
+          </select>
+        }
+        <button type="button" class="git-icon-btn" (click)="copiarCommitsHistorial()" [disabled]="gitCommits.length === 0" ngbTooltip="Copiar historial" placement="top" container="body">
+          <span [data-feather]="'copy'" [size]="14"></span>
         </button>
-        <button type="button" class="btn btn-sm btn-swal-tool" (click)="verLogs(selectedApp)" ngbTooltip="Refrescar historial">
-          Actualizar
+        <button type="button" class="git-icon-btn" (click)="verLogs(selectedApp, true)" [disabled]="isLogsLoading" ngbTooltip="Actualizar commits" placement="top" container="body">
+          <span [data-feather]="'refresh-cw'" [size]="14" [class.git-spin]="isLogsLoading"></span>
         </button>
-        <button type="button" class="btn btn-swal-close-round ml-1" (click)="modal.dismiss('Close click')" aria-label="Close">
-          &times;
+        <button type="button" class="close ml-50" (click)="modal.dismiss()" aria-label="Cerrar">
+          <span aria-hidden="true">&times;</span>
         </button>
       </div>
     </div>
 
-    <!-- Console Body -->
-    <div class="console-body p-3">
-      <div class="console-screen" [innerHTML]="xrs"></div>
+    <div class="modal-body p-3 git-commits-body">
+      @if (gitLogError) {
+        <div class="alert alert-danger mb-0 p-1 font-small-3">{{ gitLogError }}</div>
+      } @else if (isLogsLoading && gitCommits.length === 0) {
+        <div class="py-4 text-center text-muted">
+          <span class="spinner-border spinner-border-sm text-primary mr-50"></span>
+          <span>Consultando historial Git...</span>
+        </div>
+      } @else if (gitCommits.length === 0) {
+        <div class="py-4 text-center text-muted">
+          No se encontraron commits para este proyecto.
+        </div>
+      } @else {
+        <!-- Resumen y Gráfica de Actividad por Días -->
+        <div class="git-log-analytics-card mb-2">
+          <div class="git-log-analytics-top">
+            <div class="d-flex align-items-center" style="gap: 8px;">
+              <span [data-feather]="'bar-chart-2'" [size]="15" class="text-purple"></span>
+              <strong class="font-small-3 text-slate-800">Actividad de Commits por Día</strong>
+            </div>
+            <div class="git-log-pills">
+              <span class="log-stat-pill"><strong>{{ gitCommits.length }}</strong> commits</span>
+              <span class="log-stat-pill"><strong>{{ gitLogAuthorsCount }}</strong> autor(es)</span>
+              <span class="log-stat-pill pill-peak">
+                Pico: <strong>{{ gitLogPeakDay }}</strong> ({{ gitLogPeakCount }})
+              </span>
+            </div>
+          </div>
+          <div class="git-log-chart-wrap">
+            <canvas
+              baseChart
+              [type]="'bar'"
+              [data]="gitLogChartData"
+              [options]="gitLogChartOptions">
+            </canvas>
+          </div>
+        </div>
+
+        <div class="table-responsive git-log-table-wrap">
+          <table class="table table-sm table-hover mb-0">
+            <thead>
+              <tr>
+                <th style="width: 105px;">Commit</th>
+                <th>Mensaje</th>
+                <th style="width: 165px;">Autor</th>
+                <th style="width: 155px;">Fecha</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of gitCommits; track (c.hash || c.short_hash || $index)) {
+                <tr>
+                  <td><code class="git-hash-pill">{{ c.short_hash || (c.hash ? c.hash.slice(0, 8) : '—') }}</code></td>
+                  <td class="font-small-3 text-slate-800">{{ c.mensaje || c.message || c.subject || '—' }}</td>
+                  <td class="font-small-2 text-muted">
+                    <span class="git-author-pill">{{ c.autor || c.author || '—' }}</span>
+                  </td>
+                  <td class="font-small-2 text-muted">
+                    {{ (c.fecha || c.date) ? ((c.fecha || c.date) | date:'dd/MM/yyyy HH:mm') : '—' }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (gitLogHasMore) {
+          <div class="text-center mt-1">
+            <button type="button" class="btn btn-sm btn-outline-primary" (click)="verLogs(selectedApp, false)" [disabled]="isLogsLoading">
+              {{ isLogsLoading ? 'Cargando...' : 'Cargar más commits' }}
+            </button>
+          </div>
+        }
+      }
     </div>
 
-    <!-- Console Footer -->
-    <div class="console-footer d-flex align-items-center justify-content-between px-3 py-2">
-      <div class="d-flex align-items-center console-meta-info">
-        <span class="status-indicator-dot dot-sage mr-2"></span>
-        <span>Conexión Git activa con el entorno local</span>
-      </div>
-      <button type="button" class="btn btn-swal-neutral" (click)="modal.close('Close')" rippleEffect>
-        Cerrar
-      </button>
+    <div class="modal-footer git-modal-footer">
+      <button type="button" class="btn btn-outline-secondary" (click)="modal.close()">Cerrar</button>
     </div>
   </div>
 </ng-template>
 
 <!-- ========================================================================= -->
-<!-- MODAL: ESTATUS GIT (ESTILO FORMAL ENTERPRISE)                             -->
-<!-- ========================================================================= -->
-<ng-template #ModalStatus let-modal>
-  <div class="formal-console-window">
-    <!-- Header -->
-    <div class="console-header d-flex align-items-center justify-content-between px-3 py-2">
-      <div class="d-flex align-items-center">
-        <span [data-feather]="'activity'" [size]="15" class="text-slate mr-2"></span>
-        <div class="d-flex align-items-center flex-wrap">
-          <span class="console-title mr-2">Estatus del Repositorio &bull; {{ proyecto }}</span>
-        </div>
-      </div>
-
-      <div class="d-flex align-items-center gap-1">
-        <button type="button" class="btn btn-sm btn-swal-tool" (click)="copyTerminalContent(xstatus)" ngbTooltip="Copiar estado">
-          Copiar Estado
-        </button>
-        <button type="button" class="btn btn-sm btn-swal-tool" (click)="verEstatus(selectedApp)" ngbTooltip="Refrescar estado">
-          Actualizar
-        </button>
-        <button type="button" class="btn btn-swal-close-round ml-1" (click)="modal.dismiss('Close click')" aria-label="Close">
-          &times;
-        </button>
-      </div>
-    </div>
-
-    <!-- Body -->
-    <div class="console-body p-3">
-      <div class="console-screen" [innerHTML]="xstatus"></div>
-    </div>
-
-    <!-- Footer -->
-    <div class="console-footer d-flex align-items-center justify-content-between px-3 py-2">
-      <div class="d-flex align-items-center console-meta-info">
-        <span class="status-indicator-dot dot-sage mr-2"></span>
-        <span>Árbol de trabajo y cambios sin confirmar</span>
-      </div>
-      <button type="button" class="btn btn-swal-neutral" (click)="modal.close('Close')" rippleEffect>
-        Cerrar
-      </button>
-    </div>
-  </div>
-</ng-template>
-
-<!-- ========================================================================= -->
-<!-- MODAL: FUSIONAR RAMAS (FORMAL & SOBRIO)                                   -->
+<!-- MODAL: FUSIONAR RAMAS (POST /v1/api/git/merge-app)                        -->
 <!-- ========================================================================= -->
 <ng-template #ModalMerge let-modal>
   <div class="modal-formal-dialog">
@@ -478,25 +667,23 @@
           <span class="text-muted font-small-1">Proyecto: <b>{{ proyecto }}</b></span>
         </div>
       </div>
-      <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Close">
-        <span [data-feather]="'x'" [size]="14"></span>
+      <button type="button" class="close" (click)="modal.dismiss()" aria-label="Cerrar">
+        <span aria-hidden="true">&times;</span>
       </button>
     </div>
 
     <div class="modal-body p-3" tabindex="0" ngbAutofocus>
-      <!-- Subdued Informative Alert -->
-      <div class="formal-alert mb-3" role="alert">
+      <div class="formal-alert mb-2" role="alert">
         <div class="d-flex align-items-center">
           <span [data-feather]="'info'" [size]="16" class="text-slate mr-2 flex-shrink-0"></span>
           <span class="font-small-2 text-slate-700">
-            Los cambios de la <b>Rama Origen</b> se fusionarán sobre la <b>Rama Destino</b>. Asegúrese de que no existan conflictos de código no resueltos.
+            Los cambios de la <b>Rama Origen</b> se fusionarán sobre la <b>Rama Destino</b>. Si se detectan conflictos, Sandra ejecutará una reversión automática.
           </span>
         </div>
       </div>
 
-      <!-- Quick Branch Selector Chips (si hay ramas disponibles) -->
-      @if (selectedRamas && selectedRamas.length > 0) {
-        <div class="formal-chips-container p-2 mb-3">
+      @if (selectedRamas.length > 0) {
+        <div class="formal-chips-container p-2 mb-2">
           <div class="d-flex align-items-center justify-content-between mb-1">
             <span class="chips-section-title">Ramas del proyecto (clic para asignar):</span>
             <span class="chips-counter-tag">{{ selectedRamas.length }} disponibles</span>
@@ -522,64 +709,61 @@
         </div>
       }
 
-      <!-- Visual Merge Flow -->
-      <div class="row align-items-center mb-3 g-2">
-        <!-- Rama Origen -->
+      <div class="row align-items-center mb-2 g-2">
         <div class="col-md-5">
           <label class="form-label-formal">
-            <span [data-feather]="'git-branch'" [size]="12" class="text-slate mr-1"></span>Rama Origen (Feature / Hotfix)
+            <span [data-feather]="'git-branch'" [size]="12" class="text-slate mr-1"></span>Rama Origen
           </label>
-          <div class="input-group input-group-merge input-group-formal">
-            <div class="input-group-prepend">
-              <span class="input-group-text"><span [data-feather]="'git-commit'" [size]="13"></span></span>
-            </div>
-            <input type="text" [formControl]="origenCtrl" class="form-control"
-              (input)="updateDefaultCommitMessage()"
-              placeholder="Ej: develop, feature/xyz" />
-          </div>
+          <input type="text" [formControl]="origenCtrl" class="form-control"
+            (input)="updateDefaultCommitMessage()" placeholder="Ej: develop" />
         </div>
 
-        <!-- Swap Button -->
-        <div class="col-md-2 text-center my-2 my-md-0">
-          <button type="button" class="btn btn-formal-swap"
-            (click)="swapRamas()" ngbTooltip="Invertir origen y destino">
+        <div class="col-md-2 text-center my-1 my-md-0">
+          <button type="button" class="btn btn-formal-swap" (click)="swapRamas()" ngbTooltip="Invertir origen y destino">
             <span [data-feather]="'repeat'" [size]="13"></span>
           </button>
-          <div class="swap-direction-text">&rarr;</div>
         </div>
 
-        <!-- Rama Destino -->
         <div class="col-md-5">
           <label class="form-label-formal">
-            <span [data-feather]="'arrow-right-circle'" [size]="12" class="text-slate mr-1"></span>Rama Destino (Target / Main)
+            <span [data-feather]="'arrow-right-circle'" [size]="12" class="text-slate mr-1"></span>Rama Destino
           </label>
-          <div class="input-group input-group-merge input-group-formal">
-            <div class="input-group-prepend">
-              <span class="input-group-text"><span [data-feather]="'git-pull-request'" [size]="13"></span></span>
-            </div>
-            <input type="text" [formControl]="destinoCtrl" class="form-control"
-              (input)="updateDefaultCommitMessage()"
-              placeholder="Ej: main, master" />
-          </div>
+          <input type="text" [formControl]="destinoCtrl" class="form-control"
+            (input)="updateDefaultCommitMessage()" placeholder="Ej: main" />
         </div>
       </div>
 
-      <!-- Commit Message -->
+      <div class="row mb-2 align-items-center">
+        <div class="col-md-7">
+          <label class="form-label-formal">Estrategia de fusión</label>
+          <select class="form-control" [formControl]="estrategiaCtrl">
+            @for (opt of estrategiaOptions; track opt.id) {
+              <option [value]="opt.id">{{ opt.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="col-md-5 pt-md-2 mt-1 mt-md-0">
+          <label class="d-inline-flex align-items-center mb-0 cursor-pointer font-small-3 font-weight-bold text-slate">
+            <input type="checkbox" [formControl]="pushAfterMergeCtrl" class="mr-50" />
+            <span>Publicar cambios automáticamente en remoto</span>
+          </label>
+        </div>
+      </div>
+
       <div class="form-group mb-0">
         <label class="form-label-formal">
           <span [data-feather]="'message-square'" [size]="12" class="text-slate mr-1"></span>Comentario de Fusión
         </label>
-        <textarea [formControl]="mensajeCtrl" class="form-control formal-textarea" rows="3"
+        <textarea [formControl]="mensajeCtrl" class="form-control formal-textarea" rows="2"
           placeholder="Describe brevemente el propósito de esta fusión..."></textarea>
       </div>
     </div>
 
-    <!-- Formal Modal Footer con Estilo SweetAlert Cálido y Redondo (Sin Iconos) -->
     <div class="modal-footer formal-modal-footer py-2 px-3 d-flex justify-content-between align-items-center">
-      <button type="button" class="btn btn-swal-neutral" (click)="modal.close('Cancel')" rippleEffect>
+      <button type="button" class="btn btn-outline-secondary" (click)="modal.close()">
         Cancelar
       </button>
-      <button type="button" class="btn btn-swal-purple" (click)="Merge()" rippleEffect>
+      <button type="button" class="btn btn-primary" (click)="Merge()" rippleEffect>
         Continuar con la Fusión
       </button>
     </div>

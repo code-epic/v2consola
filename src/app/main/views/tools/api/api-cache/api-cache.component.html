@@ -1,0 +1,282 @@
+<div class="content-wrapper container-xxl p-0 api-cache-page">
+  <div class="content-body">
+    <app-content-header [contentHeader]="contentHeader"></app-content-header>
+
+    <!-- =================================================================== -->
+    <!-- BARRA SUPERIOR DE NAVEGACIÓN Y ACCIONES DE MEMORIA RAM              -->
+    <!-- =================================================================== -->
+    <div class="cache-topbar mb-150">
+      <div class="cache-topbar-left">
+        <a routerLink="/tools/applications" class="cache-btn-soft" ngbTooltip="Volver al explorador de Aplicaciones API" placement="bottom" container="body">
+          <span [data-feather]="'arrow-left'" [size]="14"></span>
+          <span>Aplicaciones</span>
+        </a>
+        <div class="cache-status-pill" [class.disabled-ttl]="ttlMin <= 0">
+          <span class="status-dot" [class.pulsing]="autoRefreshEnabled && ttlMin > 0"></span>
+          <span>{{ ttlMin > 0 ? 'Caché RAM Activo · TTL ' + ttlMin + ' min' : 'Caché RAM Desactivado' }}</span>
+        </div>
+        @if (lastRefreshAt) {
+          <span class="cache-sync-time d-none d-md-inline">
+            Sincronizado {{ lastRefreshAt | date:'HH:mm:ss' }}
+          </span>
+        }
+      </div>
+
+      <div class="cache-topbar-actions">
+        <button
+          type="button"
+          class="cache-btn-soft"
+          [class.active]="autoRefreshEnabled"
+          (click)="toggleAutoRefresh()"
+          [ngbTooltip]="autoRefreshEnabled ? 'Pausar actualización automática cada 15s' : 'Activar actualización automática cada 15s'"
+          placement="bottom"
+          container="body">
+          <span [data-feather]="autoRefreshEnabled ? 'pause-circle' : 'play-circle'" [size]="15"></span>
+          <span>{{ autoRefreshEnabled ? 'Auto 15s' : 'Pausado' }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="cache-btn-danger"
+          (click)="confirmarPurgarTodo()"
+          [disabled]="isPurging || cachedApis.length === 0"
+          ngbTooltip="Purgar todas las definiciones de API almacenadas en memoria RAM"
+          placement="bottom"
+          container="body">
+          <span [data-feather]="'trash-2'" [size]="15"></span>
+          <span>Purgar Memoria ({{ cachedApis.length }})</span>
+        </button>
+
+        <button
+          type="button"
+          class="cache-icon-btn"
+          (click)="cargarCache(false)"
+          [disabled]="isLoading"
+          ngbTooltip="Actualizar estado de caché ahora"
+          placement="bottom"
+          container="body">
+          <span [data-feather]="'refresh-cw'" [size]="15" [class.cache-spin]="isLoading"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 4 TARJETAS KPI DE MEMORIA RAM                                       -->
+    <!-- =================================================================== -->
+    <div class="cache-kpi-grid mb-150">
+      <div class="cache-kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-label">APIs en Memoria RAM</span>
+          <span class="kpi-icon"><span [data-feather]="'cpu'" [size]="16"></span></span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-value">{{ totalCached }}</span>
+          <span class="kpi-sub">definiciones vigentes</span>
+        </div>
+        <div class="kpi-foot">
+          <span>{{ coreCount }} apicore · {{ versionedCount }} sys-version</span>
+        </div>
+      </div>
+
+      <div class="cache-kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-label">Política de TTL</span>
+          <span class="kpi-icon"><span [data-feather]="'clock'" [size]="16"></span></span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-value">{{ ttlMin > 0 ? ttlMin + ' min' : 'OFF' }}</span>
+          <span class="kpi-sub">{{ ttlMin > 0 ? (ttlMin * 60) + ' seg' : 'sin caché' }}</span>
+        </div>
+        <div class="kpi-foot">
+          <span>{{ expiringSoonCount }} entrada(s) por expirar (&le;30s)</span>
+        </div>
+      </div>
+
+      <div class="cache-kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-label">Eficiencia del Caché</span>
+          <span class="kpi-icon"><span [data-feather]="'trending-up'" [size]="16"></span></span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-value">{{ (statsHits + statsMisses) > 0 ? (hitRatioPercent + '%') : statsTotalKeys }}</span>
+          <span class="kpi-sub">{{ (statsHits + statsMisses) > 0 ? 'Hit Rate' : 'claves en AppCache' }}</span>
+        </div>
+        <div class="kpi-foot">
+          @if ((statsHits + statsMisses) > 0) {
+            <span>{{ statsHits }} hits · {{ statsMisses }} misses</span>
+          } @else {
+            <span>Memoria activa sincronizada</span>
+          }
+        </div>
+      </div>
+
+      <div class="cache-kpi-card">
+        <div class="kpi-head">
+          <span class="kpi-label">Cobertura Caliente</span>
+          <span class="kpi-icon"><span [data-feather]="'layers'" [size]="16"></span></span>
+        </div>
+        <div class="kpi-value-row">
+          <span class="kpi-value">{{ uniqueAppsCount }}</span>
+          <span class="kpi-sub">aplicación(es)</span>
+        </div>
+        <div class="kpi-foot">
+          <span>{{ uniqueDriversCount }} driver(s) de BD activos en caché</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- GRÁFICOS DE TELEMETRÍA EN RAM                                       -->
+    <!-- =================================================================== -->
+    @if (cachedApis.length > 0) {
+      <div class="cache-charts-grid mb-150">
+        <div class="card cache-chart-card">
+          <div class="cache-card-header">
+            <div class="d-flex align-items-center" style="gap: 8px;">
+              <span [data-feather]="'pie-chart'" [size]="15" class="text-purple"></span>
+              <strong>Distribución por Aplicación</strong>
+            </div>
+            <span class="font-small-2 text-muted">{{ uniqueAppsCount }} app(s)</span>
+          </div>
+          <div class="cache-chart-body">
+            <canvas
+              baseChart
+              [type]="'doughnut'"
+              [data]="appDistChartData"
+              [options]="appDistChartOptions">
+            </canvas>
+          </div>
+        </div>
+
+        <div class="card cache-chart-card">
+          <div class="cache-card-header">
+            <div class="d-flex align-items-center" style="gap: 8px;">
+              <span [data-feather]="'bar-chart-2'" [size]="15" class="text-purple"></span>
+              <strong>Vigencia TTL Restante (Top 10 APIs en RAM)</strong>
+            </div>
+            <span class="font-small-2 text-muted">segundos restantes</span>
+          </div>
+          <div class="cache-chart-body">
+            <canvas
+              baseChart
+              [type]="'bar'"
+              [data]="ttlBarChartData"
+              [options]="ttlBarChartOptions">
+            </canvas>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- =================================================================== -->
+    <!-- TABLA DE APIS CACHEADAS EN RAM + INVALIDACIÓN INDIVIDUAL            -->
+    <!-- =================================================================== -->
+    <div class="card cache-table-card">
+      <div class="cache-table-toolbar">
+        <div class="cache-filter-pills">
+          <button type="button" class="filter-chip" [class.active]="originFilter === 'all'" (click)="originFilter = 'all'">
+            Todas <span>{{ cachedApis.length }}</span>
+          </button>
+          <button type="button" class="filter-chip" [class.active]="originFilter === 'apicore'" (click)="originFilter = 'apicore'">
+            Core (apicore) <span>{{ coreCount }}</span>
+          </button>
+          <button type="button" class="filter-chip" [class.active]="originFilter === 'sys-version'" (click)="originFilter = 'sys-version'">
+            Versionadas <span>{{ versionedCount }}</span>
+          </button>
+          <button type="button" class="filter-chip chip-warn" [class.active]="originFilter === 'expiring'" (click)="originFilter = 'expiring'">
+            Por expirar <span>{{ expiringSoonCount }}</span>
+          </button>
+        </div>
+
+        <div class="cache-search-box">
+          <span [data-feather]="'search'" [size]="14"></span>
+          <input
+            type="text"
+            [(ngModel)]="searchTerm"
+            placeholder="Buscar función, aplicación, driver o colección..." />
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover cache-table mb-0">
+          <thead>
+            <tr>
+              <th>Función / Versión</th>
+              <th>Origen</th>
+              <th>Aplicación</th>
+              <th>Driver / Colección</th>
+              <th style="min-width: 180px;">TTL Restante</th>
+              <th>Expira</th>
+              <th class="text-right">Liberar</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (filteredApis.length === 0) {
+              <tr>
+                <td colspan="7" class="text-center py-4 text-muted">
+                  <div class="d-flex flex-column align-items-center" style="gap: 6px;">
+                    <span [data-feather]="'database'" [size]="26"></span>
+                    <strong>{{ cachedApis.length === 0 ? 'La caché RAM de APIs está vacía' : 'Sin coincidencias para el filtro actual' }}</strong>
+                    <small>Las definiciones aparecerán aquí automáticamente al ser invocadas.</small>
+                  </div>
+                </td>
+              </tr>
+            }
+            @for (entry of filteredApis; track entry.clave) {
+              <tr>
+                <td>
+                  <code class="fn-code">{{ entry.funcion }}</code>
+                  @if (entry.version) {
+                    <span class="ver-pill ml-50">v{{ entry.version }}</span>
+                  }
+                </td>
+                <td>
+                  <span class="origin-pill" [class.pill-version]="entry.origen === 'sys-version'">
+                    {{ entry.origen }}
+                  </span>
+                </td>
+                <td class="font-small-2 font-weight-bold text-slate">
+                  {{ entry.aplicacion || '—' }}
+                </td>
+                <td class="font-small-2 text-muted">
+                  <span>{{ entry.driver || '—' }}</span>
+                  @if (entry.coleccion) {
+                    <small class="d-block text-muted">{{ entry.coleccion }}</small>
+                  }
+                </td>
+                <td>
+                  <div class="d-flex align-items-center justify-content-between font-small-2 mb-25">
+                    <strong [ngClass]="getTtlColorClass(entry)">{{ formatSeconds(entry.segundos_restantes) }}</strong>
+                    <span class="text-muted">{{ getTtlPercent(entry) }}%</span>
+                  </div>
+                  <div class="ttl-meter">
+                    <div
+                      class="ttl-meter-fill"
+                      [ngClass]="getTtlColorClass(entry)"
+                      [style.width.%]="getTtlPercent(entry)">
+                    </div>
+                  </div>
+                </td>
+                <td class="font-small-2 text-muted">
+                  {{ entry.expira_en | date:'HH:mm:ss' }}
+                </td>
+                <td class="text-right">
+                  <button
+                    type="button"
+                    class="cache-icon-btn-sm danger"
+                    (click)="confirmarInvalidarApi(entry)"
+                    [disabled]="isPurging"
+                    [ngbTooltip]="'Invalidar de memoria RAM: ' + getInvalidateTarget(entry)"
+                    placement="top"
+                    container="body">
+                    <span [data-feather]="'trash-2'" [size]="14"></span>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>

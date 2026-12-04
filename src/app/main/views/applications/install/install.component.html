@@ -59,6 +59,9 @@
                           <div class="active-app-badge-box">
                             <span [data-feather]="'check-circle'" [size]="13"></span>
                             <span>Cargada: <strong>{{ selectedAppInfo.nombre }}</strong> <span class="text-muted font-small-1">({{ selectedAppInfo.VERSION || selectedAppInfo.version || '0.0.1' }})</span></span>
+                            <span class="app-status-pill ml-50" [ngClass]="isAppClonada(iApp.estatus) ? 'status-clonado' : 'status-pendiente'">
+                              {{ getEstatusAplicacionLabel(iApp.estatus) }}
+                            </span>
                             <button type="button" class="btn-clear-selection ml-50" (click)="limpiarSeleccion()" title="Limpiar y deseleccionar">
                               <span [data-feather]="'x'" [size]="14"></span>
                             </button>
@@ -236,6 +239,95 @@
                       </div>
 
 
+                    </div>
+
+                    <!-- Identificación (llave / ID Aplicación solo lectura) y Estatus -->
+                    <div class="row">
+                      <div class="form-group col-md-6">
+                        <label class="form-label d-flex align-items-center justify-content-between" for="llave">
+                          <span>ID de Aplicación (Llave)</span>
+                          <small class="text-muted font-small-1">Solo lectura</small>
+                        </label>
+                        <div class="input-group-pastel">
+                          <div class="input-group-prepend">
+                            <span class="input-group-text">
+                              <span [data-feather]="'hash'" [size]="16"></span>
+                            </span>
+                          </div>
+                          <input
+                            [formControl]="iAppLlaveCtrl"
+                            type="text"
+                            name="llave"
+                            id="llave"
+                            class="form-control bg-light"
+                            readonly
+                            placeholder="Se asigna al registrar o consultar la aplicación" />
+                          @if (iApp.llave) {
+                            <div class="input-group-append">
+                              <button
+                                type="button"
+                                class="input-group-text cursor-pointer border-left"
+                                (click)="copiarTexto(iApp.llave, 'ID de Aplicación (Llave)')"
+                                ngbTooltip="Copiar ID de aplicación (llave)"
+                                placement="top"
+                                container="body">
+                                <span [data-feather]="'copy'" [size]="15"></span>
+                              </button>
+                            </div>
+                          }
+                        </div>
+                      </div>
+
+                      <div class="form-group col-md-3">
+                        <label class="form-label" for="estatusApp">Estatus</label>
+                        <div class="ng-select-group-pastel">
+                          <div class="input-group-prepend">
+                            <span class="input-group-text">
+                              <span [data-feather]="'activity'" [size]="16"></span>
+                            </span>
+                          </div>
+                          <ng-select
+                            [items]="estatusAplicacionOptions"
+                            [formControl]="iAppEstatusCtrl"
+                            bindLabel="descripcion"
+                            bindValue="id"
+                            name="estatusApp"
+                            id="estatusApp"
+                            [clearable]="false"
+                            [searchable]="false"
+                            placeholder="Estatus">
+                            <ng-template ng-label-tmp let-item="item">
+                              <span class="d-inline-flex align-items-center">
+                                <span class="status-dot-inline mr-50" [ngClass]="item.id === 1 ? 'dot-green' : 'dot-amber'"></span>
+                                <span>{{ item.descripcion }}</span>
+                              </span>
+                            </ng-template>
+                            <ng-template ng-option-tmp let-item="item">
+                              <span class="d-inline-flex align-items-center">
+                                <span class="status-dot-inline mr-50" [ngClass]="item.id === 1 ? 'dot-green' : 'dot-amber'"></span>
+                                <span>{{ item.id }} · {{ item.descripcion }}</span>
+                              </span>
+                            </ng-template>
+                          </ng-select>
+                        </div>
+                      </div>
+
+                      <div class="form-group col-md-3">
+                        <label class="form-label" for="fechaApp">Registro / Creador</label>
+                        <div class="input-group-pastel">
+                          <div class="input-group-prepend">
+                            <span class="input-group-text">
+                              <span [data-feather]="'calendar'" [size]="16"></span>
+                            </span>
+                          </div>
+                          <input
+                            type="text"
+                            id="fechaApp"
+                            class="form-control bg-light font-small-2"
+                            readonly
+                            [value]="(iApp.fecha || 'Sin fecha') + (iApp.creador ? ' · ' + iApp.creador : '')" />
+                        </div>
+                      </div>
                     </div>
 
                     <div class="row">
@@ -492,6 +584,122 @@
                       </div>
 
                     </div>
+
+                    <!-- Gestión de Tokens JWT por Sistema (apptoken/*) -->
+                    @if (showAppA && iApp.nombre) {
+                      <div class="app-jwt-card mb-2">
+                        <div class="app-jwt-header">
+                          <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+                            <span class="badge badge-light-primary px-75 py-50 d-inline-flex align-items-center">
+                              <span [data-feather]="'key'" [size]="13" class="mr-50"></span>
+                              Tokens JWT del Sistema
+                            </span>
+                            <span class="font-small-2 text-muted">
+                              {{ appTokensDelSistema.length }} credencial(es) activa(s) para <code>{{ iApp.nombre }}</code>
+                            </span>
+                          </div>
+                          <div class="d-flex align-items-center" style="gap: 6px;">
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-primary d-inline-flex align-items-center"
+                              (click)="confirmarGenerarJwt()"
+                              [disabled]="isGeneratingJwt"
+                              ngbTooltip="Emitir un nuevo token JWT para esta aplicación y copiarlo"
+                              placement="top"
+                              container="body">
+                              <span [data-feather]="'shield'" [size]="14" class="mr-50"></span>
+                              <span>{{ isGeneratingJwt ? 'Generando...' : 'Generar JWT' }}</span>
+                            </button>
+                            <button
+                              type="button"
+                              class="backup-icon-action-btn backup-icon-primary"
+                              (click)="cargarTokensAplicacion()"
+                              [disabled]="isLoadingAppTokens"
+                              ngbTooltip="Actualizar listado de tokens JWT activos"
+                              placement="top"
+                              container="body">
+                              <span [data-feather]="'refresh-cw'" [size]="14" [class.spin-refresh]="isLoadingAppTokens"></span>
+                            </button>
+                          </div>
+                        </div>
+
+                        @if (appTokensDelSistema.length > 0) {
+                          <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0">
+                              <thead>
+                                <tr>
+                                  <th>Login</th>
+                                  <th>Origen / Dominio</th>
+                                  <th>Creado</th>
+                                  <th>Expira</th>
+                                  <th>Vigencia</th>
+                                  <th>Creado Por</th>
+                                  <th class="text-right">Acciones</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                @for (tk of appTokensDelSistema; track (tk.token_id || (tk.login + '@' + tk.sistema))) {
+                                  <tr>
+                                    <td class="font-small-3 font-weight-bold text-slate-matte">
+                                      {{ tk.login }}
+                                      <small class="d-block text-muted font-small-1"><code>{{ tk.sistema }}</code></small>
+                                    </td>
+                                    <td class="font-small-2 text-muted">
+                                      {{ tk.origen || '—' }}
+                                      @if (tk.dominio) {
+                                        <small class="d-block text-muted font-small-1">{{ tk.dominio }}</small>
+                                      }
+                                    </td>
+                                    <td class="font-small-2 text-muted">
+                                      {{ (tk.creado_en || tk.fecha) ? ((tk.creado_en || tk.fecha) | date:'dd/MM/yyyy HH:mm') : '—' }}
+                                    </td>
+                                    <td class="font-small-2 text-muted">
+                                      {{ (tk.expira_en || tk.expira) ? ((tk.expira_en || tk.expira) | date:'dd/MM/yyyy HH:mm') : '—' }}
+                                    </td>
+                                    <td>
+                                      <span class="jwt-vigencia-pill" [ngClass]="getTokenVigenciaClass(tk)">
+                                        {{ getTokenVigenciaLabel(tk) }}
+                                      </span>
+                                    </td>
+                                    <td class="font-small-2 text-muted">
+                                      {{ tk.creado_por || '—' }}
+                                    </td>
+                                    <td class="text-right">
+                                      <div class="d-inline-flex align-items-center" style="gap: 6px;">
+                                        @if (getJwtValue(tk)) {
+                                          <button
+                                            type="button"
+                                            class="backup-icon-action-btn backup-icon-primary"
+                                            (click)="copiarTexto(getJwtValue(tk), 'Token JWT')"
+                                            ngbTooltip="Copiar Token JWT"
+                                            placement="top"
+                                            container="body">
+                                            <span [data-feather]="'copy'" [size]="14"></span>
+                                          </button>
+                                        }
+                                        <button
+                                          type="button"
+                                          class="backup-icon-action-btn backup-icon-danger"
+                                          (click)="confirmarRevocarJwt(tk)"
+                                          [ngbTooltip]="'Revocar y eliminar JWT de ' + tk.login + '@' + tk.sistema"
+                                          placement="top"
+                                          container="body">
+                                          <span [data-feather]="'trash-2'" [size]="14"></span>
+                                        </button>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                }
+                              </tbody>
+                            </table>
+                          </div>
+                        } @else {
+                          <div class="p-1 text-muted font-small-2 text-center">
+                            No existen tokens JWT registrados para <strong>{{ iApp.nombre }}</strong>. Pulse <strong>Generar JWT</strong> para emitir una credencial.
+                          </div>
+                        }
+                      </div>
+                    }
 
                     <div class="d-flex justify-content-between">
                       <button (click)="horizontalWizardStepperPrevious()"
@@ -1055,22 +1263,147 @@
 
     </ng-template>
 
-    <!-- Se recomienda mover estos estilos al archivo .scss del componente -->
-    <style>
-      .btn-pastel-op {
-      border-radius: 8px;
-      font-weight: 500;
-      padding: 0.75rem 1.25rem;
-      border-width: 2px;
-      transition: all 0.2s ease-in-out;
-    }
+<!-- Modal Angular: Confirmación y parámetros para Generar JWT -->
+<ng-template #ModalGenerateJwt let-modal>
+  <div class="modal-header jwt-modal-header-clean">
+    <div class="d-flex align-items-center" style="gap: 8px;">
+      <span class="jwt-header-icon">
+        <span [data-feather]="'shield'" [size]="16"></span>
+      </span>
+      <div>
+        <h5 class="modal-title mb-0 font-weight-bolder">Generar JWT de Aplicación</h5>
+        <small class="text-muted">Sistema destino: <code>{{ jwtFormSistema }}</code></small>
+      </div>
+    </div>
+    <button type="button" class="close" (click)="modal.dismiss()" aria-label="Cerrar">
+      <span aria-hidden="true">&times;</span>
+    </button>
+  </div>
 
-    .btn-pastel-op:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  <div class="modal-body">
+    <p class="font-small-3 text-muted mb-1">
+      ¿Está seguro de emitir un nuevo token JWT para <strong>{{ jwtFormSistema }}</strong>?
+    </p>
+    <div class="form-group mb-1">
+      <label class="form-label font-weight-bold font-small-2">Login responsable (opcional)</label>
+      <input type="text" class="form-control" [formControl]="jwtFormLoginCtrl" placeholder="Vacío usa tu sesión actual" />
+    </div>
+    <div class="form-group mb-1">
+      <label class="form-label font-weight-bold font-small-2">Origen</label>
+      <input type="text" class="form-control" [formControl]="jwtFormOrigenCtrl" placeholder="ej. localhost" />
+    </div>
+    <div class="form-group mb-0">
+      <label class="form-label font-weight-bold font-small-2">Dominio (opcional)</label>
+      <input type="text" class="form-control" [formControl]="jwtFormDominioCtrl" placeholder="ej. api.dominio.com" />
+    </div>
+  </div>
+
+  <div class="modal-footer">
+    <button type="button" class="btn btn-outline-secondary" (click)="modal.dismiss()" [disabled]="isGeneratingJwt">
+      Cancelar
+    </button>
+    <button type="button" class="btn btn-primary d-inline-flex align-items-center" (click)="ejecutarGeneracionJwt(modal)" [disabled]="isGeneratingJwt">
+      <span [data-feather]="'key'" [size]="14" class="mr-50"></span>
+      <span>{{ isGeneratingJwt ? 'Generando...' : 'Sí, generar JWT' }}</span>
+    </button>
+  </div>
+</ng-template>
+
+<!-- Modal Angular Amplio (XL) tipo JWT.io: Encoded + Decoded Header & Payload -->
+<ng-template #ModalJwtPreview let-modal>
+  @if (jwtPreviewState) {
+    <div class="modal-header jwt-modal-header-clean">
+      <div class="jwt-modal-title-group">
+        <span class="jwt-modal-badge">JWT EMITIDO</span>
+        <strong class="jwt-modal-identity">{{ jwtPreviewState.login }}&#64;{{ jwtPreviewState.sistema }}</strong>
+        <span class="jwt-modal-hint d-none d-lg-inline">· Cópielo ahora: el servidor no vuelve a exponer la firma en el listado</span>
+      </div>
+      <button type="button" class="close" (click)="modal.dismiss()" aria-label="Cerrar">
+        <span aria-hidden="true">&times;</span>
+      </button>
+    </div>
+
+    <div class="modal-body jwt-preview-body">
+      <div class="jwt-io-grid">
+        <!-- Columna Izquierda: Encoded JWT con colores por segmento -->
+        <div class="jwt-io-card">
+          <div class="jwt-io-card-head">
+            <span class="jwt-io-label">&gt;_ JSON Web Token (JWT)</span>
+            <div class="d-flex align-items-center" style="gap: 10px;">
+              <div class="jwt-legend">
+                <span class="leg-h">Header</span>
+                <span class="leg-p">Payload</span>
+                <span class="leg-s">Signature</span>
+              </div>
+              <button
+                type="button"
+                class="backup-icon-action-btn backup-icon-primary"
+                (click)="copiarTexto(jwtPreviewState.raw, 'Token JWT')"
+                ngbTooltip="Copiar JWT completo"
+                placement="top"
+                container="body">
+                <span [data-feather]="'copy'" [size]="14"></span>
+              </button>
+            </div>
+          </div>
+          <div class="jwt-io-encoded-box">
+            @if (jwtPreviewState.hasThreeParts) {
+              <span class="jwt-seg-header">{{ jwtPreviewState.headerSeg }}</span><span class="jwt-seg-dot">.</span><span class="jwt-seg-payload">{{ jwtPreviewState.payloadSeg }}</span><span class="jwt-seg-dot">.</span><span class="jwt-seg-sig">{{ jwtPreviewState.sigSeg }}</span>
+            } @else {
+              <span class="jwt-seg-payload">{{ jwtPreviewState.payloadSeg || '(Token generado en servidor)' }}</span>
+            }
+          </div>
+        </div>
+
+        <!-- Columna Derecha: Decoded Header + Decoded Payload (Fondo claro limpio) -->
+        <div class="jwt-io-right-col">
+          <div class="jwt-io-card">
+            <div class="jwt-io-card-head">
+              <span class="jwt-io-label"><span class="jwt-json-pill">JSON</span> Decoded Header</span>
+              @if (jwtPreviewState.headerJsonRaw) {
+                <button
+                  type="button"
+                  class="backup-icon-action-btn backup-icon-primary"
+                  (click)="copiarTexto(jwtPreviewState.headerJsonRaw, 'Header JSON')"
+                  ngbTooltip="Copiar Header JSON"
+                  placement="top"
+                  container="body">
+                  <span [data-feather]="'copy'" [size]="13"></span>
+                </button>
+              }
+            </div>
+            <div class="jwt-io-json-box jwt-header-pre" [innerHTML]="jwtPreviewState.headerJsonHtml"></div>
+          </div>
+
+          <div class="jwt-io-card jwt-payload-card">
+            <div class="jwt-io-card-head">
+              <span class="jwt-io-label"><span class="jwt-json-pill">JSON</span> Decoded Payload</span>
+              @if (jwtPreviewState.payloadJsonRaw) {
+                <button
+                  type="button"
+                  class="backup-icon-action-btn backup-icon-primary"
+                  (click)="copiarTexto(jwtPreviewState.payloadJsonRaw, 'Payload JSON')"
+                  ngbTooltip="Copiar Payload JSON"
+                  placement="top"
+                  container="body">
+                  <span [data-feather]="'copy'" [size]="13"></span>
+                </button>
+              }
+            </div>
+            <div class="jwt-io-json-box jwt-payload-pre" [innerHTML]="jwtPreviewState.payloadJsonHtml"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer jwt-modal-footer-clean">
+      <button type="button" class="btn btn-outline-secondary" (click)="modal.dismiss()">
+        Cerrar
+      </button>
+      <button type="button" class="btn btn-primary d-inline-flex align-items-center" (click)="copiarTexto(jwtPreviewState.raw, 'Token JWT')">
+        <span [data-feather]="'copy'" [size]="14" class="mr-50"></span>
+        <span>Copiar Token JWT</span>
+      </button>
+    </div>
   }
-
-  .btn-pastel-op i {
-  vertical-align: middle;
-}
-</style>
+</ng-template>

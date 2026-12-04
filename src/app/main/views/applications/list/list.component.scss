@@ -1904,3 +1904,668 @@ $sand-border: #faebd5;
 }
 
 
+
+// =========================================================================
+// SANDRA GIT TELEMETRY PANEL (INSPIRADO EN INSTALL + PALETA MORADO ELEGANTE)
+// =========================================================================
+.sandra-git-telemetry-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #faf9fd 0%, #f4f2fb 100%);
+  border: 1px solid #dcd5f2;
+  padding: 1.15rem 1.35rem;
+
+  &.phase-completed {
+    border-color: #a7f3d0;
+    background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 100%);
+  }
+
+  &.phase-error {
+    border-color: #fecaca;
+    background: linear-gradient(135deg, #fef2f2 0%, #fff1f2 100%);
+  }
+
+  .git-telemetry-grid {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(110, 95, 168, 0.1) 1px, transparent 1px);
+    background-size: 18px 18px;
+    pointer-events: none;
+  }
+
+  .git-telemetry-content {
+    position: relative;
+    z-index: 1;
+  }
+
+  .git-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid #dcd5f2;
+    color: #5b537d;
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #6e5fa8;
+      &.pulsing {
+        animation: gitPulseDot 1.4s infinite;
+      }
+    }
+  }
+
+  .git-digital-nodes {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    margin: 0.75rem 0;
+    flex-wrap: wrap;
+  }
+
+  .git-core-hub,
+  .git-repo-hub {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    width: 86px;
+
+    .hub-caption {
+      margin-top: 6px;
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #5b537d;
+    }
+  }
+
+  .git-core-hub {
+    .sandra-emblem-wrap {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .orbital-ring {
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(110, 95, 168, 0.5);
+      animation: gitOrbitSpin 10s linear infinite;
+
+      &.paused {
+        animation: none;
+        border-style: solid;
+        opacity: 0.35;
+      }
+    }
+
+    .sandra-logo-emblem {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid #dcd5f2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+      z-index: 1;
+      img {
+        width: 34px;
+        height: 34px;
+        object-fit: contain;
+      }
+    }
+  }
+
+  .git-repo-hub .repo-hub-ring {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2px solid #dcd5f2;
+    color: #6e5fa8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    &.ring-error {
+      border-color: #fca5a5;
+      color: #dc2626;
+      background: #fef2f2;
+    }
+
+    &.ring-done {
+      border-color: #6ee7b7;
+      color: #059669;
+      background: #ecfdf5;
+    }
+  }
+
+  .git-data-stream {
+    flex: 1 1 180px;
+    max-width: 300px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+
+    .stream-track {
+      position: relative;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+
+      &.stream-error {
+        background: #fecaca;
+      }
+
+      &.stream-done {
+        background: #10b981;
+      }
+
+      .data-packet {
+        position: absolute;
+        top: 0;
+        width: 34%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, transparent, #6e5fa8, transparent);
+        animation: gitPacketFlow 1.5s linear infinite;
+
+        &.pkt-2 { animation-delay: 0.5s; }
+        &.pkt-3 { animation-delay: 1s; }
+      }
+    }
+
+    .stream-metrics {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: #475569;
+    }
+  }
+
+  .git-error-callout {
+    max-width: 680px;
+    background: #ffffff;
+    border: 1px solid #fecaca;
+    border-left: 4px solid #dc2626;
+    border-radius: 10px;
+    padding: 0.75rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    text-align: left;
+
+    .error-callout-body {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      color: #991b1b;
+      font-size: 0.8rem;
+      font-weight: 600;
+      flex: 1 1 280px;
+      word-break: break-word;
+    }
+
+    .error-callout-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-shrink: 0;
+    }
+  }
+
+  .telemetry-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #1e293b;
+  }
+
+  .git-notice-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+    font-size: 0.76rem;
+    font-weight: 600;
+  }
+
+  .git-conflict-box {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    border-radius: 8px;
+    padding: 0.6rem 0.85rem;
+    font-size: 0.78rem;
+  }
+
+  .git-stages {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    .stage-step {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #64748b;
+
+      .stage-index {
+        font-size: 0.65rem;
+        padding: 1px 5px;
+        border-radius: 5px;
+        background: #f1f5f9;
+        color: #64748b;
+      }
+
+      &.active {
+        border-color: #6e5fa8;
+        background: #f4f2fb;
+        color: #5b537d;
+        .stage-index { background: #6e5fa8; color: #ffffff; }
+      }
+
+      &.done {
+        border-color: #a7f3d0;
+        background: #ecfdf5;
+        color: #065f46;
+        .stage-index { background: #10b981; color: #ffffff; }
+      }
+    }
+
+    .stage-connector {
+      width: 14px;
+      height: 1.5px;
+      background: #cbd5e1;
+    }
+  }
+
+  .git-progress-bar-wrap {
+    max-width: 440px;
+
+    .git-progress-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      color: #5b537d;
+      margin-bottom: 4px;
+    }
+
+    .git-progress-track {
+      height: 7px;
+      border-radius: 999px;
+      background: #e9e4f8;
+      overflow: hidden;
+    }
+
+    .git-progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #6e5fa8, #8c7ae6);
+      transition: width 0.25s ease;
+    }
+  }
+
+  .git-details-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid #dcd5f2;
+    color: #5b537d;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+
+    &:hover {
+      background: #f4f2fb;
+      border-color: #6e5fa8;
+    }
+  }
+
+  .git-live-log {
+    background: #11131d;
+    color: #cbd5e1;
+    border-radius: 8px;
+    padding: 0.55rem 0.8rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.72rem;
+    max-height: 145px;
+    overflow-y: auto;
+
+    .git-live-line {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
+// Botones de icono ordenados Sandra Matte
+.git-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #f4f2fb;
+  border: 1px solid #dcd5f2;
+  color: #5b537d;
+  padding: 0;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &:hover:not(:disabled) {
+    background: #6e5fa8;
+    border-color: #6e5fa8;
+    color: #ffffff;
+    transform: translateY(-1px);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.git-wide-modal,
+.git-merge-modal {
+  .modal-dialog {
+    margin: 1.5rem auto !important;
+    display: flex;
+    align-items: center;
+    min-height: calc(100% - 3rem);
+  }
+
+  .modal-content {
+    width: 100%;
+    border-radius: 14px;
+    border: 1px solid #dcd5f2;
+    overflow: hidden;
+  }
+}
+
+.git-wide-modal .modal-dialog {
+  max-width: 1040px !important;
+  width: 92vw !important;
+}
+
+.git-merge-modal .modal-dialog {
+  max-width: 780px !important;
+  width: 92vw !important;
+}
+
+.git-log-analytics-card {
+  background: #faf9fd;
+  border: 1px solid #dcd5f2;
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+
+  .git-log-analytics-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .text-purple {
+    color: #6e5fa8;
+  }
+
+  .git-log-pills {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .log-stat-pill {
+    font-size: 0.72rem;
+    color: #475569;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    padding: 2px 9px;
+    border-radius: 999px;
+
+    &.pill-peak {
+      background: #f4f2fb;
+      border-color: #dcd5f2;
+      color: #5b537d;
+    }
+  }
+
+  .git-log-chart-wrap {
+    height: 155px;
+    position: relative;
+  }
+}
+
+.git-log-table-wrap {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  overflow: hidden;
+
+  thead th {
+    background: #faf9fd;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #64748b;
+    border-top: none;
+  }
+}
+
+.git-author-pill {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #475569;
+  background: #f1f5f9;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.git-modal-header {
+  background: #faf9fd;
+  border-bottom: 1px solid #e5e7eb;
+  align-items: center;
+
+  .git-header-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: #f4f2fb;
+    border: 1px solid #dcd5f2;
+    color: #6e5fa8;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+.git-commits-body {
+  background: #ffffff;
+  max-height: 62vh;
+  overflow-y: auto;
+}
+
+.git-hash-pill {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #5b537d;
+  background: #f4f2fb;
+  border: 1px solid #dcd5f2;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.git-spin {
+  animation: gitOrbitSpin 0.85s linear infinite;
+}
+
+@keyframes gitOrbitSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes gitPacketFlow {
+  0% { left: -35%; }
+  100% { left: 100%; }
+}
+
+@keyframes gitPulseDot {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(110, 95, 168, 0.55); }
+  50% { box-shadow: 0 0 0 5px rgba(110, 95, 168, 0); }
+}
+
+// =========================================================================
+// INVENTARIO REAL EN DISCO (GET /v1/api/git/apps)
+// =========================================================================
+.disk-inventory-card {
+  background: #ffffff;
+  border: 1px solid #dcd5f2;
+  border-radius: 12px;
+  overflow: hidden;
+
+  .disk-inventory-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.7rem 1rem;
+    background: #faf9fd;
+    border-bottom: 1px solid #e5e7eb;
+  }
+
+  .disk-badge-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #5b537d;
+    background: #f4f2fb;
+    border: 1px solid #dcd5f2;
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+
+  .disk-projects-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+  }
+
+  .disk-project-item {
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 0.75rem 0.9rem;
+    background: #fcfbfd;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    transition: border-color 0.2s ease;
+
+    &:hover {
+      border-color: #c4b5fd;
+    }
+  }
+
+  .disk-proj-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .disk-proj-name {
+    font-size: 0.88rem;
+    color: #1e293b;
+  }
+
+  .disk-branch-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+  }
+
+  .disk-commit-msg {
+    font-size: 0.76rem;
+    color: #475569;
+  }
+
+  .disk-proj-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+    color: #64748b;
+  }
+}
+
+.disk-symlink-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #f4f2fb;
+  border: 1px solid #dcd5f2;
+  color: #5b537d;
+}

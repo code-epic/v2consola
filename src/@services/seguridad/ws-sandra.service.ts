@@ -105,6 +105,10 @@ export class WsSandraService {
                         }
 
                         this.mensajeService.progreso$.emit(data);
+                    } else if (data && data.from === 'git-app') {
+                        this.zone.run(() => {
+                            this.mensajeService.progreso$.emit(data);
+                        });
                     } else if (data && typeof data.content === 'string' && typeof data.done === 'boolean') {
                         const lastMessage = this.messages[this.messages.length - 1];
                         if (lastMessage && lastMessage.from === 'bot' && this.loading) {

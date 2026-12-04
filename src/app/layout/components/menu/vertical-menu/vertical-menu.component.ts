@@ -20,6 +20,11 @@ import { CoreMenuService } from "@core/components/core-menu/core-menu.service";
 import { CoreSidebarService } from "@core/components/core-sidebar/core-sidebar.service";
 import { ApiService } from "@services/apicore/api.service";
 import { MensajeService } from "@services/util/mensaje.service";
+import {
+  analizarProgresoGit,
+  traducirEtapaGit,
+  traducirLineaGit,
+} from "@services/util/git-i18n.util";
 import { CoreCommonModule } from "@core/common.module";
 
 @Component({
@@ -38,6 +43,7 @@ export class VerticalMenuComponent implements OnInit, OnDestroy {
 
   // Private
   private _unsubscribeAll: Subject<any>;
+  private _lastGitProgressKey: string = "";
   public logo: string = "";
   public logoWidth: string = "36";
   public isBDV: boolean = false;
@@ -159,6 +165,9 @@ export class VerticalMenuComponent implements OnInit, OnDestroy {
       case "exec-pipe":
         this.handleExecPipe(progreso);
         break;
+      case "git-app":
+        this.handleGitApp(progreso);
+        break;
       case "file-upload":
         this.handleFileUpload(progreso);
         break;
@@ -216,6 +225,61 @@ export class VerticalMenuComponent implements OnInit, OnDestroy {
       case "restore_finished":
         this.finishProgress("Restauración Completada");
         this.mensajeService.finalizacion$.emit({ estatus: true });
+        break;
+    }
+    this.cdr.detectChanges();
+  }
+
+  /**
+   * Handles progress events from 'git-app' (clone-app, pull-app, merge-app).
+   */
+  private handleGitApp(progreso: any): void {
+    const msg = progreso.message || {};
+    const accion = msg.accion || "git";
+    const proyecto = msg.proyecto ? ` (${msg.proyecto})` : "";
+
+    switch (progreso.type) {
+      case "git_app_progress": {
+        const sample = analizarProgresoGit(msg.line);
+        if (sample.hasPercent) {
+          const pctKey = `${sample.phaseKey}:${sample.percent}`;
+          if (pctKey === this._lastGitProgressKey) {
+            return;
+          }
+          this._lastGitProgressKey = pctKey;
+          this.progressMode = "determinate";
+          this.progressPercentage = sample.percent ?? 0;
+        } else {
+          this.progressMode = "indeterminate";
+        }
+
+        this.progressLabel =
+          accion === "clone-app"
+            ? `Clonando${proyecto}...`
+            : accion === "merge-app"
+              ? `Fusionando${proyecto}...`
+              : `Actualizando${proyecto}...`;
+        this.speed = msg.branch
+          ? `Rama: ${msg.branch}`
+          : traducirEtapaGit(msg.stage || accion);
+        this.progressText =
+          sample.translatedLine || "Ejecutando operación en el repositorio...";
+        break;
+      }
+      case "git_app_notice":
+        this.progressMode = "indeterminate";
+        this.progressLabel = `Proceso en segundo plano${proyecto}`;
+        this.speed = msg.elapsed_sec ? `${msg.elapsed_sec}s` : "Activo";
+        this.progressText =
+          traducirLineaGit(msg.msj) || "Continúa ejecutándose...";
+        break;
+      case "git_app_finished":
+        this._lastGitProgressKey = "";
+        if (msg.status === "success") {
+          this.finishProgress(`Completado${proyecto}`);
+        } else {
+          this.finishProgress(`Finalizado con aviso${proyecto}`);
+        }
         break;
     }
     this.cdr.detectChanges();

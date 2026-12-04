@@ -461,6 +461,135 @@ export interface LogsDeleteRequest {
   todos?: boolean;
 }
 
+export interface AppTokenRequest {
+  login?: string;
+  sistema: string;
+  aplicacion_id?: string;
+  origen?: string;
+  dominio?: string;
+  dias?: number;
+}
+
+export interface AppTokenRecord {
+  token_id?: string;
+  login: string;
+  sistema: string;
+  aplicacion_id?: string;
+  origen?: string;
+  dominio?: string;
+  archivo?: string;
+  token?: string;
+  jwt?: string;
+  creado_por?: string;
+  creado_en?: string;
+  fecha?: string;
+  expira_en?: string;
+  expira?: string;
+  activo?: boolean;
+  estatus?: string | boolean;
+}
+
+export interface APICacheEntry {
+  clave: string;
+  origen: "apicore" | "sys-version" | string;
+  funcion: string;
+  version?: string;
+  aplicacion?: string;
+  distribucion: number;
+  driver?: string;
+  coleccion?: string;
+  expira_en: string;
+  segundos_restantes: number;
+}
+
+export interface APICacheListResponse {
+  ttl_min: number;
+  total: number;
+  stats: Record<string, any>;
+  apis: APICacheEntry[];
+}
+
+export interface GitCloneAppRequest {
+  id: string;
+  servidor?: string;
+  repositorio?: string;
+  url_remota?: string;
+  usuario?: string;
+  token?: string;
+  clave?: string;
+  rama?: string;
+  punto_montaje?: string;
+  alias?: string;
+  paquete?: string;
+  reemplazar_symlink?: boolean;
+}
+
+export interface GitPullAppRequest {
+  id: string;
+  proyecto: string;
+  paquete?: string;
+  ramas: string[] | string;
+  usuario?: string;
+  token?: string;
+  clave?: string;
+}
+
+export interface GitMergeAppRequest {
+  id: string;
+  proyecto: string;
+  paquete?: string;
+  rama_origen: string;
+  rama_destino: string;
+  estrategia?: "default" | "ff-only" | "no-ff" | string;
+  mensaje?: string;
+  push?: boolean;
+  usuario?: string;
+  token?: string;
+  clave?: string;
+}
+
+export interface GitCommitInfo {
+  hash?: string;
+  short_hash?: string;
+  autor?: string;
+  author?: string;
+  email?: string;
+  fecha?: string;
+  date?: string;
+  mensaje?: string;
+  message?: string;
+  subject?: string;
+}
+
+export interface GitLogAppResponse {
+  proyecto: string;
+  rama: string;
+  limit: number;
+  offset: number;
+  total_retornado: number;
+  commits: GitCommitInfo[];
+}
+
+export interface AppDiskInfo {
+  proyecto: string;
+  rama: string;
+  ultimo_commit: string;
+  ultimo_mensaje: string;
+  archivos: number;
+  espacio_bytes: number;
+  espacio_humano: string;
+  symlinks: string[];
+}
+
+export interface AppsDiskSummary {
+  directorio_base: string;
+  total_proyectos: number;
+  total_archivos: number;
+  espacio_total_bytes: number;
+  espacio_total_humano: string;
+  proyectos: AppDiskInfo[];
+}
+
 export interface EjecucionHistorialInfo {
   id: string;
   usuario: string;
@@ -1294,5 +1423,130 @@ export class ApiService {
     })();
 
     return controller;
+  }
+
+  // =========================================================================
+  // AppToken Endpoints (POST/GET/DELETE /v1/api/apptoken/*)
+  // =========================================================================
+
+  /**
+   * Genera un JWT por aplicación/sistema compatible con ValidarToken()
+   * Endpoint Go: POST /v1/api/apptoken/crear
+   */
+  CrearTokenAplicacion(payload: AppTokenRequest): Observable<any> {
+    const url = this._resolveUrl("apptoken/crear");
+    return this.http.post<any>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Lista los tokens .sdr registrados en el servidor (sin exponer el JWT)
+   * Endpoint Go: GET /v1/api/apptoken/listar
+   */
+  ListarTokensAplicacion(): Observable<AppTokenRecord[]> {
+    const url = this._resolveUrl("apptoken/listar");
+    return this.http.get<AppTokenRecord[]>(url, this.httpOptions);
+  }
+
+  /**
+   * Revoca y elimina un token de aplicación por login y sistema
+   * Endpoint Go: DELETE /v1/api/apptoken/{login}/{sistema}
+   */
+  RevocarTokenAplicacion(login: string, sistema: string): Observable<any> {
+    const url = this._resolveUrl(
+      `apptoken/${encodeURIComponent(login)}/${encodeURIComponent(sistema)}`,
+    );
+    return this.http.delete<any>(url, this.httpOptions);
+  }
+
+  // =========================================================================
+  // API Cache Monitor Endpoints (GET/DELETE /v1/api/cache/apis)
+  // =========================================================================
+
+  /**
+   * Lista todas las definiciones de apicore y sys-version actualmente en RAM
+   * Endpoint Go: GET /v1/api/cache/apis
+   */
+  ListarCacheAPIs(): Observable<APICacheListResponse> {
+    const url = this._resolveUrl("cache/apis");
+    return this.http.get<APICacheListResponse>(url, this.httpOptions);
+  }
+
+  /**
+   * Invalida una API específica (nombre o nombre@version) o purga toda la caché RAM
+   * Endpoint Go: DELETE /v1/api/cache/apis o DELETE /v1/api/cache/apis/{funcion}
+   */
+  LimpiarCacheAPIs(funcion?: string): Observable<any> {
+    const fn = String(funcion || "").trim();
+    const endpoint = fn
+      ? `cache/apis/${encodeURIComponent(fn)}`
+      : "cache/apis";
+    const url = this._resolveUrl(endpoint);
+    return this.http.delete<any>(url, this.httpOptions);
+  }
+
+  // =========================================================================
+  // GitApp Endpoints (POST/GET /v1/api/git/*)
+  // =========================================================================
+
+  /**
+   * Clona un repositorio en ./file/<proyecto> y crea el symlink en ./public_web/www/{alias}
+   * Endpoint Go: POST /v1/api/git/clone-app
+   */
+  GitCloneApp(payload: GitCloneAppRequest): Observable<any> {
+    const url = this._resolveUrl("git/clone-app");
+    return this.http.post<any>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Actualiza una o varias ramas (checkout + pull origin <rama>) en ./file/<proyecto>
+   * Endpoint Go: POST /v1/api/git/pull-app
+   */
+  GitPullApp(payload: GitPullAppRequest): Observable<any> {
+    const url = this._resolveUrl("git/pull-app");
+    return this.http.post<any>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Fusiona rama_origen en rama_destino con rollback automático ante conflictos
+   * Endpoint Go: POST /v1/api/git/merge-app
+   */
+  GitMergeApp(payload: GitMergeAppRequest): Observable<any> {
+    const url = this._resolveUrl("git/merge-app");
+    return this.http.post<any>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Devuelve el historial paginado `git log` de un proyecto en ./file/<proyecto>
+   * Endpoint Go: GET /v1/api/git/log-app/{proyecto}
+   */
+  GitLogApp(
+    proyecto: string,
+    params?: { rama?: string; limit?: number; offset?: number; paquete?: string },
+  ): Observable<GitLogAppResponse> {
+    const query: string[] = [];
+    if (params?.rama && params.rama.trim()) {
+      query.push(`rama=${encodeURIComponent(params.rama.trim())}`);
+    }
+    if (params?.paquete && params.paquete.trim()) {
+      query.push(`paquete=${encodeURIComponent(params.paquete.trim())}`);
+    }
+    if (params?.limit && params.limit > 0) {
+      query.push(`limit=${params.limit}`);
+    }
+    if (params?.offset && params.offset > 0) {
+      query.push(`offset=${params.offset}`);
+    }
+    const qs = query.length > 0 ? `?${query.join("&")}` : "";
+    const url = `${this._resolveUrl(`git/log-app/${encodeURIComponent(proyecto)}`)}${qs}`;
+    return this.http.get<GitLogAppResponse>(url, this.httpOptions);
+  }
+
+  /**
+   * Devuelve el inventario de proyectos en ./file/, espacio en disco y symlinks web
+   * Endpoint Go: GET /v1/api/git/apps
+   */
+  GitListApps(): Observable<AppsDiskSummary> {
+    const url = this._resolveUrl("git/apps");
+    return this.http.get<AppsDiskSummary>(url, this.httpOptions);
   }
 }

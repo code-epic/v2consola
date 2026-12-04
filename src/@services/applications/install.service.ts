@@ -17,6 +17,8 @@ export interface SSB_IAplicacion {
   creador?: string
   version?: string
   llave ?: string
+  estatus?: number
+  fecha?: string
   proyecto : string
   rama : string
 }

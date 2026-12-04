@@ -10,6 +10,12 @@ const routes: Routes = [
     canActivate: [AuthGuardGuard],
   },
   {
+    path: 'tools/applications/api-cache',
+    loadComponent: () =>
+      import('./api/api-cache/api-cache.component').then((m) => m.ApiCacheComponent),
+    canActivate: [AuthGuardGuard],
+  },
+  {
     path: 'tools/applications/:id',
     loadComponent: () =>
       import('./api/api-list/api-list.component').then((m) => m.ApiListComponent),

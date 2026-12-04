@@ -1,10 +1,11 @@
-import { Component, OnInit, AfterViewInit, OnDestroy, ViewEncapsulation, ViewChild, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, AfterViewInit, OnDestroy, ViewEncapsulation, ViewChild, TemplateRef, ChangeDetectorRef } from '@angular/core';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { Subject, forkJoin, of } from 'rxjs';
 import { takeUntil, catchError } from 'rxjs/operators';
 
 import { FormControl, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterModule } from '@angular/router';
-import { ApiService, IAPICore, ProcesoBackupInfo, ArchivoBackupInfo } from '@services/apicore/api.service';
+import { ApiService, IAPICore, ProcesoBackupInfo, ArchivoBackupInfo, AppTokenRecord, AppTokenRequest } from '@services/apicore/api.service';
 import { NgbModal, NgbModalConfig, ModalDismissReasons, NgbModule } from '@ng-bootstrap/ng-bootstrap';
 import { SSB_IAplicacion } from '@services/applications/install.service';
 import Stepper from 'bs-stepper';
@@ -41,6 +42,9 @@ import { ContentHeaderComponent } from 'app/layout/components/content-header/con
 })
 
 export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
+  @ViewChild('ModalGenerateJwt') modalGenerateJwtTpl!: TemplateRef<any>;
+  @ViewChild('ModalJwtPreview') modalJwtPreviewTpl!: TemplateRef<any>;
+
   private _unsubscribeAll = new Subject<void>();
   private _backupTimer: any = null;
   public isRestoring: boolean = false;
@@ -53,66 +57,14 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
   public backupElapsedSeconds: number = 0;
   public backupFileName: string = '';
 
-  hosts = []
+  hosts = [];
   public isLoadingApp: boolean = false;
   public isConsultingApp: boolean = false;
   public selectedAppInfo: any = null;
-
-  public selectBasic = [
-    { name: 'UK' },
-    { name: 'USA' },
-    { name: 'Spain' },
-    { name: 'France' },
-    { name: 'Italy' },
-    { name: 'Australia' }
-  ];
-
-  public selectMulti = [{ name: 'English' }, { name: 'French' }, { name: 'Spanish' }];
-  public selectMultiSelected;
-
   public contentHeader: object;
-  public ApliVar;
-  public TipoVar;
-  public SerVar;
-  public SysVar;
-  public RepoVar;
-  public UsuVar;
-  public PassVar;
-  public MonVar;
-  public BdatoVar;
-  public VersionVar;
-  public LenVar;
-  public DescripcionVar;
-  public AplicacionVar;
-  public TDFirstNameVar;
-  public TDLastNameVar;
-  public twitterVar;
-  public facebookVar;
-  public googleVar;
-  public linkedinVar;
-  public landmarkVar;
-  public addressVar;
 
-  public mtipo;
-  public mservidor;
-  public msistema;
-  public mrepo;
-  public musuario;
-  public mpassword;
-  public mmontaje;
-  public mbdatos;
-  public mversion;
-  public mlenguaje;
-
-  nombreapp: string = ''
-  xnombreapi: string = ''
-  xnombrecon: string = ''
-  funcion: string = ''
-  xparametroapi: string = ''
-
-  dataApp = []
-  rowData = []
-  keyword = 'name'
+  nombreapp: string = '';
+  dataApp: any[] = [];
 
   public iApp: SSB_IAplicacion = {
     identificador: 0,
@@ -129,13 +81,18 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
     usuario: '',
     creador: '',
     version: '0.0.1',
+    llave: '',
+    estatus: 0,
+    fecha: '',
     proyecto: '',
     rama: ''
-  }
+  };
 
   // Reactive Form Controls
-  public nameAppCtrl = new FormControl<any>(null)
-  public iAppNombreCtrl = new FormControl('', Validators.required)
+  public nameAppCtrl = new FormControl<any>(null);
+  public iAppNombreCtrl = new FormControl('', Validators.required);
+  public iAppLlaveCtrl = new FormControl({ value: '', disabled: true });
+  public iAppEstatusCtrl = new FormControl<number>(0);
   public iAppProyectoCtrl = new FormControl('', Validators.required)
   public iAppRamaCtrl = new FormControl('', Validators.required)
   public iAppTipoCtrl = new FormControl<any>(null, [Validators.required])
@@ -171,6 +128,11 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
     { id: "2", descripcion: 'INSTALAR' },
     { id: "3", descripcion: 'REPOSITORIO' },
   ]
+
+  public estatusAplicacionOptions = [
+    { id: 0, descripcion: 'PENDIENTE' },
+    { id: 1, descripcion: 'CLONADO / PROCESADO' },
+  ];
 
   public sistemasOperativos = [
     { id: "WINNDOWS", descripcion: 'WINDOWS' },
@@ -257,7 +219,31 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
   public isLoadingBackups: boolean = false;
   public showAllBackups: boolean = false;
 
+  // Gestión de Tokens JWT por Aplicación / Sistema (apptoken/*)
+  public appTokens: AppTokenRecord[] = [];
+  public isLoadingAppTokens: boolean = false;
+  public isGeneratingJwt: boolean = false;
+  private generatedJwtCache: Record<string, string> = {};
 
+  // Estado limpio de los modales Angular de JWT (sin HTML inline en .ts)
+  public jwtFormSistema: string = '';
+  public jwtFormAplicacionId: string = '';
+  public jwtFormLoginCtrl = new FormControl('');
+  public jwtFormOrigenCtrl = new FormControl('');
+  public jwtFormDominioCtrl = new FormControl('');
+  public jwtPreviewState: {
+    raw: string;
+    login: string;
+    sistema: string;
+    hasThreeParts: boolean;
+    headerSeg: string;
+    payloadSeg: string;
+    sigSeg: string;
+    headerJsonRaw: string;
+    payloadJsonRaw: string;
+    headerJsonHtml: SafeHtml;
+    payloadJsonHtml: SafeHtml;
+  } | null = null;
 
   constructor(
     private apiService: ApiService,
@@ -267,7 +253,8 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
     private utilservice: UtilService,
     private comunicacionesService: ComunicacionesService,
     private mensajeService: MensajeService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private sanitizer: DomSanitizer
   ) { }
 
   ngOnInit(): void {
@@ -299,6 +286,7 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
     this.CargarListaConexiones();
     this.lstAplicaciones();
     this.cargarBackupsDisponibles();
+    this.cargarTokensAplicacion();
 
     this.mensajeService.progreso$
       .pipe(takeUntil(this._unsubscribeAll))
@@ -954,13 +942,16 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
 
 
   async guardarAplicacion() {
-    this.syncAppFromFormControls()
-    this.xAPI = {} as IAPICore
+    this.syncAppFromFormControls();
+    this.iApp.estatus = this.normalizeEstatus(this.iApp.estatus);
+    this.xAPI = {} as IAPICore;
     this.xAPI.funcion = environment.functions.INSERTAR_APLICACION;
-    this.iApp.llave = this.iApp.nombre + '.sse'
-    this.xAPI.valores = JSON.stringify(this.iApp)
+    if (!this.iApp.llave) {
+      this.iApp.llave = this.iApp.nombre + '.sse';
+    }
+    this.xAPI.valores = JSON.stringify(this.iApp);
     if (this.iApp.identificador != null && this.iApp.identificador !== ('NEW' as any)) {
-      this.xAPI.funcion = "SSB_UAplicacion"
+      this.xAPI.funcion = "SSB_UAplicacion";
     }
     await this.apiService.Ejecutar(this.xAPI).subscribe(
       (data) => {
@@ -1050,6 +1041,9 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
       usuario: '',
       creador: '',
       version: '0.0.1',
+      llave: '',
+      estatus: 0,
+      fecha: '',
       proyecto: '',
       rama: 'main'
     };
@@ -1057,6 +1051,8 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
     this.nameApp = undefined;
     this.nameAppCtrl.reset('');
     this.iAppNombreCtrl.reset('');
+    this.iAppLlaveCtrl.setValue('');
+    this.iAppEstatusCtrl.setValue(0);
     this.iAppProyectoCtrl.reset('');
     this.iAppRamaCtrl.setValue('main');
     this.iAppTipoCtrl.reset(null);
@@ -1112,6 +1108,9 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
             identificador: xapp.identificador ?? selectedId,
             version: xapp.version || (xapp as any).VERSION || '0.0.1',
             nombre: xapp.nombre || '',
+            llave: xapp.llave || '',
+            estatus: this.normalizeEstatus(xapp.estatus),
+            fecha: xapp.fecha || '',
             proyecto: xapp.proyecto || '',
             rama: xapp.rama || '',
             observacion: xapp.observacion || (xapp as any).descripcion || ''
@@ -1123,6 +1122,7 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
           };
           this.syncFormControlsFromApp();
           this.CargarDrivers();
+          this.cargarTokensAplicacion();
           this.cdr.detectChanges();
           this.utilservice.AlertMini('top-end', 'success', `Aplicación "${this.iApp.nombre}" cargada con éxito`, 2000);
         } else {
@@ -1557,6 +1557,8 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     this.iAppNombreCtrl.setValue(this.iApp.nombre ?? '');
+    this.iAppLlaveCtrl.setValue(this.iApp.llave ?? '');
+    this.iAppEstatusCtrl.setValue(this.normalizeEstatus(this.iApp.estatus));
     this.iAppProyectoCtrl.setValue(this.iApp.proyecto ?? '');
     this.iAppRamaCtrl.setValue(this.iApp.rama ?? 'main');
 
@@ -1586,6 +1588,7 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
       this.iApp.nombre = this.iAppNombreCtrl.value || this.iApp.nombre;
     }
     this.iApp.proyecto = this.iAppProyectoCtrl.value ?? '';
+    this.iApp.estatus = this.normalizeEstatus(this.iAppEstatusCtrl.value);
     this.iApp.rama = this.iAppRamaCtrl.value ?? '';
     this.iApp.tipo = this.iAppTipoCtrl.value ? Number(this.iAppTipoCtrl.value) : undefined;
     this.iApp.origen = this.iAppOrigenCtrl.value ?? '';
@@ -1671,5 +1674,299 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  // =========================================================================
+  // Estatus, Llave (ID Aplicación) y Gestión de Tokens JWT (apptoken/*)
+  // =========================================================================
+
+  public normalizeEstatus(estatus?: string | number | null): number {
+    const parsed = Number(estatus);
+    return parsed === 1 ? 1 : 0;
+  }
+
+  public getEstatusAplicacionLabel(estatus?: string | number | null): string {
+    return this.normalizeEstatus(estatus) === 1 ? 'CLONADO / PROCESADO' : 'PENDIENTE';
+  }
+
+  public isAppClonada(estatus?: string | number | null): boolean {
+    return this.normalizeEstatus(estatus) === 1;
+  }
+
+  public copiarTexto(valor: string, etiqueta: string = 'Valor'): void {
+    if (!valor) return;
+    navigator.clipboard.writeText(valor).then(() => {
+      this.utilservice.AlertMini('top-end', 'success', `${etiqueta} copiado al portapapeles`, 2200);
+    });
+  }
+
+  public cargarTokensAplicacion(): void {
+    this.isLoadingAppTokens = true;
+    try {
+      const cached = sessionStorage.getItem('sandra_apptoken_cache');
+      if (cached) {
+        this.generatedJwtCache = JSON.parse(cached) || {};
+      }
+    } catch {
+      // ignorar error de lectura local
+    }
+    this.apiService.ListarTokensAplicacion().subscribe({
+      next: (list) => {
+        this.isLoadingAppTokens = false;
+        this.appTokens = Array.isArray(list) ? list : [];
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.isLoadingAppTokens = false;
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  public getJwtKey(tk: AppTokenRecord): string {
+    return `${String(tk?.login || '').toLowerCase()}@${String(tk?.sistema || '').toLowerCase()}`;
+  }
+
+  public getJwtValue(tk: AppTokenRecord): string {
+    return (
+      tk?.token ||
+      tk?.jwt ||
+      (tk as any)?.Token ||
+      (tk as any)?.JWT ||
+      this.generatedJwtCache[this.getJwtKey(tk)] ||
+      ''
+    );
+  }
+
+  public getTokenDiasRestantes(tk: AppTokenRecord): number | null {
+    const rawDate = tk?.expira_en || tk?.expira;
+    if (!rawDate) return null;
+    const expTime = new Date(rawDate).getTime();
+    if (isNaN(expTime)) return null;
+    const diffMs = expTime - Date.now();
+    return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  }
+
+  public getTokenVigenciaLabel(tk: AppTokenRecord): string {
+    const dias = this.getTokenDiasRestantes(tk);
+    if (dias === null) return 'Sin expiración';
+    if (dias <= 0) return 'Vencido';
+    return dias === 1 ? '1 día' : `${dias} días`;
+  }
+
+  public getTokenVigenciaClass(tk: AppTokenRecord): string {
+    const dias = this.getTokenDiasRestantes(tk);
+    if (dias === null) return 'vigencia-neutral';
+    if (dias <= 0) return 'vigencia-red';
+    if (dias <= 30) return 'vigencia-amber';
+    return 'vigencia-green';
+  }
+
+  public get appTokensDelSistema(): AppTokenRecord[] {
+    if (!Array.isArray(this.appTokens) || this.appTokens.length === 0) {
+      return [];
+    }
+    const nombre = String(this.iApp?.nombre || '').trim().toLowerCase();
+    const proyecto = String(this.iApp?.proyecto || '').trim().toLowerCase();
+    const llave = String(this.iApp?.llave || '').trim().toLowerCase();
+    if (!nombre && !proyecto && !llave) {
+      return [];
+    }
+    return this.appTokens.filter((t) => {
+      const s = String(t?.sistema || '').trim().toLowerCase();
+      const appId = String(t?.aplicacion_id || '').trim().toLowerCase();
+      return (
+        (nombre && s === nombre) ||
+        (proyecto && s === proyecto) ||
+        (llave && appId === llave)
+      );
+    });
+  }
+
+  public confirmarGenerarJwt(): void {
+    const sistema = String(this.iApp?.nombre || this.iAppNombreCtrl.value || '').trim();
+    if (!sistema) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Seleccione o indique primero una aplicación para generar su JWT.', 3500);
+      return;
+    }
+
+    this.jwtFormSistema = sistema;
+    this.jwtFormAplicacionId = String(this.iApp?.llave || '').trim();
+    this.jwtFormLoginCtrl.setValue(String(this.iApp?.creador || '').trim());
+    this.jwtFormOrigenCtrl.setValue(String(this.iApp?.origen || this.iAppOrigenCtrl.value || '').trim());
+    this.jwtFormDominioCtrl.setValue('');
+
+    this.modalService.open(this.modalGenerateJwtTpl, {
+      centered: true,
+      size: 'md',
+      backdrop: 'static',
+      windowClass: 'jwt-confirm-modal',
+    });
+  }
+
+  public ejecutarGeneracionJwt(modalRef: any): void {
+    if (!this.jwtFormSistema || this.isGeneratingJwt) return;
+
+    const payload: AppTokenRequest = {
+      sistema: this.jwtFormSistema,
+      aplicacion_id: this.jwtFormAplicacionId || undefined,
+      login: this.jwtFormLoginCtrl.value?.trim() || undefined,
+      origen: this.jwtFormOrigenCtrl.value?.trim() || undefined,
+      dominio: this.jwtFormDominioCtrl.value?.trim() || undefined,
+    };
+
+    this.isGeneratingJwt = true;
+    this.cdr.detectChanges();
+
+    this.apiService.CrearTokenAplicacion(payload).subscribe({
+      next: (res: any) => {
+        this.isGeneratingJwt = false;
+        modalRef?.close();
+        const rec = res?.Contenido || res?.contenido || res || {};
+        const jwtStr = rec?.token || rec?.jwt || rec?.Token || rec?.JWT || '';
+        const recLogin = rec?.login || payload.login || 'sesión';
+        const recSistema = rec?.sistema || this.jwtFormSistema;
+
+        if (jwtStr) {
+          const cacheKey = `${String(recLogin).toLowerCase()}@${String(recSistema).toLowerCase()}`;
+          this.generatedJwtCache[cacheKey] = jwtStr;
+          try {
+            sessionStorage.setItem('sandra_apptoken_cache', JSON.stringify(this.generatedJwtCache));
+          } catch {
+            // ignorar
+          }
+        }
+
+        this.cargarTokensAplicacion();
+        this.abrirModalTokenGenerado(jwtStr, recLogin, recSistema);
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.isGeneratingJwt = false;
+        const msg =
+          err?.error?.msj ||
+          err?.error?.message ||
+          (typeof err?.error === 'string' ? err.error : '') ||
+          'No se pudo generar el token JWT de aplicación.';
+        this.utilservice.AlertMini('top-end', 'error', msg, 4500);
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  private escapeHtml(str: string): string {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  private decodeJwtPart(segment: string): any {
+    try {
+      const normalized = segment.replace(/-/g, '+').replace(/_/g, '/');
+      const pad = normalized.length % 4 === 0 ? '' : '='.repeat(4 - (normalized.length % 4));
+      const binary = atob(normalized + pad);
+      const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+      const decoded = new TextDecoder('utf-8').decode(bytes);
+      return JSON.parse(decoded);
+    } catch {
+      return null;
+    }
+  }
+
+  private highlightJsonSafe(obj: any): SafeHtml {
+    if (!obj) {
+      return this.sanitizer.bypassSecurityTrustHtml('<span class="jwt-json-null">No decodificable</span>');
+    }
+    const rawJson = this.escapeHtml(JSON.stringify(obj, null, 2));
+    const highlighted = rawJson.replace(
+      /(&quot;(?:\\u[a-fA-F0-9]{4}|\\[^u]|[^\\&]|&(?!quot;))*&quot;(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g,
+      (match) => {
+        if (/^&quot;/.test(match)) {
+          return /:$/.test(match)
+            ? `<span class="jwt-json-key">${match}</span>`
+            : `<span class="jwt-json-str">${match}</span>`;
+        }
+        if (/^(true|false)$/.test(match)) {
+          return `<span class="jwt-json-bool">${match}</span>`;
+        }
+        if (match === 'null') {
+          return `<span class="jwt-json-null">${match}</span>`;
+        }
+        return `<span class="jwt-json-num">${match}</span>`;
+      },
+    );
+    return this.sanitizer.bypassSecurityTrustHtml(highlighted);
+  }
+
+  private abrirModalTokenGenerado(jwt: string, login: string, sistema: string): void {
+    const safeJwt = (jwt || '').trim();
+    const parts = safeJwt.split('.');
+    const hasThreeParts = parts.length === 3;
+    const decodedHeader = hasThreeParts ? this.decodeJwtPart(parts[0]) : null;
+    const decodedPayload = hasThreeParts ? this.decodeJwtPart(parts[1]) : null;
+
+    this.jwtPreviewState = {
+      raw: safeJwt,
+      login,
+      sistema,
+      hasThreeParts,
+      headerSeg: hasThreeParts ? parts[0] : '',
+      payloadSeg: hasThreeParts ? parts[1] : safeJwt,
+      sigSeg: hasThreeParts ? parts[2] : '',
+      headerJsonRaw: decodedHeader ? JSON.stringify(decodedHeader, null, 2) : '',
+      payloadJsonRaw: decodedPayload ? JSON.stringify(decodedPayload, null, 2) : '',
+      headerJsonHtml: this.highlightJsonSafe(decodedHeader),
+      payloadJsonHtml: this.highlightJsonSafe(decodedPayload),
+    };
+
+    this.modalService.open(this.modalJwtPreviewTpl, {
+      centered: true,
+      size: 'xl',
+      scrollable: true,
+      windowClass: 'jwt-wide-modal',
+    });
+  }
+
+  public confirmarRevocarJwt(tokenRec: AppTokenRecord): void {
+    if (!tokenRec?.login || !tokenRec?.sistema) return;
+
+    Swal.fire({
+      title: '¿Revocar y eliminar JWT?',
+      text: `¿Está seguro de eliminar el token de ${tokenRec.login}@${tokenRec.sistema}? El acceso asociado quedará revocado de inmediato.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, revocar JWT',
+      cancelButtonText: 'Cancelar',
+      customClass: {
+        confirmButton: 'btn btn-danger',
+        cancelButton: 'btn btn-outline-secondary ml-1',
+      },
+      buttonsStyling: false,
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+
+      this.apiService.RevocarTokenAplicacion(tokenRec.login, tokenRec.sistema).subscribe({
+        next: () => {
+          const cacheKey = this.getJwtKey(tokenRec);
+          delete this.generatedJwtCache[cacheKey];
+          try {
+            sessionStorage.setItem('sandra_apptoken_cache', JSON.stringify(this.generatedJwtCache));
+          } catch {
+            // ignorar
+          }
+          this.cargarTokensAplicacion();
+          this.utilservice.AlertMini('top-end', 'success', `Token ${tokenRec.login}@${tokenRec.sistema} revocado`, 3000);
+        },
+        error: (err) => {
+          const msg =
+            err?.error?.msj ||
+            err?.error?.message ||
+            (typeof err?.error === 'string' ? err.error : '') ||
+            'No se pudo revocar el token de aplicación.';
+          this.utilservice.AlertMini('top-end', 'error', msg, 4000);
+        },
+      });
+    });
+  }
 
 }
