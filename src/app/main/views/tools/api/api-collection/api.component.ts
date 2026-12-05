@@ -1,7 +1,22 @@
-import { Component, OnInit, ViewChild, ViewEncapsulation, signal, ChangeDetectorRef } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild, ViewEncapsulation, signal, ChangeDetectorRef } from '@angular/core';
+import { Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
 import { ColumnMode, DatatableComponent, SelectionType } from '@swimlane/ngx-datatable';
-import { ApiService, IAPICore, ProcessID, RestoreAPI } from '@services/apicore/api.service';
+import {
+  ApiService,
+  IAPICore,
+  ProcessID,
+  RestoreAPI,
+  SolicitudMongoExport,
+  SolicitudMongoImport,
+} from '@services/apicore/api.service';
+import { FileService } from '@services/apicore/file.service';
+import { MensajeService } from '@services/util/mensaje.service';
 import { PdfService } from '@services/pdf/pdf.service';
+import {
+  SandraMongoPipeComponent,
+  SandraMongoPipeState,
+} from '../../shared/sandra-mongo-pipe/sandra-mongo-pipe.component';
 
 import { NgbModal, NgbModalConfig } from '@ng-bootstrap/ng-bootstrap';
 import { FormControl, FormsModule, ReactiveFormsModule, UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms';
@@ -41,10 +56,38 @@ import { ContentHeaderComponent } from 'app/layout/components/content-header/con
         NgxDatatableModule,
         NgSelectModule,
         ContentHeaderComponent,
+        SandraMongoPipeComponent,
     ]
 })
 
-export class ApiComponent implements OnInit {
+export class ApiComponent implements OnInit, OnDestroy {
+  private _unsubscribeAll = new Subject<void>();
+  private _pipeTimer: any = null;
+
+  public exportFormatCtrl = new FormControl<'json' | 'csv'>('json');
+  public exportFileNameCtrl = new FormControl<string>('');
+  public exportOnlyDriverCtrl = new FormControl<boolean>(true);
+  public importModeCtrl = new FormControl<'merge' | 'upsert' | 'insert' | 'delete'>('merge');
+  public importDropCtrl = new FormControl<boolean>(false);
+
+  // Historial de exports generados (GET /v1/api/db/mongo/exports?coleccion=apicore)
+  public mongoExportsList: any[] = [];
+  public isLoadingExports: boolean = false;
+  public exportHistoryFormatFilter: '' | 'json' | 'csv' = '';
+
+  public mongoPipeState: SandraMongoPipeState = {
+    active: false,
+    mode: 'export',
+    phase: 'idle',
+    coleccion: 'apicore',
+    fileName: '',
+    statusLabel: '',
+    bytesText: '',
+    speedText: '',
+    progress: null,
+    elapsedSeconds: 0,
+    error: '',
+  };
 
   @ViewChild(DatatableComponent) table: DatatableComponent;
   @ViewChild('tableRowDetails') tableRowDetails: any;
@@ -211,6 +254,8 @@ export class ApiComponent implements OnInit {
   constructor(
     private rutaActiva: ActivatedRoute,
     private apiService: ApiService,
+    private fileService: FileService,
+    private mensajeService: MensajeService,
     private modalService: NgbModal,
     private _formBuilder: UntypedFormBuilder,
     private utilservice: UtilService,
@@ -236,7 +281,9 @@ export class ApiComponent implements OnInit {
     this.driversAPP = id[0]
     let url = id[1]
     this.appName = url || ''
+    this.exportFileNameCtrl.setValue(`apicore_${this.driversAPP || 'coleccion'}`)
     await this.ListarApis(this.driversAPP)
+    this.suscribirCanalMongoPipe()
 
 
     this.loginForm = this._formBuilder.group({
@@ -312,60 +359,185 @@ export class ApiComponent implements OnInit {
     );
   }
 
-  async ExportApi() {
+  ngOnDestroy(): void {
+    this.detenerPipeTimer();
+    this._unsubscribeAll.next();
+    this._unsubscribeAll.complete();
+  }
 
-    let nameFnx = environment.functions.EXPORTAR_API
-    this.fnx = {
-      'funcion': nameFnx,
-      'basedatos': 'code-epic',
-      'user': this.exportUsuarioCtrl.value,
-      'pass': this.exportClaveCtrl.value,
-      'driver': this.driversAPP,
-      'file_name': environment.colecciones.API_CORE_NAME
+  private obtenerWsUuid(): string {
+    return localStorage.getItem('userId') || this.utilservice.uuidv4();
+  }
+
+  private iniciarPipeTelemetry(mode: 'export' | 'import', fileName: string, statusLabel: string): void {
+    this.detenerPipeTimer();
+    this.mongoPipeState = {
+      active: true,
+      mode,
+      phase: 'uploading',
+      coleccion: 'apicore',
+      fileName,
+      statusLabel,
+      bytesText: mode === 'export' ? 'Iniciando exportación...' : '0%',
+      speedText: 'Conectando Sandra',
+      progress: mode === 'import' ? 0 : null,
+      elapsedSeconds: 0,
+      error: '',
     };
-    await Swal.fire({
-      title: 'Descargar Colección de APIs',
-      text: '¿Está seguro de generar y descargar la colección de endpoints? Esta operación puede demorar varios segundos.',
-      icon: 'warning',
+    this._pipeTimer = setInterval(() => {
+      this.mongoPipeState.elapsedSeconds++;
+      this.cdr.detectChanges();
+    }, 1000);
+    this.cdr.detectChanges();
+  }
+
+  private detenerPipeTimer(): void {
+    if (this._pipeTimer) {
+      clearInterval(this._pipeTimer);
+      this._pipeTimer = null;
+    }
+  }
+
+  public cerrarMongoPipe(): void {
+    this.detenerPipeTimer();
+    this.mongoPipeState = {
+      ...this.mongoPipeState,
+      active: false,
+      phase: 'idle',
+    };
+    this.cdr.detectChanges();
+  }
+
+  private suscribirCanalMongoPipe(): void {
+    this.mensajeService.progreso$
+      .pipe(takeUntil(this._unsubscribeAll))
+      .subscribe((prog: any) => {
+        if (!prog || prog.from !== 'exec-pipe' || !this.mongoPipeState.active) return;
+        const msg = prog.message || {};
+
+        if (prog.type === 'progress' && this.mongoPipeState.mode === 'export') {
+          this.mongoPipeState.phase = 'processing';
+          const bytes = Number(msg.bytes || 0);
+          const speed = Number(msg.speed || 0);
+          this.mongoPipeState.bytesText = this.formatBytes(bytes);
+          this.mongoPipeState.speedText = speed > 0 ? `${this.formatBytes(speed)}/s` : 'Exportando...';
+          this.mongoPipeState.statusLabel = `Exportando colección apicore (${this.mongoPipeState.bytesText})...`;
+          this.cdr.detectChanges();
+        } else if (prog.type === 'restore' && this.mongoPipeState.mode === 'import') {
+          this.mongoPipeState.phase = 'processing';
+          const pct = Math.min(100, Math.max(0, Number(msg.percentage ?? 0)));
+          this.mongoPipeState.progress = pct;
+          this.mongoPipeState.speedText = `${pct.toFixed(0)}% inyectado`;
+          this.mongoPipeState.statusLabel = `Importando endpoints en apicore (${pct.toFixed(0)}%)...`;
+          this.cdr.detectChanges();
+        } else if (prog.type === 'dump_finished' && this.mongoPipeState.mode === 'export') {
+          this.detenerPipeTimer();
+          const ok = msg.status !== 'error' && !msg.error;
+          this.mongoPipeState.phase = ok ? 'completed' : 'error';
+          this.mongoPipeState.progress = ok ? 100 : this.mongoPipeState.progress;
+          this.mongoPipeState.fileName = msg.file || this.mongoPipeState.fileName;
+          this.mongoPipeState.bytesText = msg.tamano || this.mongoPipeState.bytesText;
+          this.mongoPipeState.error = msg.error || '';
+          this.mongoPipeState.statusLabel = ok
+            ? `Exportación completada: ${msg.file || this.mongoPipeState.fileName}`
+            : msg.error || 'Error durante la exportación MongoDB';
+          this.cdr.detectChanges();
+          if (ok) {
+            this.utilservice.AlertMini('top-end', 'success', 'Colección de APIs exportada y lista para descarga', 3500);
+            setTimeout(() => this.cerrarMongoPipe(), 4000);
+          } else {
+            this.utilservice.AlertMini('top-end', 'error', this.mongoPipeState.statusLabel, 4500);
+          }
+        } else if (prog.type === 'restore_finished' && this.mongoPipeState.mode === 'import') {
+          this.detenerPipeTimer();
+          const ok = msg.status !== 'error' && !msg.error;
+          this.mongoPipeState.phase = ok ? 'completed' : 'error';
+          this.mongoPipeState.progress = ok ? 100 : this.mongoPipeState.progress;
+          this.mongoPipeState.error = msg.error || '';
+          this.mongoPipeState.statusLabel = ok
+            ? `Importación finalizada correctamente en apicore`
+            : msg.error || 'Error durante la importación MongoDB';
+          this.cdr.detectChanges();
+          if (ok) {
+            this.utilservice.AlertMini('top-end', 'success', 'Colección de APIs importada correctamente', 3500);
+            this.ListarApis(this.driversAPP);
+            setTimeout(() => this.cerrarMongoPipe(), 3800);
+          } else {
+            this.utilservice.AlertMini('top-end', 'error', this.mongoPipeState.statusLabel, 4500);
+          }
+        }
+      });
+  }
+
+  public copiarNombreApi(nombre: string): void {
+    if (!nombre) return;
+    navigator.clipboard.writeText(nombre).then(() => {
+      this.utilservice.AlertMini('top-end', 'success', `Copiado: ${nombre}`, 1600);
+    });
+  }
+
+  public hasActiveFilters(): boolean {
+    return Boolean(
+      (this.searchValueCtrl.value || '').trim() ||
+      this.selectedEntornoFilter ||
+      this.selectedStatusFilter !== 'all'
+    );
+  }
+
+  async ExportApi() {
+    const formato = this.exportFormatCtrl.value || 'json';
+    const fixedFileName = 'apicore';
+    const soloDriver = Boolean(this.exportOnlyDriverCtrl.value);
+
+    const result = await Swal.fire({
+      title: 'Exportar Colección de APIs',
+      text: `Se exportará la colección "apicore"${soloDriver && this.driversAPP ? ' filtrada por driver "' + this.driversAPP + '"' : ''} en formato ${formato.toUpperCase()} (${fixedFileName}.${formato}.zip) con telemetría Sandra.`,
+      icon: 'question',
       showCancelButton: true,
-      confirmButtonText: 'Sí, Descargar',
+      confirmButtonText: 'Sí, exportar ahora',
       cancelButtonText: 'Cancelar',
       reverseButtons: true,
-      customClass: {
-        confirmButton: 'btn btn-primary',
-        cancelButton: 'btn btn-outline-danger mr-1'
-      }
-    }).then((result) => {
-      if (result.isConfirmed) {
-        this.apiService.ExecFnx(this.fnx).subscribe(
-          (data) => {
-            this.pID.id = data.contenido.id;
-            this.pID.estatus = true;
-            this.msjService.lstpid$.emit(this.pID);
-            this.modalService.dismissAll()
-            this.taskService
-              .set(data.contenido.id, nameFnx, 'Descargando api')
-              .then((e) => {
-                this.apiService.ConsultarPidRecursivo(
-                  data.contenido.id,
-                  'Descargando api'
-                );
-              })
-              .catch((e) => console.log(e));
-
-
-
-
-          },
-          (error) => {
-            console.log(error);
-          }
-        );
-      }
     });
 
+    if (!result.isConfirmed) return;
 
+    this.modalService.dismissAll('Exportando');
+    const payload: SolicitudMongoExport = {
+      id: this.obtenerWsUuid(),
+      driver: environment.driver.PRINCIPAL || 'MGDBA',
+      coleccion: 'apicore',
+      filtro_driver: soloDriver && this.driversAPP ? this.driversAPP : undefined,
+      formato,
+      json_lines: true,
+      file_name: fixedFileName,
+    };
 
+    this.iniciarPipeTelemetry(
+      'export',
+      `${fixedFileName}.${formato}.zip`,
+      'Solicitando exportación de apicore al núcleo Sandra...'
+    );
+
+    this.apiService.ExecPipeMongoExport(payload).subscribe({
+      next: (res) => {
+        this.mongoPipeState.phase = 'processing';
+        if (res?.file) this.mongoPipeState.fileName = res.file;
+        this.mongoPipeState.statusLabel = res?.message || 'Exportando endpoints de apicore...';
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.detenerPipeTimer();
+        const errMsg = err?.error?.error || err?.error?.message || (typeof err?.error === 'string' ? err.error : '') || 'No se pudo iniciar la exportación.';
+        this.mongoPipeState.phase = 'error';
+        this.mongoPipeState.progress = null;
+        this.mongoPipeState.bytesText = '';
+        this.mongoPipeState.speedText = '';
+        this.mongoPipeState.error = errMsg;
+        this.mongoPipeState.statusLabel = 'Error al exportar apicore';
+        this.utilservice.AlertMini('top-end', 'error', errMsg, 4500);
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   ListadoApis() {
@@ -792,8 +964,8 @@ export class ApiComponent implements OnInit {
 
   handleUploadFile(file: File, fileInput?: HTMLInputElement): void {
     const lowerName = file.name.toLowerCase();
-    if (!lowerName.endsWith('.zip') && !lowerName.endsWith('.gz')) {
-      this.utilservice.AlertMini('top-end', 'error', 'Formato no permitido. Solo archivos .zip o .gz', 4000);
+    if (!lowerName.endsWith('.zip') && !lowerName.endsWith('.json') && !lowerName.endsWith('.csv')) {
+      this.utilservice.AlertMini('top-end', 'error', 'Formato no permitido. Use archivos .zip, .json o .csv', 4000);
       if (fileInput) fileInput.value = '';
       return;
     }
@@ -830,36 +1002,115 @@ export class ApiComponent implements OnInit {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
   }
 
-  async SubirArchivo() {
-    if (!this.selectedUploadFile && (!this.archivos || this.archivos.length === 0)) {
-      this.utilservice.AlertMini('top-end', 'warning', 'Debe seleccionar un archivo .zip o .gz primero', 3500);
-      return;
-    }
-    if (!this.exportUsuarioCtrl.value || !this.exportClaveCtrl.value) {
-      this.utilservice.AlertMini('top-end', 'warning', 'Ingrese su usuario y contraseña para autorizar la carga', 3500);
+  SubirArchivo(): void {
+    const fileToUpload = this.selectedUploadFile || this.archivos[0];
+    if (!fileToUpload) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Debe seleccionar un archivo .zip, .json o .csv primero', 3500);
       return;
     }
 
-    const formEl = document.forms.namedItem("forma") as HTMLFormElement;
-    const frm = new FormData(formEl);
-    if (this.selectedUploadFile && (!frm.get('archivos') || (frm.get('archivos') as File).size === 0)) {
-      frm.delete('archivos');
-      frm.append('archivos', this.selectedUploadFile, this.selectedUploadFile.name);
-    }
+    const mode = this.importModeCtrl.value || 'merge';
+    const drop = Boolean(this.importDropCtrl.value);
+    const formato: 'json' | 'csv' = fileToUpload.name.toLowerCase().endsWith('.csv') ? 'csv' : 'json';
+    const identificador = btoa(`apicore|${this.driversAPP || 'all'}|${Date.now()}`);
 
-    try {
-      this.apiService.EnviarArchivos(frm).subscribe({
-        next: (data) => {
-          this.ValoresMasivos();
-        },
-        error: (error) => {
-          console.error(error);
-          this.utilservice.AlertMini('top-end', 'error', 'Error al enviar el archivo al servidor', 3500);
+    const frm = new FormData();
+    frm.append('archivos', fileToUpload, fileToUpload.name);
+    frm.append('identificador', identificador);
+    frm.append('return', 'true');
+
+    this.modalService.dismissAll('Importando');
+    this.iniciarPipeTelemetry(
+      'import',
+      fileToUpload.name,
+      `Transfiriendo "${fileToUpload.name}" al núcleo Sandra...`
+    );
+
+    this.fileService.EnviarArchivosProgress(frm).subscribe({
+      next: (event) => {
+        if (event.state === 'LOADING') {
+          const pct = Math.min(100, Math.max(0, Number(event.progress || 0)));
+          this.mongoPipeState.phase = 'uploading';
+          this.mongoPipeState.progress = pct;
+          this.mongoPipeState.bytesText = `${this.formatBytes(event.loaded)} / ${this.formatBytes(event.total)}`;
+          this.mongoPipeState.speedText = `${pct.toFixed(0)}% transferido`;
+          this.mongoPipeState.statusLabel = pct < 99
+            ? `Subiendo archivo "${fileToUpload.name}" (${pct.toFixed(0)}%)...`
+            : 'Verificando integridad del paquete en el servidor...';
+          this.cdr.detectChanges();
+
+          this.mensajeService.progreso$.emit({
+            from: 'file-upload',
+            type: 'progress',
+            loaded: event.loaded,
+            total: event.total,
+            progress: event.progress,
+          });
+        } else if (event.state === 'DONE') {
+          this.mensajeService.progreso$.emit({ from: 'file-upload', type: 'finished' });
+          const body: any = event.body;
+          const msjParts = typeof body?.msj === 'string' ? body.msj.split('|') : [];
+          const entry = Array.isArray(body?.contenido) && body.contenido.length > 0
+            ? String(body.contenido[0])
+            : '';
+          const fileParts = entry.split('|');
+          const hash = (msjParts[1] || identificador || '').trim();
+          const archivo = (fileParts[1] || fileParts[0] || fileToUpload.name).trim();
+
+          this.mongoPipeState.phase = 'processing';
+          this.mongoPipeState.progress = 10;
+          this.mongoPipeState.speedText = `Modo: ${mode}`;
+          this.mongoPipeState.statusLabel = `Inyectando "${fileToUpload.name}" en colección apicore...`;
+          this.cdr.detectChanges();
+
+          const payload: SolicitudMongoImport = {
+            id: this.obtenerWsUuid(),
+            driver: environment.driver.PRINCIPAL || 'MGDBA',
+            coleccion: 'apicore',
+            hash,
+            ruta: hash,
+            file: archivo,
+            origen: 'tmp',
+            mode,
+            formato,
+            json_lines: true,
+            drop,
+          };
+
+          this.apiService.ExecPipeMongoImport(payload).subscribe({
+            next: (res) => {
+              this.mongoPipeState.phase = 'syncing';
+              this.mongoPipeState.statusLabel = res?.message || 'Procesando importación en MongoDB...';
+              this.cdr.detectChanges();
+            },
+            error: (err) => {
+              this.detenerPipeTimer();
+              const errMsg = err?.error?.error || err?.error?.message || (typeof err?.error === 'string' ? err.error : '') || 'Error al ejecutar la importación MongoDB.';
+              this.mongoPipeState.phase = 'error';
+              this.mongoPipeState.progress = null;
+              this.mongoPipeState.bytesText = '';
+              this.mongoPipeState.speedText = '';
+              this.mongoPipeState.error = errMsg;
+              this.mongoPipeState.statusLabel = 'No se pudo completar la importación';
+              this.utilservice.AlertMini('top-end', 'error', errMsg, 4500);
+              this.cdr.detectChanges();
+            },
+          });
         }
-      });
-    } catch (error) {
-      console.error(error);
-    }
+      },
+      error: (err) => {
+        this.detenerPipeTimer();
+        const errMsg = err?.error?.message || 'Error al transferir el archivo al servidor.';
+        this.mongoPipeState.phase = 'error';
+        this.mongoPipeState.progress = null;
+        this.mongoPipeState.bytesText = '';
+        this.mongoPipeState.speedText = '';
+        this.mongoPipeState.error = errMsg;
+        this.mongoPipeState.statusLabel = 'Error en la subida del archivo';
+        this.utilservice.AlertMini('top-end', 'error', errMsg, 4500);
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   ValoresMasivos() {
@@ -977,16 +1228,127 @@ export class ApiComponent implements OnInit {
   }
 
   ModalExportarArchivo(modal) {
+    if (this.mongoPipeState.phase === 'error' || this.mongoPipeState.phase === 'completed') {
+      this.cerrarMongoPipe();
+    }
+    this.cargarHistorialExports();
     this.modalService.open(modal, {
       centered: true,
-      size: 'md',
+      size: 'lg',
       backdrop: false,
       keyboard: true,
       windowClass: 'fondo-modal modal-pastel-card modal-formal-enhanced',
     });
   }
 
+  public cargarHistorialExports(formato?: '' | 'json' | 'csv'): void {
+    if (formato !== undefined) {
+      this.exportHistoryFormatFilter = formato;
+    }
+    this.isLoadingExports = true;
+    this.apiService
+      .ExecPipeMongoExportsList({
+        coleccion: 'apicore',
+        formato: this.exportHistoryFormatFilter || undefined,
+        tipo: 'export',
+        limite: 15,
+      })
+      .pipe(takeUntil(this._unsubscribeAll))
+      .subscribe({
+        next: (res) => {
+          this.isLoadingExports = false;
+          this.mongoExportsList = Array.isArray(res?.descargas) ? res.descargas : [];
+          this.cdr.detectChanges();
+        },
+        error: () => {
+          this.isLoadingExports = false;
+          this.mongoExportsList = [];
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  public descargarExport(nombre: string): void {
+    if (!nombre) return;
+    this.apiService.DwsCdn(`bck-export/${nombre}`, 'application/zip', nombre);
+  }
+
+  public reimportarDesdeBackup(nombre: string): void {
+    if (!nombre) return;
+    Swal.fire({
+      title: 'Re-importar desde Respaldo',
+      text: `¿Desea importar "${nombre}" directamente sobre la colección apicore en modo merge?`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, importar',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true,
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+      this.modalService.dismissAll('Reimportando');
+      const formato: 'json' | 'csv' = nombre.toLowerCase().includes('.csv') ? 'csv' : 'json';
+      this.iniciarPipeTelemetry('import', nombre, `Importando "${nombre}" desde respaldos en apicore...`);
+      const payload: SolicitudMongoImport = {
+        id: this.obtenerWsUuid(),
+        driver: environment.driver.PRINCIPAL || 'MGDBA',
+        coleccion: 'apicore',
+        file: nombre,
+        origen: 'backup',
+        mode: 'merge',
+        formato,
+        json_lines: true,
+        drop: false,
+      };
+      this.apiService.ExecPipeMongoImport(payload).subscribe({
+        next: (res) => {
+          this.mongoPipeState.phase = 'processing';
+          this.mongoPipeState.statusLabel = res?.message || 'Importando endpoints en apicore...';
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.detenerPipeTimer();
+          const errMsg = err?.error?.error || err?.error?.message || (typeof err?.error === 'string' ? err.error : '') || 'Error al re-importar el respaldo.';
+          this.mongoPipeState.phase = 'error';
+          this.mongoPipeState.progress = null;
+          this.mongoPipeState.bytesText = '';
+          this.mongoPipeState.speedText = '';
+          this.mongoPipeState.error = errMsg;
+          this.mongoPipeState.statusLabel = 'Error en la importación';
+          this.utilservice.AlertMini('top-end', 'error', errMsg, 4500);
+          this.cdr.detectChanges();
+        },
+      });
+    });
+  }
+
+  public eliminarExport(nombre: string): void {
+    if (!nombre) return;
+    Swal.fire({
+      title: 'Eliminar Exportación',
+      text: `¿Está seguro de eliminar "${nombre}" del servidor?`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true,
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+      this.apiService.DeleteDbBackup(nombre).subscribe({
+        next: () => {
+          this.utilservice.AlertMini('top-end', 'success', `Archivo "${nombre}" eliminado`, 2200);
+          this.cargarHistorialExports();
+        },
+        error: () => {
+          this.utilservice.AlertMini('top-end', 'error', 'No se pudo eliminar el archivo', 3000);
+        },
+      });
+    });
+  }
+
   ModalSubirArchivo(modal) {
+    if (this.mongoPipeState.phase === 'error' || this.mongoPipeState.phase === 'completed') {
+      this.cerrarMongoPipe();
+    }
     this.selectedUploadFile = null;
     this.uploadFileSize = '';
     this.archivos = [];

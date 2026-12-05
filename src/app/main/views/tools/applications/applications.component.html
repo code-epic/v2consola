@@ -2,93 +2,77 @@
   <div class="content-body">
     <app-content-header [contentHeader]="contentHeader"></app-content-header>
 
-    <!-- Barra Superior Compacta: Flujo + Contadores en Barra + Acciones -->
+    <!-- ===================================================================== -->
+    <!-- BARRA SUPERIOR DE FLUJO INTERACTIVO Y ACCESOS DIRECTOS                -->
+    <!-- ===================================================================== -->
     <div class="tools-flow-strip mb-150">
       <div class="flow-steps-group">
-        <div class="flow-step-item active">
+        <button type="button" class="flow-step-item clickable"
+          [class.active]="searchType === 'conexiones'"
+          (click)="setSearchMode('conexiones')"
+          ngbTooltip="Explorar aplicaciones registradas">
           <span class="step-num">01</span>
           <span class="step-label">Aplicaciones</span>
-        </div>
+        </button>
         <span class="flow-chevron"><span [data-feather]="'chevron-right'" [size]="14"></span></span>
         <div class="flow-step-item">
           <span class="step-num">02</span>
-          <span class="step-label">Drivers & Conexiones</span>
+          <span class="step-label">Drivers</span>
         </div>
         <span class="flow-chevron"><span [data-feather]="'chevron-right'" [size]="14"></span></span>
-        <div class="flow-step-item">
+        <button type="button" class="flow-step-item clickable"
+          [class.active]="searchType === 'api'"
+          (click)="setSearchMode('api')"
+          ngbTooltip="Buscar y abrir una API directamente en el laboratorio">
           <span class="step-num">03</span>
           <span class="step-label">Catálogo de APIs</span>
-        </div>
+        </button>
         <span class="flow-chevron"><span [data-feather]="'chevron-right'" [size]="14"></span></span>
-        <div class="flow-step-item">
+        <button type="button" class="flow-step-item clickable"
+          (click)="setSearchMode('api')"
+          ngbTooltip="Salto directo al laboratorio de ejecución">
           <span class="step-num">04</span>
-          <span class="step-label">Laboratorio & Ejecución</span>
-        </div>
+          <span class="step-label">Laboratorio</span>
+        </button>
       </div>
 
-      <!-- Métricas Compactas en la Barra (sin ocupar espacio con tarjetas gigantes arriba) -->
       <div class="flow-actions-group">
-        <div class="inline-metrics-bar">
-          <button type="button" class="metric-chip chip-total"
-            [class.active]="selectedStatusFilter === 'all'"
-            (click)="setStatusFilter('all')"
-            ngbTooltip="Mostrar todas las aplicaciones">
-            <span class="chip-dot"></span>
-            <span class="chip-label">Total</span>
-            <strong class="chip-val">{{ totalAplicaciones }}</strong>
-          </button>
-          <button type="button" class="metric-chip chip-active"
-            [class.active]="selectedStatusFilter === 'activas'"
-            (click)="setStatusFilter('activas')"
-            ngbTooltip="Filtrar aplicaciones activas">
-            <span class="chip-dot"></span>
-            <span class="chip-label">Activas</span>
-            <strong class="chip-val">{{ totalActivas }}</strong>
-          </button>
-          <button type="button" class="metric-chip chip-inactive"
-            [class.active]="selectedStatusFilter === 'inactivas'"
-            (click)="setStatusFilter('inactivas')"
-            ngbTooltip="Filtrar aplicaciones inactivas">
-            <span class="chip-dot"></span>
-            <span class="chip-label">Inactivas</span>
-            <strong class="chip-val">{{ totalInactivas }}</strong>
-          </button>
-        </div>
-
         <a routerLink="/tools/applications/api-cache" class="btn-flow-link" ngbTooltip="Monitorear, graficar y liberar APIs en memoria caché RAM">
-          <span [data-feather]="'cpu'" [size]="13" class="mr-50"></span>
-          Caché RAM
+          <span [data-feather]="'cpu'" [size]="13"></span>
+          <span>Caché RAM</span>
         </a>
-        <a routerLink="/applications/list" class="btn-flow-link" ngbTooltip="Ir al gestor de repositorios">
-          <span [data-feather]="'grid'" [size]="13" class="mr-50"></span>
-          Proyectos
+        <a routerLink="/tools/applications/api-monitor" class="btn-flow-link btn-flow-accent" ngbTooltip="Monitor inmersivo de sensores y telemetría API en streaming">
+          <span [data-feather]="'activity'" [size]="13"></span>
+          <span>Monitor API</span>
+        </a>
+        <a routerLink="/applications/list" class="btn-flow-link" ngbTooltip="Ir al gestor de repositorios Git">
+          <span [data-feather]="'grid'" [size]="13"></span>
+          <span>Proyectos</span>
         </a>
         <button type="button" class="btn-flow-refresh" (click)="recargar()" [disabled]="isLoadingApps || isLoadingApis"
-          ngbTooltip="Actualizar listado">
-          <span [data-feather]="'refresh-cw'" [size]="13"></span>
+          ngbTooltip="Actualizar inventario">
+          <span [data-feather]="'refresh-cw'" [size]="13" [class.spin-icon]="isLoadingApps || isLoadingApis"></span>
         </button>
       </div>
     </div>
 
-    <!-- Barra Unificada de Filtros, Combos Mates con Iconos Locales y Autocomplete Lazy -->
+    <!-- ===================================================================== -->
+    <!-- PANEL UNIFICADO DE EXPLORACIÓN, FILTROS, ORDEN Y VISTA                -->
+    <!-- ===================================================================== -->
     <div class="card matte-filter-card mb-2">
       <div class="card-body p-150">
-        <div class="row g-2 align-items-end">
-          <!-- Selector de Modo (Aplicaciones vs Autocomplete Global de APIs) -->
-          <div class="col-lg-3 col-md-5 col-sm-12">
-            <label class="form-label-matte">
-              <span [data-feather]="'compass'" [size]="12" class="mr-25"></span>
-              Modo de Exploración
-            </label>
-            <div class="mode-switch-pills w-100">
-              <button type="button" class="btn-mode-matte flex-fill justify-content-center"
+        <!-- Fila superior: Selector de Modo + Estado + Vista + Orden -->
+        <div class="filter-topbar mb-150">
+          <div class="d-flex align-items-center flex-wrap" style="gap: 0.65rem;">
+            <div class="mode-switch-pills">
+              <button type="button" class="btn-mode-matte"
                 [class.active]="searchType === 'conexiones'"
                 (click)="setSearchMode('conexiones')">
                 <span [data-feather]="'layers'" [size]="13" class="mr-50"></span>
                 Aplicaciones
                 <span class="count-chip ml-50">{{ filteredAplicaciones.length }}</span>
               </button>
-              <button type="button" class="btn-mode-matte flex-fill justify-content-center"
+              <button type="button" class="btn-mode-matte"
                 [class.active]="searchType === 'api'"
                 (click)="setSearchMode('api')">
                 <span [data-feather]="'zap'" [size]="13" class="mr-50"></span>
@@ -98,12 +82,71 @@
                 }
               </button>
             </div>
+
+            @if (searchType === 'conexiones') {
+              <div class="inline-metrics-bar">
+                <button type="button" class="metric-chip chip-total"
+                  [class.active]="selectedStatusFilter === 'all'"
+                  (click)="setStatusFilter('all')"
+                  ngbTooltip="Mostrar todas las aplicaciones">
+                  <span class="chip-dot"></span>
+                  <span class="chip-label">Todas</span>
+                  <strong class="chip-val">{{ totalAplicaciones }}</strong>
+                </button>
+                <button type="button" class="metric-chip chip-active"
+                  [class.active]="selectedStatusFilter === 'activas'"
+                  (click)="setStatusFilter('activas')"
+                  ngbTooltip="Filtrar aplicaciones activas">
+                  <span class="chip-dot"></span>
+                  <span class="chip-label">Activas</span>
+                  <strong class="chip-val">{{ totalActivas }}</strong>
+                </button>
+                <button type="button" class="metric-chip chip-inactive"
+                  [class.active]="selectedStatusFilter === 'inactivas'"
+                  (click)="setStatusFilter('inactivas')"
+                  ngbTooltip="Filtrar aplicaciones inactivas">
+                  <span class="chip-dot"></span>
+                  <span class="chip-label">Inactivas</span>
+                  <strong class="chip-val">{{ totalInactivas }}</strong>
+                </button>
+              </div>
+            }
           </div>
 
-          <!-- MODO 1: Controles de Filtro de Aplicaciones -->
+          @if (searchType === 'conexiones') {
+            <div class="d-flex align-items-center flex-wrap" style="gap: 0.55rem;">
+              <div class="sort-inline-wrap">
+                <span [data-feather]="'arrow-up-down'" [size]="12" class="text-muted"></span>
+                <select class="form-control matte-select-compact" [formControl]="sortByCtrl" aria-label="Ordenar aplicaciones">
+                  <option value="activas">Activas primero</option>
+                  <option value="nombre">Alfabético (A–Z)</option>
+                  <option value="recientes">Más recientes</option>
+                </select>
+              </div>
+
+              <div class="view-toggle-group" role="group" aria-label="Modo de vista">
+                <button type="button" class="view-toggle-btn"
+                  [class.active]="viewMode === 'grid'"
+                  (click)="setViewMode('grid')"
+                  ngbTooltip="Vista en cuadrícula">
+                  <span [data-feather]="'grid'" [size]="14"></span>
+                </button>
+                <button type="button" class="view-toggle-btn"
+                  [class.active]="viewMode === 'list'"
+                  (click)="setViewMode('list')"
+                  ngbTooltip="Vista en lista compacta">
+                  <span [data-feather]="'list'" [size]="14"></span>
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Fila inferior: Controles con anchos balanceados -->
+        <div class="row g-2 align-items-end">
           @if (searchType === 'conexiones') {
             <!-- Búsqueda Instantánea -->
-            <div class="col-lg-4 col-md-7 col-sm-12">
+            <div class="col-lg-5 col-md-12">
               <label class="form-label-matte">
                 <span [data-feather]="'search'" [size]="12" class="mr-25"></span>
                 Buscar Aplicación
@@ -112,18 +155,18 @@
                 <span class="input-icon-left"><span [data-feather]="'search'" [size]="14"></span></span>
                 <input type="text"
                   class="form-control matte-input"
-                  placeholder="Nombre, proyecto, rama o base de datos..."
+                  placeholder="Nombre, proyecto, rama, motor o lenguaje..."
                   [formControl]="searchTextCtrl" />
                 @if (searchText) {
-                  <button type="button" class="btn-input-clear" (click)="searchTextCtrl.setValue('')" title="Limpiar">
+                  <button type="button" class="btn-input-clear" (click)="searchTextCtrl.setValue('')" title="Limpiar búsqueda">
                     <span [data-feather]="'x'" [size]="13"></span>
                   </button>
                 }
               </div>
             </div>
 
-            <!-- Combo Motor BD con Iconos Locales -->
-            <div class="col-lg-3 col-md-5 col-sm-6">
+            <!-- Motor BD -->
+            <div class="col-lg-4 col-md-6">
               <label class="form-label-matte">
                 <span [data-feather]="'database'" [size]="12" class="mr-25"></span>
                 Motor Base de Datos
@@ -154,12 +197,12 @@
               </ng-select>
             </div>
 
-            <!-- Combo Lenguaje -->
-            <div class="col-lg-2 col-md-4 col-sm-6">
+            <!-- Lenguaje -->
+            <div class="col-lg-3 col-md-6">
               <label class="form-label-matte d-flex align-items-center justify-content-between">
                 <span><span [data-feather]="'code'" [size]="12" class="mr-25"></span>Lenguaje</span>
                 @if (hasActiveFilters()) {
-                  <a href="javascript:void(0)" class="text-danger font-small-1 font-weight-bold" (click)="clearFilters()">Limpiar</a>
+                  <a href="javascript:void(0)" class="text-danger font-small-1 font-weight-bold" (click)="clearFilters()">Limpiar todo</a>
                 }
               </label>
               <ng-select [items]="languageFilters"
@@ -167,7 +210,7 @@
                 bindLabel="descripcion"
                 bindValue="id"
                 [clearable]="true"
-                placeholder="Todos"
+                placeholder="Todos los lenguajes"
                 class="ng-select-matte">
               </ng-select>
             </div>
@@ -175,7 +218,7 @@
 
           <!-- MODO 2: Autocomplete Global de APIs con Virtual Scroll y Carga Lazy -->
           @if (searchType === 'api') {
-            <div class="col-lg-9 col-md-7 col-sm-12">
+            <div class="col-12">
               <label class="form-label-matte d-flex align-items-center justify-content-between">
                 <span>
                   <span [data-feather]="'terminal'" [size]="12" class="mr-25"></span>
@@ -184,7 +227,7 @@
                 @if (isLoadingApis) {
                   <span class="text-primary font-small-1 font-weight-bold">Indexando endpoints...</span>
                 } @else {
-                  <span class="text-muted font-small-1">{{ rowData.length }} APIs listas</span>
+                  <span class="text-muted font-small-1">{{ rowData.length | number }} APIs disponibles</span>
                 }
               </label>
               <ng-select [items]="rowData"
@@ -197,23 +240,23 @@
                 [searchFn]="customApiSearchFn"
                 (open)="ensureApisLoaded()"
                 (change)="LinkRuta($event)"
-                placeholder="Escriba el nombre de la función, descripción o aplicación para abrir su detalle..."
+                placeholder="Escriba el nombre de la función, descripción, driver o aplicación para abrir su detalle..."
                 class="ng-select-matte">
                 <ng-template ng-option-tmp let-item="item">
                   <div class="api-autocomplete-item">
                     <div class="d-flex align-items-center justify-content-between mb-25">
-                      <div class="d-flex align-items-center">
+                      <div class="d-flex align-items-center min-w-0">
                         <span class="db-icon-holder db-icon-xs mr-50" [ngClass]="getDbMatteClass(item.driver)">
                           <img [src]="getDbIcon(item.driver)" alt="DB" class="db-svg-icon" />
                         </span>
-                        <span class="api-fn-title">{{ item.funcion }}</span>
+                        <span class="api-fn-title text-truncate">{{ item.funcion }}</span>
                         @if (item.driver) {
                           <span class="db-engine-pill ml-50" [ngClass]="getDbMatteClass(item.driver)">
                             {{ item.driver | uppercase }}
                           </span>
                         }
                       </div>
-                      <div class="d-flex align-items-center gap-1">
+                      <div class="d-flex align-items-center gap-1 flex-shrink-0">
                         @if (item.aplicacion) {
                           <span class="api-app-chip">App: {{ item.aplicacion }}</span>
                         }
@@ -229,6 +272,37 @@
             </div>
           }
         </div>
+
+        <!-- Chips removibles de filtros activos -->
+        @if (searchType === 'conexiones' && hasActiveFilters()) {
+          <div class="active-filters-strip mt-1">
+            <span class="strip-caption">Filtros activos:</span>
+            @if (selectedStatusFilter !== 'all') {
+              <button type="button" class="active-filter-tag" (click)="setStatusFilter('all')">
+                Estado: {{ selectedStatusFilter === 'activas' ? 'Activas' : 'Inactivas' }}
+                <span [data-feather]="'x'" [size]="11"></span>
+              </button>
+            }
+            @if (selectedDbCtrl.value) {
+              <button type="button" class="active-filter-tag" (click)="selectedDbCtrl.setValue(null)">
+                Motor: {{ selectedDbCtrl.value }}
+                <span [data-feather]="'x'" [size]="11"></span>
+              </button>
+            }
+            @if (selectedLangCtrl.value) {
+              <button type="button" class="active-filter-tag" (click)="selectedLangCtrl.setValue(null)">
+                Lenguaje: {{ selectedLangCtrl.value }}
+                <span [data-feather]="'x'" [size]="11"></span>
+              </button>
+            }
+            @if (searchText.trim()) {
+              <button type="button" class="active-filter-tag" (click)="searchTextCtrl.setValue('')">
+                Texto: "{{ searchText.trim() }}"
+                <span [data-feather]="'x'" [size]="11"></span>
+              </button>
+            }
+          </div>
+        }
       </div>
     </div>
 
@@ -258,22 +332,23 @@
       </div>
     }
 
-    <!-- Grid de Tarjetas de Aplicaciones con Vida (Acentos Pastel Mates e Iconos Locales) -->
-    @if (!isLoadingApps && filteredAplicaciones.length > 0) {
+    <!-- ===================================================================== -->
+    <!-- VISTA 1: CUADRÍCULA DE TARJETAS CON ANCHO PROPORCIONADO               -->
+    <!-- ===================================================================== -->
+    @if (!isLoadingApps && filteredAplicaciones.length > 0 && viewMode === 'grid') {
       <section id="wishlist" class="grid-view wishlist-items">
         @for (product of pagedAplicaciones; track product.identificador || product.nombre) {
           <div class="card app-card-matte" [ngClass]="getDbMatteClass(product.basedatos)">
             <div class="card-accent-bar"></div>
             <a [routerLink]="['/tools/applications', product.nombre]" class="card-link-matte">
-              <!-- Cabecera con Vida y Color Mate Suave -->
               <div class="card-header-matte">
-                <div class="d-flex align-items-center min-w-0">
+                <div class="d-flex align-items-center min-w-0 flex-1">
                   <div class="db-icon-holder db-icon-card mr-75" [ngClass]="getDbMatteClass(product.basedatos)">
                     <img [src]="getDbIcon(product.basedatos)" [alt]="product.basedatos || 'DB'" class="db-svg-icon" />
                   </div>
-                  <div class="min-w-0">
-                    <span class="app-project-tag">{{ product.proyecto || 'APLICACIÓN CORE' }}</span>
-                    <h4 class="app-title-matte text-truncate" [title]="product.nombre">
+                  <div class="min-w-0 flex-1">
+                    <span class="app-project-tag text-truncate">{{ product.proyecto || 'APLICACIÓN CORE' }}</span>
+                    <h4 class="app-title-matte text-truncate" [ngbTooltip]="product.nombre" placement="top" container="body">
                       {{ product.nombre }}
                     </h4>
                   </div>
@@ -285,7 +360,6 @@
                 </span>
               </div>
 
-              <!-- Cuerpo con Metadatos Técnicos -->
               <div class="card-body-matte">
                 <div class="meta-grid-matte">
                   <div class="meta-row">
@@ -326,76 +400,142 @@
                 </div>
               </div>
 
-              <!-- Pie de Acción Directa -->
               <div class="card-footer-matte">
                 <span class="footer-action-text">Explorar Drivers y APIs</span>
-                <span class="footer-arrow-box">
-                  <span [data-feather]="'arrow-right'" [size]="15"></span>
-                </span>
+                <div class="d-flex align-items-center" style="gap: 6px;">
+                  <button type="button" class="footer-copy-btn"
+                    (click)="copiarNombreApp($event, product.nombre)"
+                    ngbTooltip="Copiar nombre de aplicación" placement="top" container="body">
+                    <span [data-feather]="'copy'" [size]="12"></span>
+                  </button>
+                  <span class="footer-arrow-box">
+                    <span [data-feather]="'arrow-right'" [size]="15"></span>
+                  </span>
+                </div>
               </div>
             </a>
           </div>
         }
       </section>
+    }
 
-      <!-- Barra Inferior de Paginación y Resumen Compacto al Final -->
+    <!-- ===================================================================== -->
+    <!-- VISTA 2: LISTA COMPACTA INTERACTIVA                                   -->
+    <!-- ===================================================================== -->
+    @if (!isLoadingApps && filteredAplicaciones.length > 0 && viewMode === 'list') {
+      <section class="apps-list-view">
+        @for (product of pagedAplicaciones; track product.identificador || product.nombre) {
+          <a [routerLink]="['/tools/applications', product.nombre]" class="app-list-row" [ngClass]="getDbMatteClass(product.basedatos)">
+            <div class="list-col-main">
+              <div class="db-icon-holder db-icon-card" [ngClass]="getDbMatteClass(product.basedatos)">
+                <img [src]="getDbIcon(product.basedatos)" [alt]="product.basedatos || 'DB'" class="db-svg-icon" />
+              </div>
+              <div class="min-w-0">
+                <div class="d-flex align-items-center" style="gap: 6px;">
+                  <strong class="list-app-name text-truncate">{{ product.nombre }}</strong>
+                  <span class="list-project-pill">{{ product.proyecto || 'CORE' }}</span>
+                </div>
+                <span class="list-app-sub">
+                  Rama: <code>{{ (product.rama || 'main').split(',')[0] }}</code>
+                  @if (product.version || product.VERSION) {
+                    · v{{ product.version || product.VERSION }}
+                  }
+                  @if (product.fecha) {
+                    · {{ product.fecha | date:'dd MMM yyyy' }}
+                  }
+                </span>
+              </div>
+            </div>
+
+            <div class="list-col-meta">
+              <span class="db-engine-pill" [ngClass]="getDbMatteClass(product.basedatos)">
+                {{ (product.basedatos || 'N/A') | uppercase }}
+              </span>
+              @if (product.lenguaje) {
+                <span class="lang-chip-list">{{ product.lenguaje }}</span>
+              }
+              <span class="status-pill-list" [ngClass]="isAppActive(product) ? 'status-active' : 'status-inactive'">
+                <span class="status-dot"></span>
+                {{ isAppActive(product) ? 'Activa' : 'Inactiva' }}
+              </span>
+              <button type="button" class="footer-copy-btn"
+                (click)="copiarNombreApp($event, product.nombre)"
+                ngbTooltip="Copiar nombre" placement="top" container="body">
+                <span [data-feather]="'copy'" [size]="12"></span>
+              </button>
+              <span class="list-arrow-pill">
+                Explorar <span [data-feather]="'arrow-right'" [size]="13"></span>
+              </span>
+            </div>
+          </a>
+        }
+      </section>
+    }
+
+    <!-- ===================================================================== -->
+    <!-- PAGINADOR ORGANIZADO Y RESUMEN DEL ECOSISTEMA                         -->
+    <!-- ===================================================================== -->
+    @if (!isLoadingApps && filteredAplicaciones.length > 0) {
       <div class="matte-summary-footer mt-2">
         <div class="summary-stats-group">
           <span class="summary-title">
             <span [data-feather]="'bar-chart-2'" [size]="14" class="mr-50"></span>
-            Resumen del Ecosistema:
-          </span>
-          <span class="summary-item">
-            Mostrando <strong>{{ pagedAplicaciones.length }}</strong> de <strong>{{ filteredAplicaciones.length }}</strong> filtradas
+            Mostrando <strong>{{ pageRangeStart }}–{{ pageRangeEnd }}</strong> de <strong>{{ filteredAplicaciones.length }}</strong>
           </span>
           <span class="summary-sep">•</span>
           <span class="summary-item text-sage">
-            <strong>{{ totalActivas }}</strong> Activas
+            <strong>{{ totalActivas }}</strong> activas
           </span>
           <span class="summary-sep">•</span>
           <span class="summary-item text-sand">
-            <strong>{{ totalInactivas }}</strong> Inactivas
-          </span>
-          <span class="summary-sep">•</span>
-          <span class="summary-item">
-            Total: <strong>{{ totalAplicaciones }}</strong>
+            <strong>{{ totalInactivas }}</strong> inactivas
           </span>
         </div>
 
-        <div class="d-flex align-items-center gap-1">
-          <select class="form-control matte-select-native py-0" style="width: 115px; height: 32px !important;" [formControl]="pageSizeCtrl">
-            <option [ngValue]="8">8 / pág</option>
-            <option [ngValue]="12">12 / pág</option>
-            <option [ngValue]="24">24 / pág</option>
-          </select>
-
+        <div class="paginator-center-wrap">
           @if (filteredAplicaciones.length > pageSize) {
-            <ngb-pagination [collectionSize]="filteredAplicaciones.length"
+            <ngb-pagination
+              [collectionSize]="filteredAplicaciones.length"
               [(page)]="page"
               [pageSize]="pageSize"
               [maxSize]="5"
               [rotate]="true"
+              [boundaryLinks]="true"
               size="sm"
-              class="mb-0"
-              aria-label="Pagination">
+              class="pastel-pagination mb-0"
+              aria-label="Paginación de aplicaciones">
               <ng-template ngbPaginationFirst>
-                <span data-feather="chevrons-left" style="width: 14px; height: 14px;"></span>
+                <span [data-feather]="'chevrons-left'" [size]="13"></span>
               </ng-template>
               <ng-template ngbPaginationPrevious>
-                <span data-feather="chevron-left" style="width: 14px; height: 14px;"></span>
+                <span [data-feather]="'chevron-left'" [size]="13"></span>
               </ng-template>
               <ng-template ngbPaginationNumber let-p>{{ p }}</ng-template>
               <ng-template ngbPaginationNext>
-                <span data-feather="chevron-right" style="width: 14px; height: 14px;"></span>
+                <span [data-feather]="'chevron-right'" [size]="13"></span>
               </ng-template>
               <ng-template ngbPaginationLast>
-                <span data-feather="chevrons-right" style="width: 14px; height: 14px;"></span>
+                <span [data-feather]="'chevrons-right'" [size]="13"></span>
               </ng-template>
             </ngb-pagination>
+          } @else {
+            <span class="single-page-badge">Página 1 de 1</span>
           }
+        </div>
+
+        <div class="paginator-size-wrap">
+          <span class="size-label">Por pág.:</span>
+          <div class="size-pill-group">
+            @for (sz of [8, 12, 16, 24]; track sz) {
+              <button type="button" class="size-pill-btn"
+                [class.active]="pageSize === sz"
+                (click)="setPageSize(sz)">
+                {{ sz }}
+              </button>
+            }
+          </div>
         </div>
       </div>
     }
-
   </div>
 </div>

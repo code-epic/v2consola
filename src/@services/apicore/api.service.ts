@@ -590,6 +590,88 @@ export interface AppsDiskSummary {
   proyectos: AppDiskInfo[];
 }
 
+export interface PoolStatsInfo {
+  open: number;
+  in_use: number;
+  idle: number;
+  max_open: number;
+  saturacion_pct: number;
+  wait_count: number;
+  wait_ms: number;
+  closed_max_idle: number;
+  closed_lifetime: number;
+  sessions_in_progress?: number;
+}
+
+export interface UsuarioConexionDB {
+  usuario: string;
+  estado: string;
+  cantidad: number;
+}
+
+export interface ServidorDBInfo {
+  conexiones_actuales?: number;
+  conexiones_activas?: number;
+  max_conexiones?: number;
+  uptime_seg?: number;
+  usuarios_conectados?: UsuarioConexionDB[];
+  nota?: string;
+}
+
+export interface ConexionActivaInfo {
+  id: string;
+  basedatos: string;
+  driver: string;
+  tipo: "sql" | "nosql" | string;
+  usuario?: string;
+  host?: string;
+  puerto?: string;
+  descripcion?: string;
+  activa: boolean;
+  latencia_ms?: number;
+  pool?: PoolStatsInfo;
+  servidor?: ServidorDBInfo;
+  error?: string;
+}
+
+export interface ConexionesActivasResponse {
+  total: number;
+  activas: number;
+  ping: boolean;
+  detalle: boolean;
+  conexiones: ConexionActivaInfo[];
+}
+
+export interface SolicitudMongoExport {
+  id: string;
+  driver?: string;
+  coleccion: string;
+  query?: string;
+  filtro_driver?: string;
+  formato?: "json" | "csv";
+  campos?: string;
+  json_lines?: boolean;
+  file_name?: string;
+  auth_db?: string;
+  auth_mechanism?: string;
+}
+
+export interface SolicitudMongoImport {
+  id: string;
+  driver?: string;
+  coleccion: string;
+  ruta?: string;
+  hash?: string;
+  file: string;
+  origen?: "tmp" | "backup";
+  mode?: "merge" | "insert" | "upsert" | "delete";
+  formato?: "json" | "csv";
+  json_lines?: boolean;
+  drop?: boolean;
+  auth_db?: string;
+  auth_mechanism?: string;
+}
+
 export interface EjecucionHistorialInfo {
   id: string;
   usuario: string;
@@ -1022,7 +1104,7 @@ export class ApiService {
     archivo?: string;
     archivos?: string[];
     todos?: boolean;
-    tipo?: "mongo" | "mysql" | "postgres" | "";
+    tipo?: "mongo" | "mysql" | "postgres" | "export" | "mongoexport" | "dump" | "mongodump" | "";
   }): Observable<any> {
     const url = `${this.URL}db/backups`;
     return this.http.post<any>(url, payload, this.httpOptions);
@@ -1548,5 +1630,83 @@ export class ApiService {
   GitListApps(): Observable<AppsDiskSummary> {
     const url = this._resolveUrl("git/apps");
     return this.http.get<AppsDiskSummary>(url, this.httpOptions);
+  }
+
+  /**
+   * Lista las conexiones activas registradas con métricas del pool, ping y detalle del motor.
+   * Endpoint Go: GET /v1/api/conexiones/activas
+   */
+  ListarConexionesActivas(params?: {
+    id?: string;
+    ping?: boolean;
+    detalle?: boolean;
+  }): Observable<ConexionesActivasResponse> {
+    const query: string[] = [];
+    if (params?.id && params.id.trim()) {
+      query.push(`id=${encodeURIComponent(params.id.trim())}`);
+    }
+    if (params?.ping) {
+      query.push("ping=true");
+    }
+    if (params?.detalle) {
+      query.push("detalle=true");
+    }
+    const qs = query.length > 0 ? `?${query.join("&")}` : "";
+    const url = `${this._resolveUrl("conexiones/activas")}${qs}`;
+    return this.http.get<ConexionesActivasResponse>(url, this.httpOptions);
+  }
+
+  /**
+   * Exporta una colección MongoDB (apicore, sys-function, etc.) con telemetría WS
+   * Endpoint Go: POST /v1/api/db/mongo/export
+   */
+  ExecPipeMongoExport(payload: SolicitudMongoExport): Observable<any> {
+    const url = this._resolveUrl("db/mongo/export");
+    return this.http.post<any>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Importa un archivo (.zip, .json o .csv) en una colección MongoDB con telemetría WS
+   * Endpoint Go: POST /v1/api/db/mongo/import
+   */
+  ExecPipeMongoImport(payload: SolicitudMongoImport): Observable<any> {
+    const url = this._resolveUrl("db/mongo/import");
+    return this.http.post<any>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Lista y filtra los exports generados (mongoexport) en system.BackupDir
+   * Endpoint Go: GET /v1/api/db/mongo/exports
+   */
+  ExecPipeMongoExportsList(params?: {
+    q?: string;
+    buscar?: string;
+    coleccion?: string;
+    formato?: "json" | "csv" | "";
+    driver?: string;
+    tipo?: "export" | "dump" | "mongo" | "mysql" | "postgres" | "todos";
+    desde?: string;
+    hasta?: string;
+    limite?: number;
+  }): Observable<{
+    directorio?: string;
+    total?: number;
+    filtros?: Record<string, any>;
+    procesos?: ProcesoBackupInfo[];
+    descargas?: ArchivoBackupInfo[];
+  }> {
+    const query: string[] = [];
+    if (params?.q && params.q.trim()) query.push(`q=${encodeURIComponent(params.q.trim())}`);
+    if (params?.buscar && params.buscar.trim()) query.push(`buscar=${encodeURIComponent(params.buscar.trim())}`);
+    if (params?.coleccion && params.coleccion.trim()) query.push(`coleccion=${encodeURIComponent(params.coleccion.trim())}`);
+    if (params?.formato && params.formato.trim()) query.push(`formato=${encodeURIComponent(params.formato.trim())}`);
+    if (params?.driver && params.driver.trim()) query.push(`driver=${encodeURIComponent(params.driver.trim())}`);
+    if (params?.tipo && params.tipo.trim()) query.push(`tipo=${encodeURIComponent(params.tipo.trim())}`);
+    if (params?.desde && params.desde.trim()) query.push(`desde=${encodeURIComponent(params.desde.trim())}`);
+    if (params?.hasta && params.hasta.trim()) query.push(`hasta=${encodeURIComponent(params.hasta.trim())}`);
+    if (params?.limite && params.limite > 0) query.push(`limite=${params.limite}`);
+    const qs = query.length > 0 ? `?${query.join("&")}` : "";
+    const url = `${this._resolveUrl("db/mongo/exports")}${qs}`;
+    return this.http.get<any>(url, this.httpOptions);
   }
 }

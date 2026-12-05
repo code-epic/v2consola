@@ -1,0 +1,126 @@
+@if (state && state.active) {
+  <div class="sandra-mongo-pipe-card mb-2" [ngClass]="'phase-' + state.phase">
+    <div class="pipe-pastel-grid"></div>
+    <div class="pipe-content">
+      <div class="d-flex align-items-center justify-content-between mb-1">
+        <span class="pipe-status-pill" [ngClass]="'pill-' + state.phase">
+          <span class="status-dot" [class.pulsing]="isWorking"></span>
+          <span>{{ actionTitle }} · {{ state.elapsedSeconds }}s</span>
+        </span>
+        @if (state.phase === 'completed' || state.phase === 'error') {
+          <button type="button" class="pipe-close-btn" (click)="dismiss.emit()" ngbTooltip="Cerrar panel de telemetría">
+            <span [data-feather]="'x'" [size]="14"></span>
+          </button>
+        }
+      </div>
+
+      <!-- Nodos Digitales: Sandra Core <-> Colección MongoDB -->
+      <div class="pipe-digital-nodes">
+        <div class="pipe-node">
+          <div class="sandra-orb-wrap">
+            <div class="orb-ring" [class.paused]="!isWorking"></div>
+            <div class="orb-core">
+              <img src="assets/images/logo/sandra.png" alt="Sandra Core"
+                onerror="this.src='assets/images/logo/logo.svg'" />
+            </div>
+          </div>
+          <span class="node-caption">SANDRA CORE</span>
+        </div>
+
+        <div class="pipe-stream">
+          <div class="stream-track"
+            [class.stream-done]="state.phase === 'completed'"
+            [class.stream-error]="state.phase === 'error'">
+            @if (isWorking) {
+              <span class="data-packet pkt-1"></span>
+              <span class="data-packet pkt-2"></span>
+              <span class="data-packet pkt-3"></span>
+            }
+          </div>
+          <div class="stream-metrics">
+            @if (state.fileName) {
+              <span class="metric-pill">{{ state.fileName }}</span>
+            }
+            @if (state.bytesText) {
+              <span class="metric-sep">•</span>
+              <span class="metric-pill">{{ state.bytesText }}</span>
+            }
+            @if (state.speedText) {
+              <span class="metric-sep">•</span>
+              <span class="metric-pill accent">{{ state.speedText }}</span>
+            }
+          </div>
+        </div>
+
+        <div class="pipe-node">
+          <div class="target-ring"
+            [class.ring-done]="state.phase === 'completed'"
+            [class.ring-error]="state.phase === 'error'">
+            <span [data-feather]="state.phase === 'error' ? 'alert-triangle' : (state.phase === 'completed' ? 'check' : (state.mode === 'export' ? 'download-cloud' : 'upload-cloud'))" [size]="21"></span>
+          </div>
+          <span class="node-caption">{{ targetCaption }}</span>
+        </div>
+      </div>
+
+      <div class="text-center mt-1">
+        <h6 class="pipe-title mb-50">{{ state.statusLabel }}</h6>
+
+        @if (state.progress !== null && state.phase !== 'error') {
+          <div class="pipe-progress-wrap mx-auto mb-1">
+            <div class="pipe-progress-meta">
+              <span>{{ state.mode === 'export' ? 'Generando paquete' : 'Procesando importación' }}</span>
+              <strong>{{ state.progress | number:'1.0-1' }}%</strong>
+            </div>
+            <div class="pipe-progress-track">
+              <div class="pipe-progress-fill"
+                [class.fill-done]="state.phase === 'completed'"
+                [style.width.%]="state.progress">
+              </div>
+            </div>
+          </div>
+        }
+
+        @if (state.phase === 'error' && state.error) {
+          <div class="pipe-error-box mx-auto mb-1">
+            <span [data-feather]="'alert-circle'" [size]="15" class="flex-shrink-0"></span>
+            <span>{{ state.error }}</span>
+            <button type="button" class="btn btn-sm btn-outline-danger ml-1 py-25 px-1" (click)="dismiss.emit()">
+              Cerrar
+            </button>
+          </div>
+        }
+
+        <!-- 4 Etapas del Pipeline -->
+        <div class="pipe-stages mt-75">
+          <div class="stage-step"
+            [class.active]="state.phase === 'uploading'"
+            [class.done]="state.phase === 'processing' || state.phase === 'syncing' || state.phase === 'completed'">
+            <span class="stage-index">01</span>
+            <span>{{ state.mode === 'export' ? 'Conexión' : 'Transferencia' }}</span>
+          </div>
+          <div class="stage-connector"></div>
+          <div class="stage-step"
+            [class.active]="state.phase === 'processing'"
+            [class.done]="state.phase === 'syncing' || state.phase === 'completed'">
+            <span class="stage-index">02</span>
+            <span>{{ state.mode === 'export' ? 'Exportación' : 'Inyección Mongo' }}</span>
+          </div>
+          <div class="stage-connector"></div>
+          <div class="stage-step"
+            [class.active]="state.phase === 'syncing'"
+            [class.done]="state.phase === 'completed'">
+            <span class="stage-index">03</span>
+            <span>{{ state.mode === 'export' ? 'Empaquetado ZIP' : 'Verificación' }}</span>
+          </div>
+          <div class="stage-connector"></div>
+          <div class="stage-step"
+            [class.active]="state.phase === 'completed'"
+            [class.done]="state.phase === 'completed'">
+            <span class="stage-index">04</span>
+            <span>Completado</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+}

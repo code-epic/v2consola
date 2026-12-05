@@ -1,4 +1,6 @@
-import { ChangeDetectorRef, Component, OnInit, ViewChild, ViewEncapsulation, signal } from "@angular/core"
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, ViewChild, ViewEncapsulation, signal } from "@angular/core"
+import { Subject } from "rxjs"
+import { takeUntil } from "rxjs/operators"
 import {
   ColumnMode,
   DatatableComponent,
@@ -10,7 +12,15 @@ import {
   IAPICore,
   ProcessID,
   RestoreAPI,
+  SolicitudMongoExport,
+  SolicitudMongoImport,
 } from "@services/apicore/api.service"
+import { FileService } from "@services/apicore/file.service"
+import { MensajeService } from "@services/util/mensaje.service"
+import {
+  SandraMongoPipeComponent,
+  SandraMongoPipeState,
+} from "../shared/sandra-mongo-pipe/sandra-mongo-pipe.component"
 import { WsocketsService } from "@services/websockets/wsockets.service"
 import {
   NgbModal,
@@ -58,9 +68,36 @@ import { ContentHeaderComponent } from "app/layout/components/content-header/con
         NgSelectModule,
         CodemirrorModule,
         ContentHeaderComponent,
+        SandraMongoPipeComponent,
     ]
 })
-export class FunctionsComponent implements OnInit {
+export class FunctionsComponent implements OnInit, OnDestroy {
+  private _unsubscribeAll = new Subject<void>();
+  private _pipeTimer: any = null;
+
+  public exportFormatCtrl = new FormControl<'json' | 'csv'>('json');
+  public exportFileNameCtrl = new FormControl<string>('sys-function');
+  public importModeCtrl = new FormControl<'merge' | 'upsert' | 'insert' | 'delete'>('merge');
+  public importDropCtrl = new FormControl<boolean>(false);
+
+  // Historial de exports generados (GET /v1/api/db/mongo/exports?coleccion=sys-function)
+  public mongoExportsList: any[] = [];
+  public isLoadingExports: boolean = false;
+  public exportHistoryFormatFilter: '' | 'json' | 'csv' = '';
+
+  public mongoPipeState: SandraMongoPipeState = {
+    active: false,
+    mode: 'export',
+    phase: 'idle',
+    coleccion: 'sys-function',
+    fileName: '',
+    statusLabel: '',
+    bytesText: '',
+    speedText: '',
+    progress: null,
+    elapsedSeconds: 0,
+    error: '',
+  };
   @ViewChild(DatatableComponent) table: DatatableComponent
 
   public codeMirrorOptions: any = {
@@ -168,6 +205,68 @@ export class FunctionsComponent implements OnInit {
   public selectedStatusFilter: string = 'all'; // 'all' | 'activas' | 'inactivas' | 'programadas'
   public selectedLenguajeFilter: string = undefined;
   public selectedTipoFilter: string = undefined;
+  public viewMode: 'grid' | 'list' = 'grid';
+  public sortByCtrl = new FormControl<'activas' | 'nombre' | 'lenguaje'>('activas');
+  public page: number = 1;
+  public pageSize: number = 8;
+
+  get pagedFunciones(): any[] {
+    const start = (this.page - 1) * this.pageSize;
+    return (this.rowData || []).slice(start, start + this.pageSize);
+  }
+
+  get totalPages(): number {
+    return Math.max(1, Math.ceil((this.rowData?.length || 0) / this.pageSize));
+  }
+
+  get pageRangeStart(): number {
+    if (!this.rowData || this.rowData.length === 0) return 0;
+    return (this.page - 1) * this.pageSize + 1;
+  }
+
+  get pageRangeEnd(): number {
+    return Math.min(this.page * this.pageSize, this.rowData?.length || 0);
+  }
+
+  setViewMode(mode: 'grid' | 'list'): void {
+    this.viewMode = mode;
+    this.cdr.detectChanges();
+  }
+
+  setPageSize(size: number): void {
+    this.pageSize = size;
+    this.page = 1;
+    this.cdr.detectChanges();
+  }
+
+  hasActiveFilters(): boolean {
+    return Boolean(
+      (this.searchValueCtrl.value || '').trim() ||
+      this.selectedLenguajeFilter ||
+      this.selectedTipoFilter ||
+      this.selectedStatusFilter !== 'all'
+    );
+  }
+
+  copiarNombreFuncion(event: Event, nombre: string): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!nombre) return;
+    navigator.clipboard.writeText(nombre).then(() => {
+      this.utilservice.AlertMini('top-end', 'success', `Copiado: ${nombre}`, 1600);
+    });
+  }
+
+  getLangMatteClass(lang?: string): string {
+    const l = String(lang || '').toUpperCase().trim();
+    if (l === 'GO') return 'lang-matte-go';
+    if (l === 'PYTHON') return 'lang-matte-python';
+    if (l === 'PHP') return 'lang-matte-php';
+    if (l === 'RUST') return 'lang-matte-rust';
+    if (l === 'BASH' || l === 'SHELL') return 'lang-matte-shell';
+    if (l === 'NJS') return 'lang-matte-node';
+    return 'lang-matte-default';
+  }
 
   /**
    * Determina si una función está activa
@@ -225,16 +324,21 @@ export class FunctionsComponent implements OnInit {
     { id: 4, name: "ZOMBIE", disabled: true },
   ]
   public lenguaje = [
-    { id: 1, name: "PHP", descripcion: "PHP +7" },
-    { id: 2, name: "PYTHON", descripcion: "PYTHON" },
-    { id: 3, name: "RUST", descripcion: "RUST" },
-    { id: 4, name: "BASH", descripcion: "SCRIPT BASH" },
-    { id: 5, name: "SHELL", descripcion: "SHELL COMMANDS" },
-    { id: 6, name: "NJS", descripcion: "NODE JS" },
-    { id: 7, name: "GO", descripcion: "GOLANG" },
-    { id: 8, name: "C++", descripcion: "C++" },
-    { id: 9, name: "RDN", descripcion: "REGLAS DE NEGOCIOS" },
+    { id: 1, name: "PHP", descripcion: "PHP +7", short: "PHP", color: "#6e5fa8", bg: "#f4f2fb", cmMode: "text/x-php" },
+    { id: 2, name: "PYTHON", descripcion: "PYTHON", short: "PY", color: "#3b5998", bg: "#edf2fb", cmMode: "text/x-python" },
+    { id: 3, name: "RUST", descripcion: "RUST", short: "RS", color: "#8c4627", bg: "#f8eee9", cmMode: "text/x-rustsrc" },
+    { id: 4, name: "BASH", descripcion: "SCRIPT BASH", short: "$_", color: "#2e694d", bg: "#e8f5ed", cmMode: "text/x-sh" },
+    { id: 5, name: "SHELL", descripcion: "SHELL COMMANDS", short: "SH", color: "#2e694d", bg: "#e8f5ed", cmMode: "text/x-sh" },
+    { id: 6, name: "NJS", descripcion: "NODE JS", short: "JS", color: "#2f6b36", bg: "#eef7ec", cmMode: "text/javascript" },
+    { id: 7, name: "GO", descripcion: "GOLANG", short: "GO", color: "#0369a1", bg: "#e8f5fa", cmMode: "text/x-go" },
+    { id: 8, name: "C++", descripcion: "C++", short: "C++", color: "#46556b", bg: "#edf1f6", cmMode: "text/x-c++src" },
+    { id: 9, name: "RDN", descripcion: "REGLAS DE NEGOCIOS", short: "RDN", color: "#7c5828", bg: "#fef6ea", cmMode: "text/x-idn" },
   ]
+
+  // Validación de existencia y versionamiento SemVer (estilo register-api)
+  public funcionValidationState: 'idle' | 'ok' | 'duplicate' | 'invalid' = 'idle';
+  public funcionValidationMsg: string = '';
+  public isEditModalMode: boolean = false;
   public categoria = [
     { id: 1, name: "EXEC", descripcion: "EJECUCION" },
     { id: 2, name: "PROGRAM", descripcion: "TAREA PROGRAMADA" },
@@ -297,6 +401,8 @@ export class FunctionsComponent implements OnInit {
 
   constructor(
     private apiService: ApiService,
+    private fileService: FileService,
+    private mensajeService: MensajeService,
     private modalService: NgbModal,
     private _formBuilder: UntypedFormBuilder,
     private utilservice: UtilService,
@@ -317,6 +423,7 @@ export class FunctionsComponent implements OnInit {
     await this.CargarListaFunciones()
     this.CargarListaAplicaciones()
     this.cargarPluginsResumen()
+    this.suscribirCanalMongoPipe()
 
     this.loginForm = this._formBuilder.group({
       id: [this.utilservice.GenerarUnicId(), [Validators.required]],
@@ -339,6 +446,11 @@ export class FunctionsComponent implements OnInit {
     this.loginForm.get('lenguaje')!.valueChanges.subscribe(() =>
       this.cambiarModo()
     )
+
+    this.sortByCtrl.valueChanges.subscribe(() => {
+      this.page = 1;
+      this.applyCombinedFilters();
+    });
 
     this.contentHeader = {
       headerTitle: "Gestión de Funciones",
@@ -364,79 +476,196 @@ export class FunctionsComponent implements OnInit {
     }
   }
 
-  validarVersion() {
-    let version = this.Fnx.version.split(".")
-    let mayor = parseInt(version[0])
-    let menor = parseInt(version[1])
-    let menor_aux = parseInt(version[2])
-    const _fnx = this.Fnx
-    const _aux = this.FnxAux
-    if (
-      _fnx.retorno != _aux.retorno ||
-      _fnx.lenguaje != _aux.lenguaje ||
-      _fnx.nombre != _aux.nombre
-    ) {
-      mayor = parseInt(version[0]) + 1
+  validarVersion(): string {
+    const _fnx = this.loginForm ? this.loginForm.getRawValue() : this.Fnx;
+    const _aux = this.FnxAux || ({} as any);
+
+    const str = (v: any): string => (v == null ? "" : String(v).trim());
+
+    const baseVersion = str(_aux.version || _fnx.version || "0.0.1");
+    const parts = baseVersion.split(".");
+    let mayor = parseInt(parts[0], 10);
+    let menor = parseInt(parts[1], 10);
+    let revision = parseInt(parts[2], 10);
+
+    if (isNaN(mayor)) mayor = 0;
+    if (isNaN(menor)) menor = 0;
+    if (isNaN(revision)) revision = 1;
+
+    // Regla SemVer X.Y.Z (igual a register-api)
+    const cambioMayor =
+      str(_fnx.retorno) !== str(_aux.retorno) ||
+      str(_fnx.lenguaje) !== str(_aux.lenguaje) ||
+      str(_fnx.nombre) !== str(_aux.nombre);
+
+    const cambioMenor =
+      str(_fnx.tipo) !== str(_aux.tipo) ||
+      str(_fnx.categoria) !== str(_aux.categoria) ||
+      str(_fnx.estatus) !== str(_aux.estatus) ||
+      str(_fnx.tiempo) !== str(_aux.tiempo);
+
+    const cambioRevision =
+      str(_fnx.descripcion) !== str(_aux.descripcion) ||
+      str(_fnx.codigo) !== str(_aux.codigo);
+
+    if (cambioMayor) {
+      mayor = mayor + 1;
+      menor = 0;
+      revision = 0;
+    } else if (cambioMenor) {
+      menor = menor + 1;
+      revision = 0;
+    } else if (cambioRevision) {
+      revision = revision + 1;
     }
-    if (_fnx.tipo != _aux.tipo || _fnx.categoria != _aux.categoria) {
-      menor = parseInt(version[1]) + 1
-    }
-    if (_fnx.descripcion != _aux.descripcion || _fnx.codigo != _aux.codigo) {
-      menor_aux = parseInt(version[2]) + 1
-    }
-    return mayor + "." + menor + "." + menor_aux
+
+    return `${mayor}.${menor}.${revision}`;
   }
 
-  clickRefresh(event) {
+  get versionChangeInfo(): { current: string; next: string; level: 'none' | 'revision' | 'menor' | 'mayor'; label: string } {
+    const current = String(this.FnxAux?.version || this.loginForm?.getRawValue()?.version || '0.0.1');
+    if (!this.isEditModalMode || !this.existe) {
+      return { current, next: current, level: 'none', label: 'Inicial' };
+    }
+    const next = this.validarVersion();
+    if (next === current) {
+      return { current, next, level: 'none', label: 'Sin cambios' };
+    }
+    const [cMaj, cMin] = current.split('.').map((n) => parseInt(n, 10) || 0);
+    const [nMaj, nMin] = next.split('.').map((n) => parseInt(n, 10) || 0);
+    if (nMaj > cMaj) return { current, next, level: 'mayor', label: 'Cambio Mayor' };
+    if (nMin > cMin) return { current, next, level: 'menor', label: 'Cambio Menor' };
+    return { current, next, level: 'revision', label: 'Revisión' };
+  }
+
+  get codigoCharCount(): number {
+    return String(this.loginForm?.get('codigo')?.value || '').length;
+  }
+
+  get codigoLineCount(): number {
+    const code = String(this.loginForm?.get('codigo')?.value || '');
+    if (!code) return 0;
+    return code.split(/\r?\n/).length;
+  }
+
+  get descripcionCharCount(): number {
+    return String(this.loginForm?.get('descripcion')?.value || '').length;
+  }
+
+  getLanguageMeta(langName?: string): { name: string; descripcion: string; short: string; color: string; bg: string; cmMode: string } {
+    const target = String(langName || '').toUpperCase().trim();
+    const hit = this.lenguaje.find((l) => l.name === target);
+    return (
+      hit || {
+        name: target || 'SCRIPT',
+        descripcion: target || 'SCRIPT',
+        short: (target || 'FN').slice(0, 3),
+        color: '#6e5fa8',
+        bg: '#f4f2fb',
+        cmMode: 'text/x-sh',
+      }
+    );
+  }
+
+  validarExistenciaFuncion(): boolean {
+    const rawName = String(this.loginForm?.get('nombre')?.value || '').trim();
+    const currentId = String(this.loginForm?.getRawValue()?.id || '').trim().toLowerCase();
+
+    if (!rawName || rawName.length < 2) {
+      this.funcionValidationState = 'invalid';
+      this.funcionValidationMsg = 'Ingrese un nombre válido (mínimo 2 caracteres).';
+      return false;
+    }
+
+    const duplicate = (this.tempData || []).find((item: any) => {
+      const itemName = String(item?.nombre || '').trim().toLowerCase();
+      const itemId = String(item?.id || '').trim().toLowerCase();
+      if (itemName !== rawName.toLowerCase()) return false;
+      if (this.isEditModalMode && currentId && itemId === currentId) return false;
+      return true;
+    });
+
+    if (duplicate) {
+      this.funcionValidationState = 'duplicate';
+      this.funcionValidationMsg = `La función "${rawName}" ya existe registrada en el sistema.`;
+      return false;
+    }
+
+    this.funcionValidationState = 'ok';
+    this.funcionValidationMsg = this.isEditModalMode
+      ? 'Nombre validado correctamente.'
+      : 'Nombre disponible para registrar.';
+    return true;
+  }
+
+  copiarCodigoFuente(): void {
+    const code = String(this.loginForm?.get('codigo')?.value || '');
+    if (!code.trim()) {
+      this.utilservice.AlertMini('top-end', 'warning', 'No hay código fuente para copiar.', 2000);
+      return;
+    }
+    navigator.clipboard.writeText(code).then(() => {
+      this.utilservice.AlertMini('top-end', 'success', `Código copiado (${code.length} caracteres).`, 2000);
+    });
+  }
+
+  seleccionarTodoCodigo(cmHost?: HTMLElement): void {
+    const cmEl: any = cmHost?.querySelector('.CodeMirror');
+    if (cmEl && cmEl.CodeMirror) {
+      cmEl.CodeMirror.focus();
+      cmEl.CodeMirror.execCommand('selectAll');
+      this.utilservice.AlertMini('top-end', 'info', 'Todo el código fuente ha sido seleccionado.', 1500);
+      return;
+    }
+    this.copiarCodigoFuente();
+  }
+
+  limpiarCaracteresInvisiblesCodigo(): void {
+    const ctrl = this.loginForm?.get('codigo');
+    const raw = String(ctrl?.value || '');
+    if (!raw) return;
+    const cleaned = raw
+      .replace(/^\uFEFF/, '')
+      .replace(/\u00A0/g, ' ')
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/[\u200B-\u200D\uFEFF]/g, '');
+    if (cleaned !== raw) {
+      ctrl?.setValue(cleaned);
+      this.utilservice.AlertMini('top-end', 'success', 'Se limpiaron caracteres invisibles o tipográficos.', 2000);
+    } else {
+      this.utilservice.AlertMini('top-end', 'info', 'El código fuente ya está limpio.', 1600);
+    }
+  }
+
+  private suscribirCambiosFormularioFuncion(): void {
+    this.loginForm.get('categoria')?.valueChanges.subscribe((val) => {
+      this.divTiempo = val === 'PROGRAM';
+    });
+    this.loginForm.get('lenguaje')?.valueChanges.subscribe((lang) => {
+      this.cambiarModo(lang);
+    });
+    this.loginForm.get('nombre')?.valueChanges.subscribe(() => {
+      this.validarExistenciaFuncion();
+    });
+  }
+
+  clickRefresh(_event?: any) {
+    const meta = this.getLanguageMeta(this.loginForm?.get('lenguaje')?.value);
     this.codeMirrorOptions = {
-      theme: "idea",
-      mode: "text/x-sh",
-      lineNumbers: true,
-      lineWrapping: true,
-      foldGutter: true,
-      gutters: [
-        "CodeMirror-linenumbers",
-        "CodeMirror-foldgutter",
-        "CodeMirror-lint-markers",
-      ],
-      autoCloseBrackets: true,
-      matchBrackets: true,
-      lint: true,
-      indentUnit: 2,
-      tabSize: 2,
-      height: "80px",
-      indentWithTabs: true,
-    }
+      ...this.codeMirrorOptions,
+      mode: meta.cmMode,
+    };
   }
 
-  cambiarModo(): string {
-    var idioma = "text/x-idn"
-    switch (this.loginForm.value.lenguaje) {
-      case "GO":
-        idioma = "text/x-go"
-        break
-      case "PHP":
-        idioma = "text/x-php"
-        break
-      case "SHELL":
-        idioma = "text/x-sh"
-        break
-      case "BASH":
-        idioma = "text/x-sh"
-        break
-      case "PYTHON":
-        idioma = "text/x-python"
-        break
-      case "RUST":
-        idioma = "text/x-rustsrc"
-        break
-      case "RDN":
-        idioma = "text/x-idn"
-        break
-    }
-    this.codeMirrorOptions.mode = idioma
-    console.log("edicion")
-    return idioma
+  cambiarModo(langOverride?: string): string {
+    const lang = langOverride ?? this.loginForm?.get('lenguaje')?.value;
+    const meta = this.getLanguageMeta(lang);
+    this.codeMirrorOptions = {
+      ...this.codeMirrorOptions,
+      mode: meta.cmMode,
+    };
+    return meta.cmMode;
   }
 
   applyCombinedFilters() {
@@ -474,10 +703,30 @@ export class FunctionsComponent implements OnInit {
       return matchSearch && matchLenguaje && matchTipo && matchStatus;
     });
 
+    const sortMode = this.sortByCtrl.value || 'activas';
+    this.rowData.sort((a, b) => {
+      if (sortMode === 'activas') {
+        const aAct = this.isRowActive(a) ? 1 : 0;
+        const bAct = this.isRowActive(b) ? 1 : 0;
+        if (bAct !== aAct) return bAct - aAct;
+        return String(a?.nombre || '').localeCompare(String(b?.nombre || ''), 'es');
+      }
+      if (sortMode === 'lenguaje') {
+        const cmp = String(a?.lenguaje || '').localeCompare(String(b?.lenguaje || ''), 'es');
+        if (cmp !== 0) return cmp;
+        return String(a?.nombre || '').localeCompare(String(b?.nombre || ''), 'es');
+      }
+      return String(a?.nombre || '').localeCompare(String(b?.nombre || ''), 'es');
+    });
+
     this.count = this.rowData.length;
+    if (this.page > this.totalPages) {
+      this.page = 1;
+    }
     if (this.table) {
       this.table.offset = 0;
     }
+    this.cdr.detectChanges();
   }
 
   setStatusFilter(status: string) {
@@ -505,11 +754,8 @@ export class FunctionsComponent implements OnInit {
     this.selectedLenguajeFilter = undefined;
     this.selectedTipoFilter = undefined;
     this.selectedStatusFilter = 'all';
-    this.rowData = [...this.tempData];
-    this.count = this.rowData.length;
-    if (this.table) {
-      this.table.offset = 0;
-    }
+    this.page = 1;
+    this.applyCombinedFilters();
     this.utilservice.AlertMini('top-end', 'info', 'Mostrando todas las funciones', 1500);
   }
 
@@ -546,17 +792,21 @@ export class FunctionsComponent implements OnInit {
   }
 
   LimpiarForm() {
-    this.submitted = false
-    this.divTiempo = false
+    this.submitted = false;
+    this.divTiempo = false;
+    this.existe = false;
+    this.isEditModalMode = false;
+    this.funcionValidationState = 'idle';
+    this.funcionValidationMsg = '';
     if (this.prefijoCtrl) {
-      this.prefijoCtrl.reset()
+      this.prefijoCtrl.reset();
     }
     this.loginForm = this._formBuilder.group({
-      id: [this.utilservice.GenerarUnicId().toUpperCase(), [Validators.required]],
+      id: [{ value: this.utilservice.GenerarUnicId().toUpperCase(), disabled: true }, [Validators.required]],
       tipo: [undefined, [Validators.required]],
-      nombre: ["", [Validators.required]],
-      version: ["0.0.1", [Validators.required]],
-      estatus: [undefined, [Validators.required]],
+      nombre: ["", [Validators.required, Validators.minLength(2)]],
+      version: [{ value: "0.0.1", disabled: true }, [Validators.required]],
+      estatus: [1, [Validators.required]],
       lenguaje: [undefined, [Validators.required]],
       categoria: [undefined, [Validators.required]],
       retorno: [undefined, [Validators.required]],
@@ -564,7 +814,8 @@ export class FunctionsComponent implements OnInit {
       codigo: ["", [Validators.required]],
       tiempo: [""],
       fecha: [this.Fnx?.fecha || this.utilservice.FechaActual(0)],
-    })
+    });
+    this.suscribirCambiosFormularioFuncion();
   }
 
   async CargarListaFunciones() {
@@ -593,34 +844,56 @@ export class FunctionsComponent implements OnInit {
   }
 
   ModalEdit(modal, data) {
-    this.clickRefresh(0)
-    this.existe = false
-    this.submitted = false
+    this.existe = true;
+    this.isEditModalMode = true;
+    this.submitted = false;
+    this.divTiempo = data.categoria === 'PROGRAM' || Boolean(data.tiempo);
+    this.FnxAux = {
+      id: data.id || '',
+      tipo: data.tipo || '',
+      nombre: data.nombre || '',
+      version: data.version || '0.0.1',
+      lenguaje: data.lenguaje || '',
+      categoria: data.categoria || '',
+      retorno: data.retorno || '',
+      codigo: data.codigo || '',
+      descripcion: data.descripcion || '',
+      parametros: data.parametros || '',
+      fecha: data.fecha || this.utilservice.FechaActual(0),
+      tiempo: data.tiempo || '',
+      estatus: data.estatus ?? 0,
+    };
+
     this.loginForm = this._formBuilder.group({
-      id: [data.id, [Validators.required]],
+      id: [{ value: data.id, disabled: true }, [Validators.required]],
       tipo: [data.tipo, [Validators.required]],
-      nombre: [data.nombre],
-      version: [data.version, [Validators.required]],
+      nombre: [data.nombre, [Validators.required, Validators.minLength(2)]],
+      version: [{ value: data.version || '0.0.1', disabled: true }, [Validators.required]],
       estatus: [data.estatus, [Validators.required]],
       lenguaje: [data.lenguaje, [Validators.required]],
       categoria: [data.categoria, [Validators.required]],
       retorno: [data.retorno, [Validators.required]],
       descripcion: [data.descripcion, [Validators.required]],
       codigo: [data.codigo, [Validators.required]],
-      tiempo: [data.tiempo],
-      fecha: [this.loginForm?.value?.fecha || this.utilservice.FechaActual(0)],
-    })
+      tiempo: [data.tiempo || ''],
+      fecha: [data.fecha || this.utilservice.FechaActual(0)],
+    });
+
+    this.suscribirCambiosFormularioFuncion();
+    this.cambiarModo(data.lenguaje);
+    this.validarExistenciaFuncion();
+
     const modalRef = this.modalService.open(modal, {
       centered: true,
       size: "xl",
       backdrop: false,
       keyboard: true,
       windowClass: "fondo-modal modal-pastel-card modal-formal-enhanced",
-    })
+    });
     modalRef.result.then(
       () => this.LimpiarForm(),
       () => this.LimpiarForm()
-    )
+    );
   }
 
   ModalAdd(modal) {
@@ -656,57 +929,54 @@ export class FunctionsComponent implements OnInit {
   }
 
   GuardarFuncion() {
-    this.submitted = true
-    console.log(this.loginForm.get('categoria')?.value)
-    if (this.loginForm.invalid) {
+    this.submitted = true;
+    const isUnique = this.validarExistenciaFuncion();
+    if (this.loginForm.invalid || !isUnique) {
       this.utilservice.AlertMini(
         "top-end",
         "warning",
-        `Hay campos obligatorios pendientes`,
+        !isUnique ? this.funcionValidationMsg : "Hay campos obligatorios pendientes",
         3000
-      )
-      return
-    } else {
-      this.loginForm.value.version = this.existe
-        ? this.validarVersion()
-        : this.loginForm.value.version
-      var obj = {
-        coleccion: "sys-function",
-        objeto: this.loginForm.value,
-        donde: `{\"id\":\"${this.loginForm.value.id}\"}`,
-        driver: "MGDBA",
-        upsert: true,
-      }
-      this.rowData.push(this.ListaFunciones)
-      this.apiService.ExecColeccion(obj).subscribe(
-        (data) => {
-          console.log(this.loginForm.get('categoria')?.value)
-
-          if (this.loginForm.get('categoria')?.value === 'PROGRAM') {
-            this.ejecutarCrontab()
-          }
-
-          this.ListaFunciones = []
-          this.CargarListaFunciones()
-          this.modalService.dismissAll("Close")
-          this.utilservice.AlertMini(
-            "top-end",
-            "success",
-            `Tu (Función) ha sido registrada codigo: ${data.UpsertedID}`,
-            3000
-          )
-          this.LimpiarForm()
-        },
-        (error) => {
-          this.utilservice.AlertMini(
-            "top-end",
-            "error",
-            "Error al Guardadar los Datos",
-            3000
-          )
-        }
-      )
+      );
+      return;
     }
+
+    const payload = this.loginForm.getRawValue();
+    payload.version = this.existe ? this.validarVersion() : (payload.version || "0.0.1");
+
+    const obj = {
+      coleccion: "sys-function",
+      objeto: payload,
+      donde: JSON.stringify({ id: payload.id }),
+      driver: "MGDBA",
+      upsert: true,
+    };
+
+    this.apiService.ExecColeccion(obj).subscribe(
+      (data) => {
+        if (payload.categoria === 'PROGRAM') {
+          this.ejecutarCrontab();
+        }
+        this.ListaFunciones = [];
+        this.CargarListaFunciones();
+        this.modalService.dismissAll("Close");
+        this.utilservice.AlertMini(
+          "top-end",
+          "success",
+          `Función "${payload.nombre}" registrada (v${payload.version}) · Código: ${data?.UpsertedID || payload.id}`,
+          3200
+        );
+        this.LimpiarForm();
+      },
+      () => {
+        this.utilservice.AlertMini(
+          "top-end",
+          "error",
+          "Error al guardar los datos de la función",
+          3000
+        );
+      }
+    );
   }
 
   SeleccionarPrograma() {
@@ -766,53 +1036,62 @@ export class FunctionsComponent implements OnInit {
   }
 
   Editarfuncion() {
-    this.loginForm.value.version = this.existe
-      ? this.validarVersion()
-      : this.loginForm.value.version
-    this.submitted = true
-    if (this.loginForm.invalid) {
-      return;
-    } else {
-      var obj = {
-        coleccion: "sys-function",
-        objeto: this.loginForm.value,
-        donde: `{\"id\":\"${this.loginForm.value.id}\"}`,
-        driver: "MGDBA",
-        upsert: true,
-      };
-      this.rowData.push(this.ListaFunciones);
-      this.apiService.ExecColeccion(obj).subscribe(
-        (data) => {
-          console.log(this.loginForm.get('categoria')?.value)
-
-          if (this.loginForm.get('categoria')?.value === 'PROGRAM') {
-            this.ejecutarCrontab()
-          }
-          this.ListaFunciones = [];
-          this.CargarListaFunciones();
-          this.modalService.dismissAll("Close");
-          this.utilservice.AlertMini(
-            "top-end",
-            "success",
-            `Tu (Función) ha sido actualizada`,
-            3000
-          );
-          this.LimpiarForm();
-        },
-        (error) => {
-          this.utilservice.AlertMini(
-            "top-end",
-            "error",
-            "Error al Guardadar los Datos",
-            3000
-          );
-          // console.log(error)
-        }
+    this.submitted = true;
+    const isUnique = this.validarExistenciaFuncion();
+    if (this.loginForm.invalid || !isUnique) {
+      this.utilservice.AlertMini(
+        "top-end",
+        "warning",
+        !isUnique ? this.funcionValidationMsg : "Complete los campos obligatorios para actualizar",
+        3000
       );
+      return;
     }
+
+    const payload = this.loginForm.getRawValue();
+    const nuevaVersion = this.existe ? this.validarVersion() : (payload.version || '0.0.1');
+    payload.version = nuevaVersion;
+
+    const obj = {
+      coleccion: "sys-function",
+      objeto: payload,
+      donde: JSON.stringify({ id: payload.id }),
+      driver: "MGDBA",
+      upsert: true,
+    };
+
+    this.apiService.ExecColeccion(obj).subscribe(
+      () => {
+        if (payload.categoria === 'PROGRAM') {
+          this.ejecutarCrontab();
+        }
+        this.ListaFunciones = [];
+        this.CargarListaFunciones();
+        this.modalService.dismissAll("Close");
+        this.utilservice.AlertMini(
+          "top-end",
+          "success",
+          `Función "${payload.nombre}" actualizada a la versión v${nuevaVersion}`,
+          3200
+        );
+        this.LimpiarForm();
+      },
+      () => {
+        this.utilservice.AlertMini(
+          "top-end",
+          "error",
+          "Error al actualizar los datos de la función",
+          3000
+        );
+      }
+    );
   }
 
   ModalExportarArchivo(modal) {
+    if (this.mongoPipeState.phase === 'error' || this.mongoPipeState.phase === 'completed') {
+      this.cerrarMongoPipe();
+    }
+    this.cargarHistorialExports();
     this.modalService.open(modal, {
       centered: true,
       size: "lg",
@@ -822,7 +1101,114 @@ export class FunctionsComponent implements OnInit {
     });
   }
 
+  public cargarHistorialExports(formato?: '' | 'json' | 'csv'): void {
+    if (formato !== undefined) {
+      this.exportHistoryFormatFilter = formato;
+    }
+    this.isLoadingExports = true;
+    this.apiService
+      .ExecPipeMongoExportsList({
+        coleccion: 'sys-function',
+        formato: this.exportHistoryFormatFilter || undefined,
+        tipo: 'export',
+        limite: 15,
+      })
+      .pipe(takeUntil(this._unsubscribeAll))
+      .subscribe({
+        next: (res) => {
+          this.isLoadingExports = false;
+          this.mongoExportsList = Array.isArray(res?.descargas) ? res.descargas : [];
+          this.cdr.detectChanges();
+        },
+        error: () => {
+          this.isLoadingExports = false;
+          this.mongoExportsList = [];
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  public descargarExport(nombre: string): void {
+    if (!nombre) return;
+    this.apiService.DwsCdn(`bck-export/${nombre}`, 'application/zip', nombre);
+  }
+
+  public reimportarDesdeBackup(nombre: string): void {
+    if (!nombre) return;
+    Swal.fire({
+      title: 'Re-importar desde Respaldo',
+      text: `¿Desea importar "${nombre}" directamente sobre la colección sys-function en modo merge?`,
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, importar',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true,
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+      this.modalService.dismissAll('Reimportando');
+      const formato: 'json' | 'csv' = nombre.toLowerCase().includes('.csv') ? 'csv' : 'json';
+      this.iniciarPipeTelemetry('import', nombre, `Importando "${nombre}" desde respaldos en sys-function...`);
+      const payload: SolicitudMongoImport = {
+        id: this.obtenerWsUuid(),
+        driver: environment.driver.PRINCIPAL || 'MGDBA',
+        coleccion: 'sys-function',
+        file: nombre,
+        origen: 'backup',
+        mode: 'merge',
+        formato,
+        json_lines: true,
+        drop: false,
+      };
+      this.apiService.ExecPipeMongoImport(payload).subscribe({
+        next: (res) => {
+          this.mongoPipeState.phase = 'processing';
+          this.mongoPipeState.statusLabel = res?.message || 'Importando documentos en sys-function...';
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.detenerPipeTimer();
+          const errMsg = err?.error?.error || err?.error?.message || (typeof err?.error === 'string' ? err.error : '') || 'Error al re-importar el respaldo.';
+          this.mongoPipeState.phase = 'error';
+          this.mongoPipeState.progress = null;
+          this.mongoPipeState.bytesText = '';
+          this.mongoPipeState.speedText = '';
+          this.mongoPipeState.error = errMsg;
+          this.mongoPipeState.statusLabel = 'Error en la importación';
+          this.utilservice.AlertMini('top-end', 'error', errMsg, 4500);
+          this.cdr.detectChanges();
+        },
+      });
+    });
+  }
+
+  public eliminarExport(nombre: string): void {
+    if (!nombre) return;
+    Swal.fire({
+      title: 'Eliminar Exportación',
+      text: `¿Está seguro de eliminar "${nombre}" del servidor?`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true,
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+      this.apiService.DeleteDbBackup(nombre).subscribe({
+        next: () => {
+          this.utilservice.AlertMini('top-end', 'success', `Archivo "${nombre}" eliminado`, 2200);
+          this.cargarHistorialExports();
+        },
+        error: () => {
+          this.utilservice.AlertMini('top-end', 'error', 'No se pudo eliminar el archivo', 3000);
+        },
+      });
+    });
+  }
+
   ModalSubirArchivo(modal) {
+    if (this.mongoPipeState.phase === 'error' || this.mongoPipeState.phase === 'completed') {
+      this.cerrarMongoPipe();
+    }
     this.selectedUploadFile = null;
     this.uploadFileSize = '';
     this.archivos = [];
@@ -868,10 +1254,120 @@ export class FunctionsComponent implements OnInit {
     }
   }
 
+  ngOnDestroy(): void {
+    this.detenerPipeTimer();
+    this._unsubscribeAll.next();
+    this._unsubscribeAll.complete();
+  }
+
+  private obtenerWsUuid(): string {
+    return localStorage.getItem('userId') || this.utilservice.uuidv4();
+  }
+
+  private iniciarPipeTelemetry(mode: 'export' | 'import', fileName: string, statusLabel: string): void {
+    this.detenerPipeTimer();
+    this.mongoPipeState = {
+      active: true,
+      mode,
+      phase: 'uploading',
+      coleccion: 'sys-function',
+      fileName,
+      statusLabel,
+      bytesText: mode === 'export' ? 'Iniciando exportación...' : '0%',
+      speedText: 'Conectando Sandra',
+      progress: mode === 'import' ? 0 : null,
+      elapsedSeconds: 0,
+      error: '',
+    };
+    this._pipeTimer = setInterval(() => {
+      this.mongoPipeState.elapsedSeconds++;
+      this.cdr.detectChanges();
+    }, 1000);
+    this.cdr.detectChanges();
+  }
+
+  private detenerPipeTimer(): void {
+    if (this._pipeTimer) {
+      clearInterval(this._pipeTimer);
+      this._pipeTimer = null;
+    }
+  }
+
+  public cerrarMongoPipe(): void {
+    this.detenerPipeTimer();
+    this.mongoPipeState = {
+      ...this.mongoPipeState,
+      active: false,
+      phase: 'idle',
+    };
+    this.cdr.detectChanges();
+  }
+
+  private suscribirCanalMongoPipe(): void {
+    this.mensajeService.progreso$
+      .pipe(takeUntil(this._unsubscribeAll))
+      .subscribe((prog: any) => {
+        if (!prog || prog.from !== 'exec-pipe' || !this.mongoPipeState.active) return;
+        const msg = prog.message || {};
+
+        if (prog.type === 'progress' && this.mongoPipeState.mode === 'export') {
+          this.mongoPipeState.phase = 'processing';
+          const bytes = Number(msg.bytes || 0);
+          const speed = Number(msg.speed || 0);
+          this.mongoPipeState.bytesText = this.formatBytes(bytes);
+          this.mongoPipeState.speedText = speed > 0 ? `${this.formatBytes(speed)}/s` : 'Exportando...';
+          this.mongoPipeState.statusLabel = `Exportando colección sys-function (${this.mongoPipeState.bytesText})...`;
+          this.cdr.detectChanges();
+        } else if (prog.type === 'restore' && this.mongoPipeState.mode === 'import') {
+          this.mongoPipeState.phase = 'processing';
+          const pct = Math.min(100, Math.max(0, Number(msg.percentage ?? 0)));
+          this.mongoPipeState.progress = pct;
+          this.mongoPipeState.speedText = `${pct.toFixed(0)}% inyectado`;
+          this.mongoPipeState.statusLabel = `Importando documentos en sys-function (${pct.toFixed(0)}%)...`;
+          this.cdr.detectChanges();
+        } else if (prog.type === 'dump_finished' && this.mongoPipeState.mode === 'export') {
+          this.detenerPipeTimer();
+          const ok = msg.status !== 'error' && !msg.error;
+          this.mongoPipeState.phase = ok ? 'completed' : 'error';
+          this.mongoPipeState.progress = ok ? 100 : this.mongoPipeState.progress;
+          this.mongoPipeState.fileName = msg.file || this.mongoPipeState.fileName;
+          this.mongoPipeState.bytesText = msg.tamano || this.mongoPipeState.bytesText;
+          this.mongoPipeState.error = msg.error || '';
+          this.mongoPipeState.statusLabel = ok
+            ? `Exportación completada: ${msg.file || this.mongoPipeState.fileName}`
+            : msg.error || 'Error durante la exportación MongoDB';
+          this.cdr.detectChanges();
+          if (ok) {
+            this.utilservice.AlertMini('top-end', 'success', 'Colección de funciones exportada y lista para descarga', 3500);
+            setTimeout(() => this.cerrarMongoPipe(), 4000);
+          } else {
+            this.utilservice.AlertMini('top-end', 'error', this.mongoPipeState.statusLabel, 4500);
+          }
+        } else if (prog.type === 'restore_finished' && this.mongoPipeState.mode === 'import') {
+          this.detenerPipeTimer();
+          const ok = msg.status !== 'error' && !msg.error;
+          this.mongoPipeState.phase = ok ? 'completed' : 'error';
+          this.mongoPipeState.progress = ok ? 100 : this.mongoPipeState.progress;
+          this.mongoPipeState.error = msg.error || '';
+          this.mongoPipeState.statusLabel = ok
+            ? `Importación finalizada correctamente en sys-function`
+            : msg.error || 'Error durante la importación MongoDB';
+          this.cdr.detectChanges();
+          if (ok) {
+            this.utilservice.AlertMini('top-end', 'success', 'Funciones importadas correctamente', 3500);
+            this.CargarListaFunciones();
+            setTimeout(() => this.cerrarMongoPipe(), 3800);
+          } else {
+            this.utilservice.AlertMini('top-end', 'error', this.mongoPipeState.statusLabel, 4500);
+          }
+        }
+      });
+  }
+
   handleUploadFile(file: File, fileInput?: HTMLInputElement): void {
     const lowerName = file.name.toLowerCase();
-    if (!lowerName.endsWith('.zip') && !lowerName.endsWith('.gz')) {
-      this.utilservice.AlertMini('top-end', 'error', 'Formato no permitido. Solo archivos .zip o .gz', 4000);
+    if (!lowerName.endsWith('.zip') && !lowerName.endsWith('.json') && !lowerName.endsWith('.csv')) {
+      this.utilservice.AlertMini('top-end', 'error', 'Formato no permitido. Use archivos .zip, .json o .csv', 4000);
       if (fileInput) fileInput.value = '';
       return;
     }
@@ -909,48 +1405,57 @@ export class FunctionsComponent implements OnInit {
   }
 
   async ExportFunciones() {
-    let nameFnx = environment.functions.EXPORTAR_FUNCIONES
-    this.fnx = {
-      funcion: nameFnx,
-      basedatos: environment.BD,
-      user: this.exportUsuarioCtrl.value,
-      pass: this.exportClaveCtrl.value,
-      driver: environment.colecciones.SYS_FNX_NAME,
-      file_name: environment.colecciones.SYS_FNX_NAME,
-    }
-    await Swal.fire({
+    const formato = this.exportFormatCtrl.value || 'json';
+    const fixedFileName = 'sys-function';
+
+    const result = await Swal.fire({
       title: "Exportar Colección de Funciones",
-      text: "¿Está seguro que desea descargar la colección completa de funciones del sistema?",
-      icon: "warning",
+      text: `Se exportará la colección "sys-function" en formato ${formato.toUpperCase()} (${fixedFileName}.${formato}.zip) con telemetría Sandra en tiempo real.`,
+      icon: "question",
       showCancelButton: true,
-      confirmButtonText: "Sí, descargar",
+      confirmButtonText: "Sí, exportar ahora",
       cancelButtonText: "Cancelar",
       reverseButtons: true,
-    }).then((result) => {
-      if (result.isConfirmed) {
-        this.apiService.ExecFnx(this.fnx).subscribe(
-          (data) => {
-            // console.log(data)
-            this.pID.id = data.contenido.id
-            this.pID.estatus = true
-            this.msjService.lstpid$.emit(this.pID)
-            this.modalService.dismissAll()
-            this.taskService
-              .set(data.contenido.id, nameFnx, "Descargando funciones")
-              .then((e) => {
-                this.apiService.ConsultarPidRecursivo(
-                  data.contenido.id,
-                  "Descargando funciones"
-                )
-              })
-              .catch((e) => console.log(e))
-          },
-          (error) => {
-            console.log(error)
-          }
-        )
+    });
+
+    if (!result.isConfirmed) return;
+
+    this.modalService.dismissAll('Exportando');
+    const payload: SolicitudMongoExport = {
+      id: this.obtenerWsUuid(),
+      driver: environment.driver.PRINCIPAL || 'MGDBA',
+      coleccion: 'sys-function',
+      formato,
+      json_lines: true,
+      file_name: fixedFileName,
+    };
+
+    this.iniciarPipeTelemetry(
+      'export',
+      `${fixedFileName}.${formato}.zip`,
+      'Solicitando exportación de sys-function al núcleo Sandra...'
+    );
+
+    this.apiService.ExecPipeMongoExport(payload).subscribe({
+      next: (res) => {
+        this.mongoPipeState.phase = 'processing';
+        if (res?.file) this.mongoPipeState.fileName = res.file;
+        this.mongoPipeState.statusLabel = res?.message || 'Exportando documentos de sys-function...';
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.detenerPipeTimer();
+        const errMsg = err?.error?.error || err?.error?.message || (typeof err?.error === 'string' ? err.error : '') || 'No se pudo iniciar la exportación.';
+        this.mongoPipeState.phase = 'error';
+        this.mongoPipeState.progress = null;
+        this.mongoPipeState.bytesText = '';
+        this.mongoPipeState.speedText = '';
+        this.mongoPipeState.error = errMsg;
+        this.mongoPipeState.statusLabel = 'Error al exportar sys-function';
+        this.utilservice.AlertMini('top-end', 'error', errMsg, 4500);
+        this.cdr.detectChanges();
       }
-    })
+    });
   }
 
   fileSelected(e: any, fileInput?: HTMLInputElement) {
@@ -960,36 +1465,115 @@ export class FunctionsComponent implements OnInit {
     }
   }
 
-  async SubirArchivo() {
-    if (!this.selectedUploadFile && (!this.archivos || this.archivos.length === 0)) {
-      this.utilservice.AlertMini('top-end', 'warning', 'Debe seleccionar un archivo .zip o .gz primero', 3500);
-      return;
-    }
-    if (!this.exportUsuarioCtrl.value || !this.exportClaveCtrl.value) {
-      this.utilservice.AlertMini('top-end', 'warning', 'Ingrese su usuario y contraseña para autorizar la carga', 3500);
+  SubirArchivo(): void {
+    const fileToUpload = this.selectedUploadFile || this.archivos[0];
+    if (!fileToUpload) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Debe seleccionar un archivo .zip, .json o .csv primero', 3500);
       return;
     }
 
-    const formEl = document.forms.namedItem("forma") as HTMLFormElement;
-    const frm = new FormData(formEl);
-    if (this.selectedUploadFile && (!frm.get('archivos') || (frm.get('archivos') as File).size === 0)) {
-      frm.delete('archivos');
-      frm.append('archivos', this.selectedUploadFile, this.selectedUploadFile.name);
-    }
+    const mode = this.importModeCtrl.value || 'merge';
+    const drop = Boolean(this.importDropCtrl.value);
+    const formato: 'json' | 'csv' = fileToUpload.name.toLowerCase().endsWith('.csv') ? 'csv' : 'json';
+    const identificador = btoa(`sys-function|${Date.now()}`);
 
-    try {
-      this.apiService.EnviarArchivos(frm).subscribe({
-        next: (data) => {
-          this.ValoresMasivos();
-        },
-        error: (error) => {
-          console.error(error);
-          this.utilservice.AlertMini('top-end', 'error', 'Error al enviar el archivo al servidor', 3500);
+    const frm = new FormData();
+    frm.append('archivos', fileToUpload, fileToUpload.name);
+    frm.append('identificador', identificador);
+    frm.append('return', 'true');
+
+    this.modalService.dismissAll('Importando');
+    this.iniciarPipeTelemetry(
+      'import',
+      fileToUpload.name,
+      `Transfiriendo "${fileToUpload.name}" al núcleo Sandra...`
+    );
+
+    this.fileService.EnviarArchivosProgress(frm).subscribe({
+      next: (event) => {
+        if (event.state === 'LOADING') {
+          const pct = Math.min(100, Math.max(0, Number(event.progress || 0)));
+          this.mongoPipeState.phase = 'uploading';
+          this.mongoPipeState.progress = pct;
+          this.mongoPipeState.bytesText = `${this.formatBytes(event.loaded)} / ${this.formatBytes(event.total)}`;
+          this.mongoPipeState.speedText = `${pct.toFixed(0)}% transferido`;
+          this.mongoPipeState.statusLabel = pct < 99
+            ? `Subiendo archivo "${fileToUpload.name}" (${pct.toFixed(0)}%)...`
+            : 'Verificando integridad del paquete en el servidor...';
+          this.cdr.detectChanges();
+
+          this.mensajeService.progreso$.emit({
+            from: 'file-upload',
+            type: 'progress',
+            loaded: event.loaded,
+            total: event.total,
+            progress: event.progress,
+          });
+        } else if (event.state === 'DONE') {
+          this.mensajeService.progreso$.emit({ from: 'file-upload', type: 'finished' });
+          const body: any = event.body;
+          const msjParts = typeof body?.msj === 'string' ? body.msj.split('|') : [];
+          const entry = Array.isArray(body?.contenido) && body.contenido.length > 0
+            ? String(body.contenido[0])
+            : '';
+          const fileParts = entry.split('|');
+          const hash = (msjParts[1] || identificador || '').trim();
+          const archivo = (fileParts[1] || fileParts[0] || fileToUpload.name).trim();
+
+          this.mongoPipeState.phase = 'processing';
+          this.mongoPipeState.progress = 10;
+          this.mongoPipeState.speedText = `Modo: ${mode}`;
+          this.mongoPipeState.statusLabel = `Inyectando "${fileToUpload.name}" en colección sys-function...`;
+          this.cdr.detectChanges();
+
+          const payload: SolicitudMongoImport = {
+            id: this.obtenerWsUuid(),
+            driver: environment.driver.PRINCIPAL || 'MGDBA',
+            coleccion: 'sys-function',
+            hash,
+            ruta: hash,
+            file: archivo,
+            origen: 'tmp',
+            mode,
+            formato,
+            json_lines: true,
+            drop,
+          };
+
+          this.apiService.ExecPipeMongoImport(payload).subscribe({
+            next: (res) => {
+              this.mongoPipeState.phase = 'syncing';
+              this.mongoPipeState.statusLabel = res?.message || 'Procesando importación en MongoDB...';
+              this.cdr.detectChanges();
+            },
+            error: (err) => {
+              this.detenerPipeTimer();
+              const errMsg = err?.error?.error || err?.error?.message || (typeof err?.error === 'string' ? err.error : '') || 'Error al ejecutar la importación MongoDB.';
+              this.mongoPipeState.phase = 'error';
+              this.mongoPipeState.progress = null;
+              this.mongoPipeState.bytesText = '';
+              this.mongoPipeState.speedText = '';
+              this.mongoPipeState.error = errMsg;
+              this.mongoPipeState.statusLabel = 'No se pudo completar la importación';
+              this.utilservice.AlertMini('top-end', 'error', errMsg, 4500);
+              this.cdr.detectChanges();
+            },
+          });
         }
-      });
-    } catch (error) {
-      console.error(error);
-    }
+      },
+      error: (err) => {
+        this.detenerPipeTimer();
+        const errMsg = err?.error?.message || 'Error al transferir el archivo al servidor.';
+        this.mongoPipeState.phase = 'error';
+        this.mongoPipeState.progress = null;
+        this.mongoPipeState.bytesText = '';
+        this.mongoPipeState.speedText = '';
+        this.mongoPipeState.error = errMsg;
+        this.mongoPipeState.statusLabel = 'Error en la subida del archivo';
+        this.utilservice.AlertMini('top-end', 'error', errMsg, 4500);
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   ValoresMasivos() {

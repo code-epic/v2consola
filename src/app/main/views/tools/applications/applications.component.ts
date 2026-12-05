@@ -16,6 +16,7 @@ import { CoreDirectivesModule } from "@core/directives/directives";
 import { CorePipesModule } from "@core/pipes/pipes.module";
 import { NgSelectModule } from "@ng-select/ng-select";
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
+import { UtilService } from "@services/util/util.service";
 
 @Component({
   selector: "app-applications",
@@ -53,8 +54,10 @@ export class ApplicationsComponent implements OnInit, OnDestroy {
   public selectedLangCtrl = new FormControl<string | null>(null);
   public selectCustomSelectedCtrl = new FormControl<any>(null);
   public pageSizeCtrl = new FormControl<number>(8);
+  public sortByCtrl = new FormControl<"activas" | "nombre" | "recientes">("activas");
 
   public selectedStatusFilter: "all" | "activas" | "inactivas" = "all";
+  public viewMode: "grid" | "list" = "grid";
 
   public contentHeader: object;
   public ListaAplicaciones: any[] = [];
@@ -97,6 +100,7 @@ export class ApplicationsComponent implements OnInit, OnDestroy {
     private ruta: Router,
     config: NgbModalConfig,
     private apiService: ApiService,
+    private utilService: UtilService,
     private cdr: ChangeDetectorRef,
   ) {
     config.backdrop = false;
@@ -132,6 +136,13 @@ export class ApplicationsComponent implements OnInit, OnDestroy {
       .subscribe(() => {
         this.page = 1;
         this.cdr.detectChanges();
+      });
+
+    this.sortByCtrl.valueChanges
+      .pipe(takeUntil(this._unsubscribeAll))
+      .subscribe(() => {
+        this.page = 1;
+        this.applyFilters();
       });
 
     this.searchTypeCtrl.valueChanges
@@ -183,6 +194,37 @@ export class ApplicationsComponent implements OnInit, OnDestroy {
   get pagedAplicaciones(): any[] {
     const start = (this.page - 1) * this.pageSize;
     return this.filteredAplicaciones.slice(start, start + this.pageSize);
+  }
+
+  get totalPages(): number {
+    return Math.max(1, Math.ceil(this.filteredAplicaciones.length / this.pageSize));
+  }
+
+  get pageRangeStart(): number {
+    if (this.filteredAplicaciones.length === 0) return 0;
+    return (this.page - 1) * this.pageSize + 1;
+  }
+
+  get pageRangeEnd(): number {
+    return Math.min(this.page * this.pageSize, this.filteredAplicaciones.length);
+  }
+
+  setViewMode(mode: "grid" | "list"): void {
+    this.viewMode = mode;
+    this.cdr.detectChanges();
+  }
+
+  setPageSize(size: number): void {
+    this.pageSizeCtrl.setValue(size);
+  }
+
+  copiarNombreApp(event: Event, nombre: string): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!nombre) return;
+    navigator.clipboard.writeText(nombre).then(() => {
+      this.utilService.AlertMini("top-end", "success", `Copiado: ${nombre}`, 1600);
+    });
   }
 
   isAppActive(app: any): boolean {
@@ -258,6 +300,26 @@ export class ApplicationsComponent implements OnInit, OnDestroy {
 
       return true;
     });
+
+    const sortMode = this.sortByCtrl.value || "activas";
+    this.filteredAplicaciones.sort((a, b) => {
+      if (sortMode === "activas") {
+        const aAct = this.isAppActive(a) ? 1 : 0;
+        const bAct = this.isAppActive(b) ? 1 : 0;
+        if (bAct !== aAct) return bAct - aAct;
+        return String(a?.nombre || "").localeCompare(String(b?.nombre || ""), "es");
+      }
+      if (sortMode === "recientes") {
+        const aTime = a?.fecha ? new Date(a.fecha).getTime() : 0;
+        const bTime = b?.fecha ? new Date(b.fecha).getTime() : 0;
+        return bTime - aTime;
+      }
+      return String(a?.nombre || "").localeCompare(String(b?.nombre || ""), "es");
+    });
+
+    if (this.page > this.totalPages) {
+      this.page = 1;
+    }
 
     this.cdr.detectChanges();
   }

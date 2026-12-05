@@ -1,9 +1,10 @@
 <div class="content-wrapper container-xxl p-0">
   <div class="content-body">
-    <!-- content-header component -->
     <app-content-header [contentHeader]="contentHeader"></app-content-header>
 
-    <!-- Flujo de Navegación del Módulo (#/tools/applications/api-list/:id) + Contadores en Barra -->
+    <!-- ===================================================================== -->
+    <!-- BARRA DE FLUJO UNIFICADA (ESTILO TOOLS/APPLICATIONS Y FUNCTIONS)      -->
+    <!-- ===================================================================== -->
     <div class="tools-flow-strip mb-150">
       <div class="flow-steps-group">
         <a routerLink="/tools/applications" class="flow-step-item done clickable" ngbTooltip="Volver a Aplicaciones">
@@ -23,133 +24,98 @@
         <span class="flow-chevron"><span [data-feather]="'chevron-right'" [size]="14"></span></span>
         <div class="flow-step-item">
           <span class="step-num">04</span>
-          <span class="step-label">Laboratorio & Ejecución</span>
+          <span class="step-label">Laboratorio</span>
         </div>
       </div>
 
       <div class="flow-actions-group">
-        <!-- Contadores Compactos en la Barra Superior -->
-        <div class="inline-metrics-bar">
-          <button type="button" class="metric-chip chip-total"
-            [class.active]="selectedStatusFilter === 'all'"
-            (click)="setStatusFilter('all')"
-            ngbTooltip="Ver todas las APIs">
-            <span class="chip-dot"></span>
-            <span class="chip-label">Total</span>
-            <strong class="chip-val">{{ totalApis }}</strong>
-          </button>
-          <button type="button" class="metric-chip chip-active"
-            [class.active]="selectedStatusFilter === 'activas'"
-            (click)="setStatusFilter('activas')"
-            ngbTooltip="Filtrar APIs activas">
-            <span class="chip-dot"></span>
-            <span class="chip-label">Activas</span>
-            <strong class="chip-val">{{ totalActivas }}</strong>
-          </button>
-          <button type="button" class="metric-chip chip-inactive"
-            [class.active]="selectedStatusFilter === 'inactivas'"
-            (click)="setStatusFilter('inactivas')"
-            ngbTooltip="Filtrar APIs inactivas">
-            <span class="chip-dot"></span>
-            <span class="chip-label">Inactivas</span>
-            <strong class="chip-val">{{ totalInactivas }}</strong>
-          </button>
-        </div>
-
+        <a [routerLink]="'/tools/applications/register-api/Registrar/' + urlControl" class="btn-flow-link btn-flow-accent" ngbTooltip="Registrar un nuevo endpoint">
+          <span [data-feather]="'plus'" [size]="13"></span>
+          <span>Nueva API</span>
+        </a>
+        <button type="button" class="btn-flow-link" (click)="ModalExportarArchivo(ModalExportar)" ngbTooltip="Exportar colección apicore">
+          <span [data-feather]="'download'" [size]="13"></span>
+          <span>Exportar</span>
+        </button>
+        <button type="button" class="btn-flow-link" (click)="ModalSubirArchivo(ModalSubir)" ngbTooltip="Importar paquete .zip, .json o .csv">
+          <span [data-feather]="'upload'" [size]="13"></span>
+          <span>Importar</span>
+        </button>
+        <button type="button" class="btn-flow-link" (click)="ListadoApis()" ngbTooltip="Generar catálogo técnico en PDF">
+          <span [data-feather]="'file-text'" [size]="13"></span>
+          <span>PDF</span>
+        </button>
         @if (appName) {
-          <a [routerLink]="['/tools/applications', appName]" class="btn-flow-link">
-            <span [data-feather]="'arrow-left'" [size]="13" class="mr-50"></span>
-            Volver a Drivers
-          </a>
-        } @else {
-          <a routerLink="/tools/applications" class="btn-flow-link">
-            <span [data-feather]="'arrow-left'" [size]="13" class="mr-50"></span>
-            Volver a Aplicaciones
+          <a [routerLink]="['/tools/applications', appName]" class="btn-flow-link" ngbTooltip="Volver a Drivers">
+            <span [data-feather]="'arrow-left'" [size]="13"></span>
+            <span>Drivers</span>
           </a>
         }
+        <button type="button" class="btn-flow-refresh" (click)="recargar()" [disabled]="isLoading" ngbTooltip="Recargar catálogo">
+          <span [data-feather]="'refresh-cw'" [size]="13" [class.fa-spin]="isLoading"></span>
+        </button>
       </div>
     </div>
 
-    <!-- Gestión de APIs & Filter Card -->
+    <!-- Panel Inmersivo Sandra de Telemetría Export/Import en Tiempo Real -->
+    <app-sandra-mongo-pipe [state]="mongoPipeState" (dismiss)="cerrarMongoPipe()"></app-sandra-mongo-pipe>
+
+    <!-- ===================================================================== -->
+    <!-- PANEL DE FILTROS Y TABLA DE APIS (ESTILO PASTEL MATE UNIFICADO)       -->
+    <!-- ===================================================================== -->
     <section class="invoice-list-wrapper">
       <div class="card card-table-formal">
-
-        <!-- Table Header & Action Controls -->
-        <div class="card-header border-bottom py-1 px-2 bg-slate-subtle d-flex align-items-center justify-content-between flex-wrap gap-1">
-          <div class="d-flex align-items-center">
-            <span [data-feather]="'server'" class="text-slate mr-2" [size]="18"></span>
-            <div>
-              <h6 class="font-weight-bold mb-0 text-slate-800">Directorio de APIs y Endpoints SRE</h6>
-              <span class="text-muted font-small-1">Catálogo de endpoints de integración, microservicios y conectores</span>
-            </div>
-          </div>
-
-          <!-- Action Buttons in Card Header -->
-          <div class="d-flex align-items-center flex-wrap gap-1">
-            <button type="button" [routerLink]="'/tools/applications/register-api/Registrar/'+ urlControl"
-              class="btn btn-formal-outline" ngbTooltip="Registrar un nuevo endpoint">
-              <span [data-feather]="'plus'" [size]="14" class="mr-1"></span> Nueva API
-            </button>
-            <button type="button" class="btn btn-formal-outline" (click)="ModalExportarArchivo(ModalExportar)" ngbTooltip="Exportar colección de APIs">
-              <span [data-feather]="'download'" [size]="14" class="mr-1"></span> Exportar
-            </button>
-            <button type="button" class="btn btn-formal-outline" (click)="ModalSubirArchivo(ModalSubir)" ngbTooltip="Importar paquete comprimido">
-              <span [data-feather]="'upload'" [size]="14" class="mr-1"></span> Importar
-            </button>
-            <button type="button" class="btn btn-formal-outline" (click)="ListadoApis()" ngbTooltip="Generar catálogo en formato PDF">
-              <span [data-feather]="'printer'" [size]="14" class="mr-1"></span> PDF
-            </button>
-            <button type="button" class="btn btn-formal-outline" (click)="verTodos()" ngbTooltip="Quitar filtros y mostrar todo">
-              <span [data-feather]="'list'" [size]="14" class="mr-1"></span> Ver Todos
-            </button>
-            <button type="button" class="btn btn-formal-ghost" (click)="recargar()" ngbTooltip="Recargar datos del servidor">
-              <span [data-feather]="'refresh-cw'" [size]="14" [class.fa-spin]="isLoading"></span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Filter Controls Body (44px exactos, igual que inputs) -->
+        <!-- Barra superior de filtros: Contadores + Mostrar -->
         <div class="card-body p-2 border-bottom bg-white">
+          <div class="d-flex align-items-center justify-content-between flex-wrap pb-1 mb-1 border-bottom" style="gap: 0.65rem;">
+            <div class="inline-metrics-bar">
+              <button type="button" class="metric-chip chip-total"
+                [class.active]="selectedStatusFilter === 'all'"
+                (click)="setStatusFilter('all')"
+                ngbTooltip="Ver todas las APIs">
+                <span class="chip-dot"></span>
+                <span class="chip-label">Todas</span>
+                <strong class="chip-val">{{ totalApis }}</strong>
+              </button>
+              <button type="button" class="metric-chip chip-active"
+                [class.active]="selectedStatusFilter === 'activas'"
+                (click)="setStatusFilter('activas')"
+                ngbTooltip="Filtrar APIs activas">
+                <span class="chip-dot"></span>
+                <span class="chip-label">Activas</span>
+                <strong class="chip-val">{{ totalActivas }}</strong>
+              </button>
+              <button type="button" class="metric-chip chip-inactive"
+                [class.active]="selectedStatusFilter === 'inactivas'"
+                (click)="setStatusFilter('inactivas')"
+                ngbTooltip="Filtrar APIs inactivas">
+                <span class="chip-dot"></span>
+                <span class="chip-label">Inactivas</span>
+                <strong class="chip-val">{{ totalInactivas }}</strong>
+              </button>
+            </div>
+
+            <div class="d-flex align-items-center" style="gap: 0.5rem;">
+              @if (hasActiveFilters()) {
+                <button type="button" class="btn btn-sm btn-link text-danger font-weight-bold p-0 mr-50" (click)="verTodos()">
+                  Limpiar filtros
+                </button>
+              }
+              <span class="text-muted font-small-1 font-weight-bold">Por pág.:</span>
+              <select class="form-control form-control-sm" style="width: 82px;" [formControl]="basicSelectedOptionCtrl">
+                <option [ngValue]="10">10</option>
+                <option [ngValue]="25">25</option>
+                <option [ngValue]="50">50</option>
+                <option [ngValue]="100">100</option>
+              </select>
+            </div>
+          </div>
+
           <div class="row align-items-end g-2">
-
-            <!-- Filtro por Entorno -->
-            <div class="col-lg-3 col-md-4 col-sm-6">
-              <label class="form-label-formal">
-                <span [data-feather]="'globe'" [size]="12" class="mr-1 text-slate"></span>Entorno
-              </label>
-              <ng-select [items]="entornos"
-                bindLabel="name"
-                bindValue="id"
-                [clearable]="true"
-                placeholder="Todos los Entornos"
-                [(ngModel)]="selectedEntornoFilter"
-                (change)="applyCombinedFilters()"
-                class="custom-select-formal">
-                <ng-template ng-option-tmp let-item="item">
-                  <span class="font-small-2 text-slate">{{ item.name }}</span>
-                </ng-template>
-              </ng-select>
-            </div>
-
-            <!-- Cantidad por página -->
-            <div class="col-lg-2 col-md-3 col-sm-6">
-              <label class="form-label-formal">
-                <span [data-feather]="'hash'" [size]="12" class="mr-1 text-slate"></span>Mostrar
-              </label>
-              <div class="input-group-formal">
-                <select class="form-control" [formControl]="basicSelectedOptionCtrl">
-                  <option value="10">10 por página</option>
-                  <option value="25">25 por página</option>
-                  <option value="50">50 por página</option>
-                  <option value="100">100 por página</option>
-                </select>
-              </div>
-            </div>
-
             <!-- Búsqueda en Vivo -->
-            <div class="col-lg-4 col-md-5 col-sm-12">
+            <div class="col-lg-8 col-md-7 col-sm-12">
               <label class="form-label-formal">
-                <span [data-feather]="'search'" [size]="12" class="mr-1 text-slate"></span>Buscar API
+                <span [data-feather]="'search'" [size]="12" class="mr-1 text-slate"></span>Buscar Endpoint API
               </label>
               <div class="input-group input-group-merge input-group-formal">
                 <div class="input-group-prepend">
@@ -158,11 +124,9 @@
                 <input [formControl]="searchValueCtrl"
                   type="text"
                   class="form-control"
-                  placeholder="Buscar por función, descripción, versión..."
+                  placeholder="Buscar por nombre de función, descripción, entorno o versión..."
                   (keyup)="filterUpdate($event)"
-                  (search)="filterUpdate($event)"
-                  ngbTooltip="Búsqueda instantánea en tiempo real"
-                  placement="top" />
+                  (search)="filterUpdate($event)" />
                 @if (searchValueCtrl.value) {
                   <div class="input-group-append">
                     <button class="btn btn-link btn-sm text-muted p-1" type="button" (click)="clearSearch()" ngbTooltip="Limpiar texto">
@@ -173,31 +137,25 @@
               </div>
             </div>
 
-            <!-- Botones de Píldoras de Estado (44px exactos, igual a inputs) -->
-            <div class="col-lg-3 col-md-12 col-sm-12 d-flex justify-content-lg-end mt-2 mt-lg-0">
-              <div class="btn-group w-100 w-lg-auto formal-pill-group" role="group">
-                <button type="button" class="btn"
-                  [ngClass]="selectedStatusFilter === 'all' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                  (click)="setStatusFilter('all')">
-                  Todas ({{ totalApis }})
-                </button>
-                <button type="button" class="btn"
-                  [ngClass]="selectedStatusFilter === 'activas' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                  (click)="setStatusFilter('activas')">
-                  Activas ({{ totalActivas }})
-                </button>
-                <button type="button" class="btn"
-                  [ngClass]="selectedStatusFilter === 'inactivas' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                  (click)="setStatusFilter('inactivas')">
-                  Inactivas ({{ totalInactivas }})
-                </button>
-              </div>
+            <!-- Filtro por Entorno -->
+            <div class="col-lg-4 col-md-5 col-sm-12">
+              <label class="form-label-formal">
+                <span [data-feather]="'globe'" [size]="12" class="mr-1 text-slate"></span>Entorno
+              </label>
+              <ng-select [items]="entornos"
+                bindLabel="name"
+                bindValue="id"
+                [clearable]="true"
+                placeholder="Todos los entornos"
+                [(ngModel)]="selectedEntornoFilter"
+                (change)="applyCombinedFilters()"
+                class="custom-select-formal">
+              </ng-select>
             </div>
-
           </div>
         </div>
 
-        <!-- Datatable Table (Tonos Pasteles Serios) -->
+        <!-- Datatable -->
         <ngx-datatable #tableRowDetails class="bootstrap core-bootstrap formal-enterprise-table"
           [columnMode]="ColumnMode.force" [headerHeight]="44" [footerHeight]="44" [rowHeight]="64"
           [limit]="basicSelectedOptionCtrl.value" [rows]="rowData" [scrollbarH]="true"
@@ -208,13 +166,9 @@
             <ng-template let-row="row" let-expanded="expanded" ngx-datatable-row-detail-template>
               <div class="detail-row-wrapper">
                 <div class="detail-grid">
-
-                  <!-- General Info Card -->
                   <div class="detail-card">
                     <div class="detail-card-header">
-                      <div class="header-icon-bg">
-                        <span [data-feather]="'info'" [size]="14"></span>
-                      </div>
+                      <div class="header-icon-bg"><span [data-feather]="'info'" [size]="14"></span></div>
                       <span class="header-title">Información General</span>
                     </div>
                     <div class="detail-card-body">
@@ -233,13 +187,10 @@
                     </div>
                   </div>
 
-                  <!-- Performance Card -->
                   <div class="detail-card">
                     <div class="detail-card-header">
-                      <div class="header-icon-bg">
-                        <span [data-feather]="'cpu'" [size]="14"></span>
-                      </div>
-                      <span class="header-title">Rendimiento & Concurrencia</span>
+                      <div class="header-icon-bg"><span [data-feather]="'cpu'" [size]="14"></span></div>
+                      <span class="header-title">Rendimiento y Concurrencia</span>
                     </div>
                     <div class="detail-card-body">
                       <div class="info-item">
@@ -255,19 +206,16 @@
                         <span class="label">Prioridad</span>
                         <div class="priority-indicator" [ngClass]="'priority-' + (row.prioridad || 'low').toLowerCase()">
                           <span class="dot"></span>
-                          <span>{{ row.prioridad || 'Estándar' | uppercase }}</span>
+                          <span>{{ (row.prioridad || 'Estándar') | uppercase }}</span>
                         </div>
                       </div>
                     </div>
                   </div>
 
-                  <!-- Technical Details Card -->
                   <div class="detail-card">
                     <div class="detail-card-header">
-                      <div class="header-icon-bg">
-                        <span [data-feather]="'file-text'" [size]="14"></span>
-                      </div>
-                      <span class="header-title">Detalles Técnicos & Descripción</span>
+                      <div class="header-icon-bg"><span [data-feather]="'file-text'" [size]="14"></span></div>
+                      <span class="header-title">Detalles Técnicos</span>
                     </div>
                     <div class="detail-card-body">
                       <div class="description-content">
@@ -277,14 +225,13 @@
                       </div>
                     </div>
                   </div>
-
                 </div>
               </div>
             </ng-template>
           </ngx-datatable-row-detail>
 
-          <!-- Columna: Expansión de Fila -->
-          <ngx-datatable-column [width]="45" [resizeable]="false" [sortable]="false" [draggable]="false" [canAutoResize]="false">
+          <!-- Expansión -->
+          <ngx-datatable-column [width]="44" [resizeable]="false" [sortable]="false" [draggable]="false" [canAutoResize]="false">
             <ng-template let-row="row" let-expanded="expanded" ngx-datatable-cell-template>
               <a href="javascript:void(0)" [class.datatable-icon-right]="!expanded"
                 [class.datatable-icon-down]="expanded" title="Ver detalles técnicos"
@@ -293,9 +240,9 @@
             </ng-template>
           </ngx-datatable-column>
 
-          <!-- Columna: Función con Estatus Simplificado como Detalle -->
-          <ngx-datatable-column name="FUNCIÓN" [width]="320">
-            <ng-template let-column="column" ngx-datatable-header-template>
+          <!-- Función -->
+          <ngx-datatable-column name="FUNCIÓN" [width]="310">
+            <ng-template ngx-datatable-header-template>
               <div class="d-flex align-items-center">
                 <span [data-feather]="'code'" class="mr-1 text-slate" [size]="13"></span>
                 <span class="table-header-title">Función</span>
@@ -312,21 +259,20 @@
                   <span class="badge-status-dot" [ngClass]="{
                     'dot-active': row.estatus == 1 || row.estatus == true || row.estatus == '1',
                     'dot-inactive': row.estatus == 0 || row.estatus == false || row.estatus == '0'
-                  }" [ngbTooltip]="(row.estatus == 1 || row.estatus == true || row.estatus == '1') ? 'API Activa' : 'API Inactiva'">
-                  </span>
+                  }"></span>
                 </div>
                 <div class="d-flex flex-column text-truncate">
                   <span class="api-row-title text-truncate font-weight-bold" [ngbTooltip]="row.funcion">
                     {{ row.funcion }}
                   </span>
-                  <div class="d-flex align-items-center mt-25 flex-wrap gap-1">
+                  <div class="d-flex align-items-center mt-25 flex-wrap" style="gap: 5px;">
                     <span class="badge-pastel-branch">{{ (row.entorno || 'CALIDAD') | uppercase }}</span>
                     @if (row.estatus == 1 || row.estatus == true || row.estatus == '1') {
-                      <span class="badge-pastel-sage ml-1 font-small-1">
+                      <span class="badge-pastel-sage font-small-1">
                         <span class="status-indicator-dot dot-sage mr-50"></span>Activo
                       </span>
                     } @else {
-                      <span class="badge-pastel-sand ml-1 font-small-1">
+                      <span class="badge-pastel-sand font-small-1">
                         <span class="status-indicator-dot dot-sand mr-50"></span>Inactivo
                       </span>
                     }
@@ -336,297 +282,420 @@
             </ng-template>
           </ngx-datatable-column>
 
-          <!-- Columna: Descripción (Picada y en Mayúsculas) -->
-          <ngx-datatable-column prop="descripcion" name="DESCRIPCIÓN" [width]="420" [cellClass]="'description-cell'">
-            <ng-template let-column="column" ngx-datatable-header-template>
+          <!-- Descripción -->
+          <ngx-datatable-column prop="descripcion" name="DESCRIPCIÓN" [width]="400" [cellClass]="'description-cell'">
+            <ng-template ngx-datatable-header-template>
               <div class="d-flex align-items-center">
                 <span [data-feather]="'file-text'" class="mr-1 text-slate" [size]="13"></span>
                 <span class="table-header-title">Descripción</span>
               </div>
             </ng-template>
             <ng-template let-descripcion="value" ngx-datatable-cell-template>
-              <div class="d-flex align-items-center w-100 min-w-0" style="flex: 1; min-width: 0;">
+              <div class="d-flex align-items-center w-100 min-w-0">
                 <span class="font-weight-bold text-slate text-truncate d-block w-100 font-small-2"
-                      style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
-                      [title]="(descripcion || 'SIN DESCRIPCIÓN') | uppercase">
+                  [title]="(descripcion || 'SIN DESCRIPCIÓN') | uppercase">
                   {{ descripcion ? ((descripcion.length > 70 ? (descripcion.slice(0, 70) + '...') : descripcion) | uppercase) : 'SIN DESCRIPCIÓN' }}
                 </span>
               </div>
             </ng-template>
           </ngx-datatable-column>
 
-          <!-- Columna: Versión -->
-          <ngx-datatable-column name="VERSIÓN" [width]="110" [cellClass]="'d-flex align-items-center justify-content-center'">
-            <ng-template let-column="column" ngx-datatable-header-template>
+          <!-- Versión -->
+          <ngx-datatable-column name="VERSIÓN" [width]="105" [cellClass]="'d-flex align-items-center justify-content-center'">
+            <ng-template ngx-datatable-header-template>
               <div class="w-100 text-center d-flex align-items-center justify-content-center">
-                <span [data-feather]="'tag'" class="mr-1 text-slate" [size]="13"></span>
+                <span [data-feather]="'git-branch'" class="mr-1 text-slate" [size]="13"></span>
                 <span class="table-header-title">Versión</span>
               </div>
             </ng-template>
             <ng-template let-row="row" ngx-datatable-cell-template>
-              <span class="badge-pastel-mono">V {{ row.version || '1.0.0' }}</span>
+              <span class="badge-pastel-mono">v{{ row.version || '1.0.0' }}</span>
             </ng-template>
           </ngx-datatable-column>
 
-          <!-- Columna: Acciones (Solo Probar Endpoint) -->
-          <ngx-datatable-column name="ACCIÓN" [width]="80" [sortable]="false" [canAutoResize]="false"
+          <!-- Acciones -->
+          <ngx-datatable-column name="ACCIONES" [width]="110" [sortable]="false" [canAutoResize]="false"
             [cellClass]="'d-flex align-items-center justify-content-center'">
-            <ng-template let-column="column" ngx-datatable-header-template>
+            <ng-template ngx-datatable-header-template>
               <div class="w-100 text-center d-flex align-items-center justify-content-center">
-                <span [data-feather]="'play'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Acción</span>
+                <span [data-feather]="'sliders'" class="mr-1 text-slate" [size]="13"></span>
+                <span class="table-header-title">Acciones</span>
               </div>
             </ng-template>
             <ng-template ngx-datatable-cell-template let-row="row">
-              <div class="d-flex align-items-center justify-content-center w-100">
-                <!-- Acción Única: Probar Endpoint -->
-                <button [routerLink]="'/tools/applications/api-details/'+ row.funcion + '/' + urlControl"
+              <div class="d-flex align-items-center justify-content-center" style="gap: 6px;">
+                <button [routerLink]="'/tools/applications/api-details/' + row.funcion + '/' + urlControl"
                   type="button"
                   class="btn btn-formal-icon btn-action-slate"
-                  ngbTooltip="Probar Endpoint">
-                  <span [data-feather]="'play'" [size]="15"></span>
+                  ngbTooltip="Abrir en Laboratorio API" placement="top" container="body">
+                  <span [data-feather]="'play'" [size]="14"></span>
+                </button>
+                <button type="button"
+                  class="btn btn-formal-icon"
+                  (click)="copiarNombreApi(row.funcion)"
+                  ngbTooltip="Copiar nombre de función" placement="top" container="body">
+                  <span [data-feather]="'copy'" [size]="13"></span>
                 </button>
               </div>
             </ng-template>
           </ngx-datatable-column>
-
         </ngx-datatable>
       </div>
 
-      <!-- Resumen Inferior del Catálogo de APIs (Al final para dar mayor espacio a la tabla) -->
+      <!-- Resumen Inferior Compacto -->
       <div class="matte-summary-footer mt-150">
         <div class="summary-stats-group">
           <span class="summary-title">
             <span [data-feather]="'layers'" [size]="14" class="mr-50"></span>
-            Resumen del Catálogo ({{ driversAPP }}):
+            Catálogo ({{ driversAPP }}):
           </span>
           <span class="summary-item">
-            Mostrando <strong>{{ rowData.length }}</strong> de <strong>{{ totalApis }}</strong> APIs registradas
+            Mostrando <strong>{{ rowData.length }}</strong> de <strong>{{ totalApis }}</strong> APIs
           </span>
           <span class="summary-sep">•</span>
-          <span class="summary-item text-sage">
-            <strong>{{ totalActivas }}</strong> Activas
-          </span>
+          <span class="summary-item text-sage"><strong>{{ totalActivas }}</strong> activas</span>
           <span class="summary-sep">•</span>
-          <span class="summary-item text-sand">
-            <strong>{{ totalInactivas }}</strong> Inactivas
-          </span>
+          <span class="summary-item text-sand"><strong>{{ totalInactivas }}</strong> inactivas</span>
         </div>
 
-        <div class="d-flex align-items-center gap-1">
-          @if (appName) {
-            <span class="text-muted font-small-2">Aplicación: <strong>{{ appName }}</strong></span>
-          }
-        </div>
+        @if (appName) {
+          <span class="text-muted font-small-2">Aplicación: <strong>{{ appName }}</strong></span>
+        }
       </div>
     </section>
-
   </div>
 </div>
 
 <!-- ========================================================================= -->
-<!-- MODAL: IMPORTAR COLECCIÓN (ESTILO FORMAL ENTERPRISE, 24PX, SIN ICONOS)    -->
+<!-- MODAL: IMPORTAR COLECCIÓN APICORE (POST /v1/api/db/mongo/import)          -->
 <!-- ========================================================================= -->
 <ng-template #ModalSubir let-modal>
-  <div class="modal-formal-dialog">
-    <div class="modal-header formal-modal-header py-2 px-3 d-flex align-items-center justify-content-between">
-      <div class="d-flex align-items-center">
-        <div class="formal-modal-icon-box mr-2">
-          <span [data-feather]="'upload-cloud'" [size]="16"></span>
-        </div>
+  <div class="mongo-modal-shell">
+    <div class="mongo-modal-header">
+      <div class="d-flex align-items-center" style="gap: 12px;">
+        <span class="header-emblem">
+          <span [data-feather]="'upload-cloud'" [size]="19"></span>
+        </span>
         <div>
-          <h6 class="modal-title font-weight-bold mb-0 text-slate-900">Importar Colección de APIs</h6>
-          <span class="text-muted font-small-1">Suba un paquete comprimido para registrar o restaurar endpoints</span>
+          <h5>Importar Colección de APIs</h5>
+          <small>Carga en tiempo real con telemetría digital Sandra</small>
         </div>
       </div>
-      <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Close">
+      <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Cerrar">
         &times;
       </button>
     </div>
 
-    <div class="modal-body p-3" tabindex="0" ngbAutofocus>
-      <div class="formal-alert mb-3" role="alert">
-        <div class="d-flex align-items-center">
-          <span [data-feather]="'shield'" [size]="16" class="text-slate mr-2 flex-shrink-0"></span>
-          <span class="font-small-2 text-slate-700">
-            Proporcione sus credenciales administrativas para autorizar y procesar el paquete en el sistema.
-          </span>
+    <div class="mongo-modal-body" tabindex="0" ngbAutofocus>
+      <!-- Colección destino fija -->
+      <div class="mongo-target-strip">
+        <div class="target-left">
+          <span [data-feather]="'database'" [size]="15" class="text-slate"></span>
+          <span>Colección destino:</span>
+          <span class="fixed-collection-pill">apicore</span>
+        </div>
+        <span class="target-lock-tag">
+          <span [data-feather]="'lock'" [size]="11"></span> Valor fijo del módulo
+        </span>
+      </div>
+
+      <!-- Selección Moderna de Modo de Importación -->
+      <div>
+        <div class="mongo-section-label">
+          <span>Estrategia de Importación</span>
+          <small class="text-muted text-none font-weight-normal">Seleccione cómo aplicar los endpoints</small>
+        </div>
+        <div class="mongo-option-grid">
+          <button type="button" class="mongo-option-card"
+            [class.selected]="importModeCtrl.value === 'merge'"
+            (click)="importModeCtrl.setValue('merge')">
+            <span class="opt-icon"><span [data-feather]="'git-merge'" [size]="15"></span></span>
+            <span class="opt-body">
+              <span class="opt-title-row">
+                <span class="opt-title">Mezclar (merge)</span>
+                <span class="opt-badge">Recomendado</span>
+              </span>
+              <span class="opt-desc">Actualiza endpoints existentes y agrega nuevos sin perder datos.</span>
+            </span>
+            <span class="opt-check"><span [data-feather]="'check-circle'" [size]="15"></span></span>
+          </button>
+
+          <button type="button" class="mongo-option-card"
+            [class.selected]="importModeCtrl.value === 'upsert'"
+            (click)="importModeCtrl.setValue('upsert')">
+            <span class="opt-icon"><span [data-feather]="'refresh-cw'" [size]="15"></span></span>
+            <span class="opt-body">
+              <span class="opt-title-row">
+                <span class="opt-title">Reemplazar (upsert)</span>
+              </span>
+              <span class="opt-desc">Inserta endpoints nuevos y reemplaza por completo los coincidentes.</span>
+            </span>
+            <span class="opt-check"><span [data-feather]="'check-circle'" [size]="15"></span></span>
+          </button>
+
+          <button type="button" class="mongo-option-card"
+            [class.selected]="importModeCtrl.value === 'insert'"
+            (click)="importModeCtrl.setValue('insert')">
+            <span class="opt-icon"><span [data-feather]="'plus-circle'" [size]="15"></span></span>
+            <span class="opt-body">
+              <span class="opt-title-row">
+                <span class="opt-title">Solo Insertar (insert)</span>
+              </span>
+              <span class="opt-desc">Agrega únicamente endpoints nuevos sin alterar los existentes.</span>
+            </span>
+            <span class="opt-check"><span [data-feather]="'check-circle'" [size]="15"></span></span>
+          </button>
+
+          <button type="button" class="mongo-option-card danger-opt"
+            [class.selected]="importModeCtrl.value === 'delete'"
+            (click)="importModeCtrl.setValue('delete')">
+            <span class="opt-icon"><span [data-feather]="'trash-2'" [size]="15"></span></span>
+            <span class="opt-body">
+              <span class="opt-title-row">
+                <span class="opt-title">Eliminar (delete)</span>
+              </span>
+              <span class="opt-desc">Elimina los endpoints de apicore que coincidan con el archivo.</span>
+            </span>
+            <span class="opt-check"><span [data-feather]="'check-circle'" [size]="15"></span></span>
+          </button>
         </div>
       </div>
 
-      <form method="post" enctype="multipart/form-data" id="forma" name="forma">
-        <input type="hidden" name="identificador" value="{{hashcontrol}}">
+      <!-- Switch moderno para --drop -->
+      <label class="mongo-switch-card danger-switch" [class.active]="importDropCtrl.value">
+        <span class="switch-info">
+          <span [data-feather]="'alert-triangle'" [size]="16" [class.text-danger]="importDropCtrl.value" [class.text-muted]="!importDropCtrl.value"></span>
+          <span>
+            <span class="switch-title">Limpiar colección antes de importar (--drop)</span>
+            <span class="switch-desc">Vacía completamente <code>apicore</code> antes de inyectar el paquete</span>
+          </span>
+        </span>
+        <input type="checkbox" [formControl]="importDropCtrl" />
+      </label>
 
-        <div class="row">
-          <!-- Usuario -->
-          <div class="col-md-6 form-group mb-2">
-            <label class="form-label-formal">Usuario</label>
-            <div class="input-group input-group-merge input-group-pastel">
-              <div class="input-group-prepend">
-                <span class="input-group-text"><span [data-feather]="'user'" [size]="14"></span></span>
-              </div>
-              <input type="text" [formControl]="exportUsuarioCtrl"
-                class="form-control" placeholder="Ingrese nombre de usuario" autocomplete="username" />
-            </div>
-          </div>
-
-          <!-- Contraseña con visor -->
-          <div class="col-md-6 form-group mb-2">
-            <label class="form-label-formal">Contraseña</label>
-            <div class="input-group input-group-merge input-group-pastel">
-              <div class="input-group-prepend">
-                <span class="input-group-text"><span [data-feather]="'lock'" [size]="14"></span></span>
-              </div>
-              <input [type]="passwordTextType ? 'text' : 'password'" [formControl]="exportClaveCtrl"
-                class="form-control" placeholder="Ingrese contraseña" autocomplete="current-password" />
-              <div class="input-group-append">
-                <span class="input-group-text cursor-pointer" (click)="togglePasswordTextType()">
-                  <span [data-feather]="passwordTextType ? 'eye' : 'eye-off'" [size]="14"></span>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Dropzone para Archivo Comprimido -->
-          <div class="col-12 form-group mb-0">
-            <label class="form-label-formal">Archivo Comprimido (.zip, .gz)</label>
-            <div class="file-upload-wrapper-pastel"
-              (click)="triggerFileInput(fileUploadInput)"
-              (dragover)="onDragOver($event)"
-              (dragleave)="onDragLeave($event)"
-              (drop)="onDrop($event, fileUploadInput)"
-              [class.drag-over]="isDragOver">
-
-              <input #fileUploadInput (change)="fileSelected($event, fileUploadInput)" id="fileUpload" type="file" name="archivos" accept=".zip, .gz" hidden />
-
-              @if (!selectedUploadFile && archivos.length === 0) {
-                <div class="upload-prompt py-2 text-center">
-                  <div class="upload-icon mb-1">
-                    <span [data-feather]="'upload-cloud'" [size]="40"></span>
-                  </div>
-                  <p class="font-weight-bold mb-25 text-slate-800">
-                    Arrastre y suelte su archivo <b>.zip</b> o <b>.gz</b> aquí
-                  </p>
-                  <p class="text-muted font-small-2 mb-1">o haga clic para seleccionarlo de su equipo</p>
-                  <span class="badge-pastel-mono">Límite: 100 MB</span>
-                </div>
-              }
-
-              @if (selectedUploadFile) {
-                <div class="file-details p-2">
-                  <div class="d-flex align-items-center justify-content-between">
-                    <div class="d-flex align-items-center">
-                      <div class="formal-modal-icon-box mr-2">
-                        <span [data-feather]="'archive'" [size]="20"></span>
-                      </div>
-                      <div class="text-left">
-                        <span class="font-weight-bold text-slate d-block">{{ selectedUploadFile.name }}</span>
-                        <small class="text-muted font-small-1">{{ uploadFileSize }}</small>
-                      </div>
-                    </div>
-                    <button (click)="removeUploadFile($event, fileUploadInput)" type="button"
-                      class="btn-swal-close-round" title="Eliminar archivo">
-                      &times;
-                    </button>
-                  </div>
-                  <div class="mt-2 text-left">
-                    <span class="badge-pastel-sage">
-                      <span class="status-indicator-dot dot-sage mr-1"></span>Archivo verificado y listo
-                    </span>
-                  </div>
-                </div>
-              }
-            </div>
-          </div>
-
+      <!-- Dropzone Moderno -->
+      <div>
+        <div class="mongo-section-label">
+          <span>Paquete de Respaldo</span>
+          <small class="text-muted text-none font-weight-normal">Máximo 100 MB</small>
         </div>
-      </form>
+        <div class="mongo-dropzone-modern"
+          (click)="triggerFileInput(fileUploadInput)"
+          (dragover)="onDragOver($event)"
+          (dragleave)="onDragLeave($event)"
+          (drop)="onDrop($event, fileUploadInput)"
+          [class.drag-over]="isDragOver">
+
+          <input #fileUploadInput (change)="fileSelected($event, fileUploadInput)" id="fileUpload" type="file" name="archivos" accept=".zip,.json,.csv" hidden />
+
+          @if (!selectedUploadFile && archivos.length === 0) {
+            <div class="text-center">
+              <div class="dz-icon-circle">
+                <span [data-feather]="'upload-cloud'" [size]="24"></span>
+              </div>
+              <p class="font-weight-bold mb-25 text-slate">
+                Arrastre y suelte su archivo aquí o haga clic para explorar
+              </p>
+              <small class="text-muted d-block">Compatible con respaldos generados por Sandra Core</small>
+              <div class="dz-formats">
+                <span>.ZIP</span>
+                <span>.JSON</span>
+                <span>.CSV</span>
+              </div>
+            </div>
+          }
+
+          @if (selectedUploadFile) {
+            <div class="dz-file-ready">
+              <div class="d-flex align-items-center" style="gap: 12px;">
+                <span class="header-emblem">
+                  <span [data-feather]="'archive'" [size]="18"></span>
+                </span>
+                <div>
+                  <strong class="d-block text-slate font-small-3">{{ selectedUploadFile.name }}</strong>
+                  <small class="text-sage font-weight-bold">{{ uploadFileSize }} · Verificado y listo para inyección</small>
+                </div>
+              </div>
+              <button (click)="removeUploadFile($event, fileUploadInput)" type="button"
+                class="btn-swal-close-round" title="Quitar archivo">
+                &times;
+              </button>
+            </div>
+          }
+        </div>
+      </div>
     </div>
 
-    <!-- Footer con botones de 44px, 14px curvas, SIN ICONOS -->
-    <div class="modal-footer formal-modal-footer d-flex justify-content-end">
-      <button type="button" class="btn btn-swal-neutral" (click)="modal.close('Accept click')">
-        Cerrar
-      </button>
-      <button type="button" class="btn btn-swal-purple" (click)="SubirArchivo()"
-        [disabled]="!selectedUploadFile && archivos.length === 0">
-        Subir Archivo
-      </button>
+    <div class="mongo-modal-footer">
+      <span class="footer-hint">Modo activo: <strong>{{ importModeCtrl.value }}</strong></span>
+      <div class="d-flex align-items-center" style="gap: 8px;">
+        <button type="button" class="btn btn-swal-neutral" (click)="modal.close('Accept click')">
+          Cancelar
+        </button>
+        <button type="button" class="btn btn-swal-purple" (click)="SubirArchivo()"
+          [disabled]="!selectedUploadFile && archivos.length === 0">
+          Importar APIs
+        </button>
+      </div>
     </div>
   </div>
 </ng-template>
 
 <!-- ========================================================================= -->
-<!-- MODAL: EXPORTAR COLECCIÓN (ESTILO FORMAL ENTERPRISE, 24PX, SIN ICONOS)    -->
+<!-- MODAL: EXPORTAR COLECCIÓN APICORE (POST /v1/api/db/mongo/export)          -->
 <!-- ========================================================================= -->
 <ng-template #ModalExportar let-modal>
-  <div class="modal-formal-dialog">
-    <div class="modal-header formal-modal-header py-2 px-3 d-flex align-items-center justify-content-between">
-      <div class="d-flex align-items-center">
-        <div class="formal-modal-icon-box mr-2">
-          <span [data-feather]="'download-cloud'" [size]="16"></span>
-        </div>
+  <div class="mongo-modal-shell">
+    <div class="mongo-modal-header">
+      <div class="d-flex align-items-center" style="gap: 12px;">
+        <span class="header-emblem">
+          <span [data-feather]="'download-cloud'" [size]="19"></span>
+        </span>
         <div>
-          <h6 class="modal-title font-weight-bold mb-0 text-slate-900">Exportar Colección de APIs</h6>
-          <span class="text-muted font-small-1">Descargue una copia de respaldo segura de sus endpoints</span>
+          <h5>Exportar Colección de APIs</h5>
+          <small>Generación empaquetada ZIP con descarga automática y telemetría Sandra</small>
         </div>
       </div>
-      <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Close">
+      <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Cerrar">
         &times;
       </button>
     </div>
 
-    <div class="modal-body p-3" tabindex="0" ngbAutofocus>
-      <div class="formal-alert mb-3" role="alert">
-        <div class="d-flex align-items-center">
-          <span [data-feather]="'lock'" [size]="16" class="text-slate mr-2 flex-shrink-0"></span>
-          <span class="font-small-2 text-slate-700">
-            Ingrese sus credenciales de acceso para autorizar la generación y descarga del paquete de APIs.
-          </span>
+    <div class="mongo-modal-body" tabindex="0" ngbAutofocus>
+      <!-- Colección origen fija -->
+      <div class="mongo-target-strip">
+        <div class="target-left">
+          <span [data-feather]="'database'" [size]="15" class="text-slate"></span>
+          <span>Colección origen:</span>
+          <span class="fixed-collection-pill">apicore</span>
+        </div>
+        <span class="target-lock-tag">
+          <span [data-feather]="'lock'" [size]="11"></span> Valor fijo del módulo
+        </span>
+      </div>
+
+      <!-- Selección Moderna de Formato -->
+      <div>
+        <div class="mongo-section-label">
+          <span>Formato del Paquete</span>
+          <small class="text-muted text-none font-weight-normal">El archivo final se comprimirá en .zip</small>
+        </div>
+        <div class="mongo-option-grid">
+          <button type="button" class="mongo-option-card"
+            [class.selected]="exportFormatCtrl.value === 'json'"
+            (click)="exportFormatCtrl.setValue('json')">
+            <span class="opt-icon"><span [data-feather]="'code'" [size]="15"></span></span>
+            <span class="opt-body">
+              <span class="opt-title-row">
+                <span class="opt-title">JSON (NDJSON)</span>
+                <span class="opt-badge">Recomendado</span>
+              </span>
+              <span class="opt-desc">Formato nativo 100% compatible con mongoimport --mode=merge.</span>
+            </span>
+            <span class="opt-check"><span [data-feather]="'check-circle'" [size]="15"></span></span>
+          </button>
+
+          <button type="button" class="mongo-option-card"
+            [class.selected]="exportFormatCtrl.value === 'csv'"
+            (click)="exportFormatCtrl.setValue('csv')">
+            <span class="opt-icon"><span [data-feather]="'file-text'" [size]="15"></span></span>
+            <span class="opt-body">
+              <span class="opt-title-row">
+                <span class="opt-title">CSV Tabular</span>
+              </span>
+              <span class="opt-desc">Ideal para revisión en hoja de cálculo o auditoría externa.</span>
+            </span>
+            <span class="opt-check"><span [data-feather]="'check-circle'" [size]="15"></span></span>
+          </button>
         </div>
       </div>
 
-      <form method="post" id="frmExport" name="frmExport">
-        <div class="row">
-          <div class="col-12 form-group mb-2">
-            <label class="form-label-formal">Nombre de Usuario</label>
-            <div class="input-group input-group-merge input-group-pastel">
-              <div class="input-group-prepend">
-                <span class="input-group-text"><span [data-feather]="'user'" [size]="14"></span></span>
-              </div>
-              <input type="text" [formControl]="exportUsuarioCtrl"
-                class="form-control" placeholder="Ingrese nombre de usuario" autocomplete="username" />
-            </div>
-          </div>
+      <!-- Archivo de salida fijo -->
+      <div class="mongo-target-strip">
+        <div class="target-left">
+          <span [data-feather]="'file'" [size]="15" class="text-slate"></span>
+          <span>Archivo de salida:</span>
+          <span class="fixed-collection-pill">apicore.{{ exportFormatCtrl.value || 'json' }}.zip</span>
+        </div>
+        <span class="target-lock-tag">
+          <span [data-feather]="'lock'" [size]="11"></span> Nombre fijo
+        </span>
+      </div>
 
-          <div class="col-12 form-group mb-0">
-            <label class="form-label-formal">Contraseña</label>
-            <div class="input-group input-group-merge input-group-pastel">
-              <div class="input-group-prepend">
-                <span class="input-group-text"><span [data-feather]="'lock'" [size]="14"></span></span>
-              </div>
-              <input [type]="passwordTextType ? 'text' : 'password'" [formControl]="exportClaveCtrl"
-                class="form-control" placeholder="Ingrese contraseña" autocomplete="current-password" />
-              <div class="input-group-append">
-                <span class="input-group-text cursor-pointer" (click)="togglePasswordTextType()">
-                  <span [data-feather]="passwordTextType ? 'eye' : 'eye-off'" [size]="14"></span>
-                </span>
-              </div>
+      <!-- Filtro de Driver Actual -->
+      @if (driversAPP) {
+        <label class="mongo-switch-card" [class.active]="exportOnlyDriverCtrl.value">
+          <span class="switch-info">
+            <span [data-feather]="'filter'" [size]="16" class="text-slate"></span>
+            <span>
+              <span class="switch-title">Filtrar solo endpoints del driver actual (<code>{{ driversAPP }}</code>)</span>
+              <span class="switch-desc">Desactive esta opción para exportar todos los endpoints de <code>apicore</code></span>
+            </span>
+          </span>
+          <input type="checkbox" [formControl]="exportOnlyDriverCtrl" />
+        </label>
+      }
+
+      <!-- Historial de Exports Generados (GET /v1/api/db/mongo/exports) -->
+      <div class="mongo-exports-history">
+        <div class="history-head">
+          <span class="mongo-section-label mb-0">
+            <span>Exports Recientes (apicore)</span>
+          </span>
+          <div class="d-flex align-items-center" style="gap: 5px;">
+            <div class="history-filter-pills">
+              <button type="button" [class.active]="exportHistoryFormatFilter === ''" (click)="cargarHistorialExports('')">Todos</button>
+              <button type="button" [class.active]="exportHistoryFormatFilter === 'json'" (click)="cargarHistorialExports('json')">JSON</button>
+              <button type="button" [class.active]="exportHistoryFormatFilter === 'csv'" (click)="cargarHistorialExports('csv')">CSV</button>
             </div>
+            <button type="button" class="history-icon-btn" (click)="cargarHistorialExports()" [disabled]="isLoadingExports" ngbTooltip="Actualizar historial">
+              <span [data-feather]="'refresh-cw'" [size]="12" [class.spin-icon]="isLoadingExports"></span>
+            </button>
           </div>
         </div>
-      </form>
+
+        @if (isLoadingExports) {
+          <div class="history-empty">
+            <span class="spinner-border spinner-border-sm text-primary mr-50"></span> Consultando exports...
+          </div>
+        } @else if (mongoExportsList.length === 0) {
+          <div class="history-empty">No hay archivos de exportación generados para <code>apicore</code>.</div>
+        } @else {
+          <div class="history-list">
+            @for (exp of mongoExportsList; track exp.nombre) {
+              <div class="history-item">
+                <div class="item-info">
+                  <strong class="text-truncate">{{ exp.nombre }}</strong>
+                  <small>{{ exp.tamano_humano || formatBytes(exp.tamano || 0) }} · {{ exp.fecha | date:'dd/MM/yyyy HH:mm' }}</small>
+                </div>
+                <div class="item-actions">
+                  <button type="button" class="history-icon-btn" (click)="descargarExport(exp.nombre)" ngbTooltip="Descargar archivo">
+                    <span [data-feather]="'download'" [size]="12"></span>
+                  </button>
+                  <button type="button" class="history-icon-btn accent" (click)="reimportarDesdeBackup(exp.nombre)" ngbTooltip="Re-importar directo (merge)">
+                    <span [data-feather]="'upload-cloud'" [size]="12"></span>
+                  </button>
+                  <button type="button" class="history-icon-btn danger" (click)="eliminarExport(exp.nombre)" ngbTooltip="Eliminar archivo">
+                    <span [data-feather]="'trash-2'" [size]="12"></span>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
     </div>
 
-    <!-- Footer con botones de 44px, 14px curvas, SIN ICONOS -->
-    <div class="modal-footer formal-modal-footer d-flex justify-content-end">
-      <button type="button" class="btn btn-swal-neutral" (click)="modal.close('Accept click')">
-        Cerrar
-      </button>
-      <button type="button" class="btn btn-swal-purple" (click)="ExportApi()"
-        [disabled]="!exportUsuarioCtrl.value || !exportClaveCtrl.value">
-        Exportar APIs
-      </button>
+    <div class="mongo-modal-footer">
+      <span class="footer-hint">Paquete: <strong>apicore.{{ exportFormatCtrl.value || 'json' }}.zip</strong></span>
+      <div class="d-flex align-items-center" style="gap: 8px;">
+        <button type="button" class="btn btn-swal-neutral" (click)="modal.close('Accept click')">
+          Cancelar
+        </button>
+        <button type="button" class="btn btn-swal-purple" (click)="ExportApi()">
+          Exportar APIs
+        </button>
+      </div>
     </div>
   </div>
 </ng-template>

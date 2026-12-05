@@ -1,383 +1,476 @@
 <div class="content-wrapper container-xxl p-0">
   <div class="content-body">
-    <!-- content-header component -->
     <app-content-header [contentHeader]="contentHeader"></app-content-header>
 
-    <!-- Summary KPI Header Cards (Tonos Pasteles Serios y Corporativos) -->
-    <div class="row match-height mb-2">
-      <!-- Total Funciones -->
-      <div class="col-xl-3 col-md-6 col-sm-6">
-        <div class="card app-kpi-formal cursor-pointer"
-             [class.active-kpi]="selectedStatusFilter === 'all'"
-             (click)="setStatusFilter('all')"
-             ngbTooltip="Ver todas las funciones registradas">
-          <div class="card-body d-flex align-items-center justify-content-between p-2">
-            <div class="d-flex flex-column">
-              <span class="kpi-label">Total de Funciones</span>
-              <h3 class="kpi-value text-slate">{{ totalFunciones }}</h3>
-              <span class="kpi-subtext">Catálogo de backend en sistema</span>
-            </div>
-            <div class="kpi-icon-box kpi-box-neutral">
-              <span [data-feather]="'code'" [size]="18"></span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Funciones Activas -->
-      <div class="col-xl-3 col-md-6 col-sm-6">
-        <div class="card app-kpi-formal cursor-pointer"
-             [class.active-kpi]="selectedStatusFilter === 'activas'"
-             (click)="setStatusFilter('activas')"
-             ngbTooltip="Filtrar solo funciones con estatus activo">
-          <div class="card-body d-flex align-items-center justify-content-between p-2">
-            <div class="d-flex flex-column">
-              <span class="kpi-label">Funciones Activas</span>
-              <h3 class="kpi-value text-sage">{{ totalActivas }}</h3>
-              <span class="kpi-subtext">Lógica operativa habilitada</span>
-            </div>
-            <div class="kpi-icon-box kpi-box-sage">
-              <span [data-feather]="'check-circle'" [size]="18"></span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Tareas Programadas / Inactivas -->
-      <div class="col-xl-3 col-md-6 col-sm-6">
-        <div class="card app-kpi-formal cursor-pointer"
-             [class.active-kpi]="selectedStatusFilter === 'programadas'"
-             (click)="setStatusFilter('programadas')"
-             ngbTooltip="Filtrar procesos con ejecución programada (Cron)">
-          <div class="card-body d-flex align-items-center justify-content-between p-2">
-            <div class="d-flex flex-column">
-              <span class="kpi-label">Tareas Programadas</span>
-              <h3 class="kpi-value text-sand">{{ totalProgramadas }}</h3>
-              <span class="kpi-subtext">Procesos periódicos en cron</span>
-            </div>
-            <div class="kpi-icon-box kpi-box-sand">
-              <span [data-feather]="'clock'" [size]="18"></span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Plugins & Herramientas Activas (Link a task-monitor) -->
-      <div class="col-xl-3 col-md-6 col-sm-6">
-        <a class="card app-kpi-formal cursor-pointer text-decoration-none"
-           [routerLink]="['/task/task-monitor']"
-           [queryParams]="{ tab: 'herramientas' }"
-           ngbTooltip="Ir al Monitor de Procesos y Plugins de Sandra (./bin)">
-          <div class="card-body d-flex align-items-center justify-content-between p-2">
-            <div class="d-flex flex-column">
-              <span class="kpi-label">Plugins Disponibles</span>
-              <h3 class="kpi-value text-slate">
-                {{ totalPluginsDisponibles }}
-                <small class="font-small-2 text-muted">({{ totalPluginsActivos }} act.)</small>
-              </h3>
-              <span class="kpi-subtext">Ver herramientas en Monitor →</span>
-            </div>
-            <div class="kpi-icon-box kpi-box-sage">
-              <span [data-feather]="'cpu'" [size]="18"></span>
-            </div>
-          </div>
+    <!-- ===================================================================== -->
+    <!-- BARRA SUPERIOR DE FLUJO INTERACTIVO Y ACCIONES DIRECTAS               -->
+    <!-- ===================================================================== -->
+    <div class="tools-flow-strip mb-150">
+      <div class="flow-steps-group">
+        <button type="button" class="flow-step-item clickable"
+          [class.active]="selectedStatusFilter === 'all' || selectedStatusFilter === 'activas' || selectedStatusFilter === 'inactivas'"
+          (click)="setStatusFilter('all')"
+          ngbTooltip="Explorar todas las funciones registradas">
+          <span class="step-num">01</span>
+          <span class="step-label">Funciones</span>
+        </button>
+        <span class="flow-chevron"><span [data-feather]="'chevron-right'" [size]="14"></span></span>
+        <button type="button" class="flow-step-item clickable"
+          (click)="ModalAdd(ModalAddFunction)"
+          ngbTooltip="Crear y editar código fuente">
+          <span class="step-num">02</span>
+          <span class="step-label">Editor de Código</span>
+        </button>
+        <span class="flow-chevron"><span [data-feather]="'chevron-right'" [size]="14"></span></span>
+        <button type="button" class="flow-step-item clickable"
+          [class.active]="selectedStatusFilter === 'programadas'"
+          (click)="setStatusFilter('programadas')"
+          ngbTooltip="Filtrar tareas programadas (Cron)">
+          <span class="step-num">03</span>
+          <span class="step-label">Tareas Cron</span>
+        </button>
+        <span class="flow-chevron"><span [data-feather]="'chevron-right'" [size]="14"></span></span>
+        <a class="flow-step-item clickable"
+          [routerLink]="['/task/task-monitor']"
+          [queryParams]="{ tab: 'herramientas' }"
+          ngbTooltip="Ver plugins y herramientas activas en Monitor de Procesos">
+          <span class="step-num">04</span>
+          <span class="step-label">Plugins ({{ totalPluginsDisponibles }})</span>
         </a>
+      </div>
+
+      <div class="flow-actions-group">
+        <button type="button" class="btn-flow-link btn-flow-accent" (click)="ModalAdd(ModalAddFunction)" ngbTooltip="Registrar nueva función">
+          <span [data-feather]="'plus'" [size]="13"></span>
+          <span>Nueva Función</span>
+        </button>
+        <button type="button" class="btn-flow-link" (click)="ModalExportarArchivo(ModalExportar)" ngbTooltip="Exportar colección de funciones">
+          <span [data-feather]="'download'" [size]="13"></span>
+          <span>Exportar</span>
+        </button>
+        <button type="button" class="btn-flow-link" (click)="ModalSubirArchivo(ModalSubir)" ngbTooltip="Importar paquete comprimido">
+          <span [data-feather]="'upload'" [size]="13"></span>
+          <span>Importar</span>
+        </button>
+        <a class="btn-flow-link" [routerLink]="['/task/task-monitor']" [queryParams]="{ tab: 'herramientas' }" ngbTooltip="Ir al Monitor de Procesos y Plugins">
+          <span [data-feather]="'cpu'" [size]="13"></span>
+          <span>Plugins ({{ totalPluginsActivos }}/{{ totalPluginsDisponibles }})</span>
+        </a>
+        <button type="button" class="btn-flow-refresh" (click)="recargar()" [disabled]="isLoading" ngbTooltip="Actualizar funciones">
+          <span [data-feather]="'refresh-cw'" [size]="13" [class.spin-icon]="isLoading"></span>
+        </button>
       </div>
     </div>
 
-    <!-- Gestión de Funciones & Filter Card -->
-    <section class="invoice-list-wrapper">
-      <div class="card card-table-formal">
-        <!-- Filter Header -->
-        <div class="card-header border-bottom py-1 px-2 bg-slate-subtle d-flex align-items-center justify-content-between">
-          <div class="d-flex align-items-center">
-            <span [data-feather]="'terminal'" class="text-slate mr-2" [size]="18"></span>
-            <div>
-              <h6 class="font-weight-bold mb-0 text-slate-800">Directorio de Funciones y Servicios de Backend</h6>
-              <span class="text-muted font-small-1">Catálogo de lógica de negocio, microservicios y tareas automatizadas</span>
-            </div>
+    <!-- Panel Inmersivo Sandra de Telemetría Export/Import en Tiempo Real -->
+    <app-sandra-mongo-pipe [state]="mongoPipeState" (dismiss)="cerrarMongoPipe()"></app-sandra-mongo-pipe>
+
+    <!-- ===================================================================== -->
+    <!-- PANEL UNIFICADO DE FILTROS, ORDENAMIENTO Y CAMBIO DE VISTA            -->
+    <!-- ===================================================================== -->
+    <div class="card matte-filter-card mb-2">
+      <div class="card-body p-150">
+        <!-- Fila superior: Chips de Estado + Orden + Vista -->
+        <div class="filter-topbar mb-150">
+          <div class="inline-metrics-bar">
+            <button type="button" class="metric-chip chip-total"
+              [class.active]="selectedStatusFilter === 'all'"
+              (click)="setStatusFilter('all')"
+              ngbTooltip="Mostrar todas las funciones">
+              <span class="chip-dot"></span>
+              <span class="chip-label">Todas</span>
+              <strong class="chip-val">{{ totalFunciones }}</strong>
+            </button>
+            <button type="button" class="metric-chip chip-active"
+              [class.active]="selectedStatusFilter === 'activas'"
+              (click)="setStatusFilter('activas')"
+              ngbTooltip="Filtrar funciones activas">
+              <span class="chip-dot"></span>
+              <span class="chip-label">Activas</span>
+              <strong class="chip-val">{{ totalActivas }}</strong>
+            </button>
+            <button type="button" class="metric-chip chip-cron"
+              [class.active]="selectedStatusFilter === 'programadas'"
+              (click)="setStatusFilter('programadas')"
+              ngbTooltip="Filtrar tareas programadas (Cron)">
+              <span class="chip-dot"></span>
+              <span class="chip-label">Cron</span>
+              <strong class="chip-val">{{ totalProgramadas }}</strong>
+            </button>
+            <button type="button" class="metric-chip chip-inactive"
+              [class.active]="selectedStatusFilter === 'inactivas'"
+              (click)="setStatusFilter('inactivas')"
+              ngbTooltip="Filtrar funciones inactivas">
+              <span class="chip-dot"></span>
+              <span class="chip-label">Inactivas</span>
+              <strong class="chip-val">{{ totalInactivas }}</strong>
+            </button>
           </div>
-          <!-- Action Buttons in Card Header -->
-          <div class="d-flex align-items-center gap-1">
-            <a class="btn btn-formal-outline" [routerLink]="['/task/task-monitor']" [queryParams]="{ tab: 'herramientas' }" ngbTooltip="Ver plugins y herramientas activas en Monitor de Procesos">
-              <span [data-feather]="'cpu'" [size]="14" class="mr-1"></span> Plugins Activos
-            </a>
-            <button type="button" class="btn btn-formal-outline" (click)="ModalAdd(ModalAddFunction)" ngbTooltip="Registrar nueva función">
-              <span [data-feather]="'plus'" [size]="14" class="mr-1"></span> Nueva Función
-            </button>
-            <button type="button" class="btn btn-formal-outline" (click)="ModalExportarArchivo(ModalExportar)" ngbTooltip="Exportar colección de funciones">
-              <span [data-feather]="'download'" [size]="14" class="mr-1"></span> Exportar
-            </button>
-            <button type="button" class="btn btn-formal-outline" (click)="ModalSubirArchivo(ModalSubir)" ngbTooltip="Importar paquete comprimido">
-              <span [data-feather]="'upload'" [size]="14" class="mr-1"></span> Importar
-            </button>
-            <button type="button" class="btn btn-formal-outline" (click)="verTodos()" ngbTooltip="Quitar filtros y mostrar todo">
-              <span [data-feather]="'list'" [size]="14" class="mr-1"></span> Ver Todos
-            </button>
-            <button type="button" class="btn btn-formal-ghost" (click)="recargar()" ngbTooltip="Recargar datos del servidor">
-              <span [data-feather]="'refresh-cw'" [size]="14" [class.fa-spin]="isLoading"></span>
-            </button>
-          </div>
-        </div>
 
-        <!-- Filter Body -->
-        <div class="card-body p-2 border-bottom bg-white">
-          <div class="row align-items-end g-2">
-            <!-- Filtro por Lenguaje -->
-            <div class="col-lg-3 col-md-4 col-sm-6">
-              <label class="form-label-formal">
-                <span [data-feather]="'cpu'" [size]="12" class="mr-1 text-slate"></span>Lenguaje / Stack
-              </label>
-              <ng-select [items]="lenguaje"
-                bindLabel="name"
-                bindValue="name"
-                [clearable]="true"
-                placeholder="Todos los Lenguajes"
-                [(ngModel)]="selectedLenguajeFilter"
-                (change)="applyCombinedFilters()"
-                class="custom-select-formal">
-                <ng-template ng-option-tmp let-item="item">
-                  <span class="font-small-2 text-slate">{{ item.name }} - {{ item.descripcion }}</span>
-                </ng-template>
-              </ng-select>
+          <div class="d-flex align-items-center flex-wrap" style="gap: 0.55rem;">
+            <div class="sort-inline-wrap">
+              <span [data-feather]="'arrow-up-down'" [size]="12" class="text-muted"></span>
+              <select class="form-control matte-select-compact" [formControl]="sortByCtrl" aria-label="Ordenar funciones">
+                <option value="activas">Activas primero</option>
+                <option value="nombre">Alfabético (A–Z)</option>
+                <option value="lenguaje">Por Lenguaje</option>
+              </select>
             </div>
 
-            <!-- Filtro por Tipo -->
-            <div class="col-lg-2 col-md-4 col-sm-6">
-              <label class="form-label-formal">
-                <span [data-feather]="'tag'" [size]="12" class="mr-1 text-slate"></span>Tipo
-              </label>
-              <ng-select [items]="tipo"
-                bindLabel="name"
-                bindValue="name"
-                [clearable]="true"
-                placeholder="Todos los Tipos"
-                [(ngModel)]="selectedTipoFilter"
-                (change)="applyCombinedFilters()"
-                class="custom-select-formal">
-                <ng-template ng-option-tmp let-item="item">
-                  <span class="font-small-2 text-slate">{{ item.name }}</span>
-                </ng-template>
-              </ng-select>
-            </div>
-
-            <!-- Búsqueda en Vivo -->
-            <div class="col-lg-4 col-md-4 col-sm-6">
-              <label class="form-label-formal">
-                <span [data-feather]="'search'" [size]="12" class="mr-1 text-slate"></span>Buscar Función
-              </label>
-              <div class="input-group input-group-merge input-group-formal">
-                <div class="input-group-prepend">
-                  <span class="input-group-text"><span [data-feather]="'search'" [size]="14"></span></span>
-                </div>
-                <input [formControl]="searchValueCtrl"
-                  type="text"
-                  class="form-control"
-                  placeholder="Buscar por nombre, descripción, ID..."
-                  (keyup)="filterUpdate($event)"
-                  (search)="filterUpdate($event)"
-                  ngbTooltip="Búsqueda instantánea en tiempo real"
-                  placement="top" />
-                @if (searchValueCtrl.value) {
-                  <div class="input-group-append">
-                    <button class="btn btn-link btn-sm text-muted p-1" type="button" (click)="clearSearch()" ngbTooltip="Limpiar texto">
-                      <span [data-feather]="'x'" [size]="13"></span>
-                    </button>
-                  </div>
-                }
-              </div>
-            </div>
-
-            <!-- Botones de Píldoras de Estado (44px exactos, igual a inputs) -->
-            <div class="col-lg-3 col-md-12 col-sm-12 d-flex justify-content-lg-end mt-2 mt-lg-0">
-              <div class="btn-group w-100 w-lg-auto formal-pill-group" role="group">
-                <button type="button" class="btn"
-                  [ngClass]="selectedStatusFilter === 'all' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                  (click)="setStatusFilter('all')">
-                  Todas ({{ totalFunciones }})
-                </button>
-                <button type="button" class="btn"
-                  [ngClass]="selectedStatusFilter === 'activas' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                  (click)="setStatusFilter('activas')">
-                  Activas ({{ totalActivas }})
-                </button>
-                <button type="button" class="btn"
-                  [ngClass]="selectedStatusFilter === 'inactivas' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                  (click)="setStatusFilter('inactivas')">
-                  Inactivas ({{ totalInactivas }})
-                </button>
-              </div>
+            <div class="view-toggle-group" role="group" aria-label="Modo de vista">
+              <button type="button" class="view-toggle-btn"
+                [class.active]="viewMode === 'grid'"
+                (click)="setViewMode('grid')"
+                ngbTooltip="Vista en cuadrícula">
+                <span [data-feather]="'grid'" [size]="14"></span>
+              </button>
+              <button type="button" class="view-toggle-btn"
+                [class.active]="viewMode === 'list'"
+                (click)="setViewMode('list')"
+                ngbTooltip="Vista en lista compacta">
+                <span [data-feather]="'list'" [size]="14"></span>
+              </button>
             </div>
           </div>
         </div>
 
-        <!-- Datatable Table (Tonos Pasteles Serios) -->
-        <ngx-datatable [rows]="rowData" [rowHeight]="64" class="bootstrap core-bootstrap formal-enterprise-table"
-          [limit]="basicSelectedOptionCtrl.value" [columnMode]="ColumnMode.force" [headerHeight]="44" [footerHeight]="44"
-          [scrollbarH]="true" [class.loading]="isLoading" [loadingIndicator]="isLoading"
-          [rowClass]="getRowClass">
+        <!-- Fila inferior: Buscador, Lenguaje y Tipo con anchos balanceados -->
+        <div class="row g-2 align-items-end">
+          <div class="col-lg-5 col-md-12">
+            <label class="form-label-matte">
+              <span [data-feather]="'search'" [size]="12" class="mr-25"></span>
+              Buscar Función
+            </label>
+            <div class="matte-input-wrapper">
+              <span class="input-icon-left"><span [data-feather]="'search'" [size]="14"></span></span>
+              <input [formControl]="searchValueCtrl"
+                type="text"
+                class="form-control matte-input"
+                placeholder="Nombre, descripción, lenguaje, tipo o ID..."
+                (keyup)="filterUpdate($event)"
+                (search)="filterUpdate($event)" />
+              @if (searchValueCtrl.value) {
+                <button type="button" class="btn-input-clear" (click)="clearSearch()" title="Limpiar búsqueda">
+                  <span [data-feather]="'x'" [size]="13"></span>
+                </button>
+              }
+            </div>
+          </div>
 
-          <!-- Columna: Función & Avatar -->
-          <ngx-datatable-column name="FUNCIÓN" [width]="300">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="d-flex align-items-center">
-                <span [data-feather]="'code'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Función</span>
-              </div>
-            </ng-template>
-            <ng-template let-row="row" ngx-datatable-cell-template>
-              <div class="d-flex align-items-center py-1">
-                <div class="position-relative mr-2 flex-shrink-0">
-                  <div class="avatar avatar-formal-initials" [ngClass]="{
-                    'avatar-inactive': !isRowActive(row)
-                  }">
-                    <span>{{ (row.nombre || 'FN') | initials }}</span>
-                  </div>
-                  <span class="badge-status-dot" [ngClass]="{
-                    'dot-active': isRowActive(row),
-                    'dot-inactive': !isRowActive(row)
-                  }" [ngbTooltip]="isRowActive(row) ? 'Función Activa' : 'Función Inactiva'">
-                  </span>
+          <div class="col-lg-4 col-md-6">
+            <label class="form-label-matte">
+              <span [data-feather]="'cpu'" [size]="12" class="mr-25"></span>
+              Lenguaje
+            </label>
+            <ng-select [items]="lenguaje"
+              bindLabel="name"
+              bindValue="name"
+              [clearable]="true"
+              placeholder="Todos los lenguajes"
+              [(ngModel)]="selectedLenguajeFilter"
+              (change)="applyCombinedFilters()"
+              class="ng-select-matte">
+              <ng-template ng-option-tmp let-item="item">
+                <span class="font-small-2 text-slate">{{ item.name }} — {{ item.descripcion }}</span>
+              </ng-template>
+            </ng-select>
+          </div>
+
+          <div class="col-lg-3 col-md-6">
+            <label class="form-label-matte d-flex align-items-center justify-content-between">
+              <span><span [data-feather]="'tag'" [size]="12" class="mr-25"></span>Tipo</span>
+              @if (hasActiveFilters()) {
+                <a href="javascript:void(0)" class="text-danger font-small-1 font-weight-bold" (click)="verTodos()">Limpiar todo</a>
+              }
+            </label>
+            <ng-select [items]="tipo"
+              bindLabel="name"
+              bindValue="name"
+              [clearable]="true"
+              placeholder="Todos los tipos"
+              [(ngModel)]="selectedTipoFilter"
+              (change)="applyCombinedFilters()"
+              class="ng-select-matte">
+            </ng-select>
+          </div>
+        </div>
+
+        <!-- Chips removibles de filtros activos -->
+        @if (hasActiveFilters()) {
+          <div class="active-filters-strip mt-1">
+            <span class="strip-caption">Filtros activos:</span>
+            @if (selectedStatusFilter !== 'all') {
+              <button type="button" class="active-filter-tag" (click)="setStatusFilter('all')">
+                Estado: {{ selectedStatusFilter }}
+                <span [data-feather]="'x'" [size]="11"></span>
+              </button>
+            }
+            @if (selectedLenguajeFilter) {
+              <button type="button" class="active-filter-tag" (click)="filterLenguaje(null)">
+                Lenguaje: {{ selectedLenguajeFilter }}
+                <span [data-feather]="'x'" [size]="11"></span>
+              </button>
+            }
+            @if (selectedTipoFilter) {
+              <button type="button" class="active-filter-tag" (click)="filterTipo(null)">
+                Tipo: {{ selectedTipoFilter }}
+                <span [data-feather]="'x'" [size]="11"></span>
+              </button>
+            }
+            @if (searchValueCtrl.value?.trim()) {
+              <button type="button" class="active-filter-tag" (click)="clearSearch()">
+                Texto: "{{ searchValueCtrl.value.trim() }}"
+                <span [data-feather]="'x'" [size]="11"></span>
+              </button>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Estado de Carga -->
+    @if (isLoading) {
+      <div class="matte-loading-box text-center py-3 my-2">
+        <span class="spinner-border spinner-border-sm text-primary mr-50" role="status"></span>
+        <span class="text-muted font-weight-bold font-small-3">Cargando funciones del servidor...</span>
+      </div>
+    }
+
+    <!-- Estado Vacío -->
+    @if (!isLoading && rowData.length === 0) {
+      <div class="matte-empty-box text-center py-3 my-2">
+        <div class="empty-icon-circle mb-1 mx-auto">
+          <span [data-feather]="'inbox'" [size]="24"></span>
+        </div>
+        <h6 class="font-weight-bold text-slate mb-25">No se encontraron funciones</h6>
+        <p class="text-muted font-small-2 mb-1">
+          No hay funciones que coincidan con los filtros seleccionados.
+        </p>
+        @if (hasActiveFilters()) {
+          <button type="button" class="btn-pill-matte active" (click)="verTodos()">
+            Restablecer filtros
+          </button>
+        }
+      </div>
+    }
+
+    <!-- ===================================================================== -->
+    <!-- VISTA 1: CUADRÍCULA INTERACTIVA DE FUNCIONES                          -->
+    <!-- ===================================================================== -->
+    @if (!isLoading && rowData.length > 0 && viewMode === 'grid') {
+      <section class="fnx-grid-view">
+        @for (row of pagedFunciones; track row.id || row.nombre) {
+          <div class="card fnx-card-matte" [ngClass]="[getLangMatteClass(row.lenguaje), !isRowActive(row) ? 'card-inactive' : '']">
+            <div class="card-accent-bar"></div>
+
+            <!-- Cabecera -->
+            <div class="card-header-matte">
+              <div class="d-flex align-items-center min-w-0 flex-1">
+                <div class="fnx-lang-badge mr-75" [ngClass]="getLangMatteClass(row.lenguaje)">
+                  <span>{{ (row.nombre || 'FN') | initials }}</span>
                 </div>
-                <div class="d-flex flex-column text-truncate">
-                  <span class="fnx-row-title text-truncate font-weight-bold" [ngbTooltip]="row.nombre">
+                <div class="min-w-0 flex-1">
+                  <span class="fnx-id-tag">V {{ row.version || '0.0.1' }} · #{{ (row.id || '') | slice:0:8 }}</span>
+                  <h4 class="fnx-title-matte text-truncate" [ngbTooltip]="row.nombre" placement="top" container="body">
                     {{ row.nombre }}
+                  </h4>
+                </div>
+              </div>
+
+              <span class="status-pill-matte" [ngClass]="isRowActive(row) ? 'status-active' : 'status-inactive'">
+                <span class="status-dot"></span>
+                {{ isRowActive(row) ? 'Activa' : 'Inactiva' }}
+              </span>
+            </div>
+
+            <!-- Cuerpo -->
+            <div class="card-body-matte">
+              <p class="fnx-desc-text" [title]="row.descripcion || 'Sin descripción'">
+                {{ row.descripcion || 'Sin descripción registrada' }}
+              </p>
+
+              <div class="meta-grid-matte">
+                <div class="meta-row">
+                  <span class="meta-label">
+                    <span [data-feather]="'cpu'" [size]="13" class="mr-50"></span>
+                    Lenguaje
                   </span>
-                  <div class="d-flex align-items-center mt-25 flex-wrap gap-1">
-                    <span class="badge-pastel-mono">V {{ row.version || '0.0.1' }}</span>
-                    @if (row.id) {
-                      <span class="badge-pastel-mono ml-1" [title]="'ID: ' + row.id">
-                        #{{ row.id | slice:0:8 }}
-                      </span>
+                  <span class="lang-engine-pill" [ngClass]="getLangMatteClass(row.lenguaje)">
+                    {{ row.lenguaje || 'N/D' }}
+                  </span>
+                </div>
+
+                <div class="meta-row">
+                  <span class="meta-label">
+                    <span [data-feather]="'tag'" [size]="13" class="mr-50"></span>
+                    Clasificación
+                  </span>
+                  <div class="d-flex align-items-center" style="gap: 4px;">
+                    <span class="meta-value-mono">{{ row.tipo || 'N/D' }}</span>
+                    @if (row.categoria === 'PROGRAM' || (row.tiempo && row.tiempo !== '')) {
+                      <span class="cron-mini-pill" [ngbTooltip]="'Cron: ' + (row.tiempo || 'Programada')">Cron</span>
                     }
                   </div>
                 </div>
-              </div>
-            </ng-template>
-          </ngx-datatable-column>
 
-          <!-- Columna: Lenguaje / Stack -->
-          <ngx-datatable-column name="LENGUAJE" [width]="130" [cellClass]="'d-flex align-items-center justify-content-center'">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="w-100 text-center d-flex align-items-center justify-content-center">
-                <span [data-feather]="'cpu'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Lenguaje</span>
+                <div class="meta-row">
+                  <span class="meta-label">
+                    <span [data-feather]="'corner-down-right'" [size]="13" class="mr-50"></span>
+                    Retorno
+                  </span>
+                  <span class="meta-value-mono">{{ row.retorno || 'NULL' }}</span>
+                </div>
               </div>
-            </ng-template>
-            <ng-template let-row="row" ngx-datatable-cell-template>
-              <div class="badge-pastel-branch text-truncate max-w-100">
-                <span [data-feather]="'cpu'" [size]="11" class="mr-1 flex-shrink-0"></span>
-                <span>{{ row.lenguaje }}</span>
-              </div>
-            </ng-template>
-          </ngx-datatable-column>
+            </div>
 
-          <!-- Columna: Tipo & Categoría -->
-          <ngx-datatable-column name="CLASIFICACIÓN" [width]="160" [cellClass]="'d-flex align-items-center'">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="d-flex align-items-center">
-                <span [data-feather]="'tag'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Clasificación</span>
+            <!-- Pie con Acciones Interactivas -->
+            <div class="card-footer-matte">
+              <button type="button" class="footer-edit-trigger" (click)="ModalEdit(ModalEditFunction, row)">
+                <span [data-feather]="'edit'" [size]="13"></span>
+                <span>Editar Código</span>
+              </button>
+
+              <div class="d-flex align-items-center" style="gap: 5px;">
+                @if (row.tiempo && row.tiempo !== '') {
+                  <button type="button" class="footer-icon-btn btn-cron"
+                    (click)="ModalConfig(ModalConfigFunction, row)"
+                    ngbTooltip="Configurar tarea programada" placement="top" container="body">
+                    <span [data-feather]="'settings'" [size]="13"></span>
+                  </button>
+                }
+                <button type="button" class="footer-icon-btn"
+                  (click)="copiarNombreFuncion($event, row.nombre)"
+                  ngbTooltip="Copiar nombre de función" placement="top" container="body">
+                  <span [data-feather]="'copy'" [size]="12"></span>
+                </button>
               </div>
-            </ng-template>
-            <ng-template let-row="row" ngx-datatable-cell-template>
-              <div class="d-flex flex-column">
-                <div class="d-flex align-items-center gap-1">
-                  <span class="badge-pastel-mono">{{ row.tipo }}</span>
-                  @if (row.categoria === 'PROGRAM') {
-                    <span class="badge-pastel-sand ml-1" ngbTooltip="Tarea programada">Cron</span>
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ===================================================================== -->
+    <!-- VISTA 2: LISTA COMPACTA INTERACTIVA                                   -->
+    <!-- ===================================================================== -->
+    @if (!isLoading && rowData.length > 0 && viewMode === 'list') {
+      <section class="fnx-list-view">
+        @for (row of pagedFunciones; track row.id || row.nombre) {
+          <div class="fnx-list-row" [ngClass]="isRowActive(row) ? 'row-is-active' : 'row-is-inactive'">
+            <div class="list-col-main" (click)="ModalEdit(ModalEditFunction, row)">
+              <div class="fnx-lang-badge" [ngClass]="getLangMatteClass(row.lenguaje)">
+                <span>{{ (row.nombre || 'FN') | initials }}</span>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
+                  <strong class="list-fnx-name text-truncate">{{ row.nombre }}</strong>
+                  <span class="list-ver-pill">V {{ row.version || '0.0.1' }}</span>
+                  @if (row.categoria === 'PROGRAM' || (row.tiempo && row.tiempo !== '')) {
+                    <span class="cron-mini-pill">Cron</span>
                   }
                 </div>
-                <span class="font-small-2 text-muted mt-25">{{ row.retorno ? ('Retorna: ' + row.retorno) : '' }}</span>
-              </div>
-            </ng-template>
-          </ngx-datatable-column>
-
-          <!-- Columna: Descripción (Contenido picado y en mayúsculas) -->
-          <ngx-datatable-column prop="descripcion" name="DESCRIPCIÓN" [width]="410" [cellClass]="'description-cell'">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="d-flex align-items-center">
-                <span [data-feather]="'file-text'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Descripción</span>
-              </div>
-            </ng-template>
-            <ng-template let-descripcion="value" ngx-datatable-cell-template>
-              <div class="d-flex align-items-center w-100 min-w-0" style="flex: 1; min-width: 0;">
-                <span class="font-weight-bold text-slate text-truncate d-block w-100 font-small-2"
-                      style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
-                      [title]="(descripcion || 'SIN DESCRIPCIÓN') | uppercase">
-                  {{ descripcion ? ((descripcion.length > 70 ? (descripcion.slice(0, 70) + '...') : descripcion) | uppercase) : 'SIN DESCRIPCIÓN' }}
+                <span class="list-fnx-desc text-truncate">
+                  {{ row.descripcion || 'Sin descripción registrada' }}
                 </span>
               </div>
-            </ng-template>
-          </ngx-datatable-column>
+            </div>
 
-          <!-- Columna: Acciones Rápidas + Menú Contextual -->
-          <ngx-datatable-column name="ACCIONES" [width]="120" [sortable]="false" [canAutoResize]="false"
-            [cellClass]="'d-flex align-items-center justify-content-center'">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="w-100 text-center d-flex align-items-center justify-content-center">
-                <span [data-feather]="'sliders'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Acciones</span>
-              </div>
-            </ng-template>
-            <ng-template ngx-datatable-cell-template let-row="row">
-              <div class="d-flex align-items-center justify-content-center gap-1 w-100">
+            <div class="list-col-meta">
+              <span class="lang-engine-pill" [ngClass]="getLangMatteClass(row.lenguaje)">{{ row.lenguaje || 'N/D' }}</span>
+              <span class="meta-value-mono">{{ row.tipo || 'N/D' }}</span>
+              <span class="status-pill-matte" [ngClass]="isRowActive(row) ? 'status-active' : 'status-inactive'">
+                <span class="status-dot"></span>
+                {{ isRowActive(row) ? 'Activa' : 'Inactiva' }}
+              </span>
 
-                <!-- Acción Rápida 1: Editar Función -->
-                <button type="button"
-                  class="btn btn-formal-icon btn-action-slate"
-                  (click)="ModalEdit(ModalEditFunction, row)"
-                  ngbTooltip="Editar Función">
-                  <span [data-feather]="'edit'" [size]="15"></span>
+              <button type="button" class="footer-icon-btn"
+                (click)="ModalEdit(ModalEditFunction, row)"
+                ngbTooltip="Editar código" placement="top" container="body">
+                <span [data-feather]="'edit'" [size]="13"></span>
+              </button>
+
+              @if (row.tiempo && row.tiempo !== '') {
+                <button type="button" class="footer-icon-btn btn-cron"
+                  (click)="ModalConfig(ModalConfigFunction, row)"
+                  ngbTooltip="Configurar tarea programada" placement="top" container="body">
+                  <span [data-feather]="'settings'" [size]="13"></span>
                 </button>
+              }
 
-                <!-- Acción Rápida 2: Configurar Tarea (si tiene tiempo) -->
-                @if (row.tiempo != '') {
-                  <button type="button"
-                    class="btn btn-formal-icon btn-action-sage"
-                    (click)="ModalConfig(ModalConfigFunction, row)"
-                    ngbTooltip="Configurar Tarea">
-                    <span [data-feather]="'settings'" [size]="15"></span>
-                  </button>
-                }
+              <button type="button" class="footer-icon-btn"
+                (click)="copiarNombreFuncion($event, row.nombre)"
+                ngbTooltip="Copiar nombre" placement="top" container="body">
+                <span [data-feather]="'copy'" [size]="12"></span>
+              </button>
+            </div>
+          </div>
+        }
+      </section>
+    }
 
-                <!-- Menú Contextual Dropdown -->
-                <div ngbDropdown container="body" class="d-inline-block">
-                  <button ngbDropdownToggle type="button"
-                    class="btn btn-formal-icon btn-action-more hide-arrow"
-                    rippleEffect
-                    ngbTooltip="Más Opciones">
-                    <span [data-feather]="'more-vertical'" [size]="15"></span>
-                  </button>
-                  <div ngbDropdownMenu class="dropdown-menu-right formal-context-menu py-1">
-                    <div class="context-menu-header px-2 py-1">
-                      {{ row.nombre }}
-                    </div>
+    <!-- ===================================================================== -->
+    <!-- PAGINADOR ORGANIZADO Y RESUMEN                                        -->
+    <!-- ===================================================================== -->
+    @if (!isLoading && rowData.length > 0) {
+      <div class="matte-summary-footer mt-2">
+        <div class="summary-stats-group">
+          <span class="summary-title">
+            <span [data-feather]="'bar-chart-2'" [size]="14" class="mr-50"></span>
+            Mostrando <strong>{{ pageRangeStart }}–{{ pageRangeEnd }}</strong> de <strong>{{ rowData.length }}</strong>
+          </span>
+          <span class="summary-sep">•</span>
+          <span class="summary-item text-sage"><strong>{{ totalActivas }}</strong> activas</span>
+          <span class="summary-sep">•</span>
+          <span class="summary-item text-sand"><strong>{{ totalProgramadas }}</strong> cron</span>
+          <span class="summary-sep">•</span>
+          <span class="summary-item"><strong>{{ totalInactivas }}</strong> inactivas</span>
+        </div>
 
-                    <a (click)="ModalEdit(ModalEditFunction, row)" ngbDropdownItem class="dropdown-item py-1 d-flex align-items-center">
-                      <span [data-feather]="'edit'" [size]="14" class="mr-2 text-slate"></span>
-                      <span>Editar Código</span>
-                    </a>
+        <div class="paginator-center-wrap">
+          @if (rowData.length > pageSize) {
+            <ngb-pagination
+              [collectionSize]="rowData.length"
+              [(page)]="page"
+              [pageSize]="pageSize"
+              [maxSize]="5"
+              [rotate]="true"
+              [boundaryLinks]="true"
+              size="sm"
+              class="pastel-pagination mb-0"
+              aria-label="Paginación de funciones">
+              <ng-template ngbPaginationFirst>
+                <span [data-feather]="'chevrons-left'" [size]="13"></span>
+              </ng-template>
+              <ng-template ngbPaginationPrevious>
+                <span [data-feather]="'chevron-left'" [size]="13"></span>
+              </ng-template>
+              <ng-template ngbPaginationNumber let-p>{{ p }}</ng-template>
+              <ng-template ngbPaginationNext>
+                <span [data-feather]="'chevron-right'" [size]="13"></span>
+              </ng-template>
+              <ng-template ngbPaginationLast>
+                <span [data-feather]="'chevrons-right'" [size]="13"></span>
+              </ng-template>
+            </ngb-pagination>
+          } @else {
+            <span class="single-page-badge">Página 1 de 1</span>
+          }
+        </div>
 
-                    @if (row.tiempo != '') {
-                      <a (click)="ModalConfig(ModalConfigFunction, row)" ngbDropdownItem class="dropdown-item py-1 d-flex align-items-center">
-                        <span [data-feather]="'settings'" [size]="14" class="mr-2 text-sage"></span>
-                        <span>Configuración de Tarea</span>
-                      </a>
-                    }
-                  </div>
-                </div>
-
-              </div>
-            </ng-template>
-          </ngx-datatable-column>
-
-        </ngx-datatable>
-
+        <div class="paginator-size-wrap">
+          <span class="size-label">Por pág.:</span>
+          <div class="size-pill-group">
+            @for (sz of [8, 12, 16, 24]; track sz) {
+              <button type="button" class="size-pill-btn"
+                [class.active]="pageSize === sz"
+                (click)="setPageSize(sz)">
+                {{ sz }}
+              </button>
+            }
+          </div>
+        </div>
       </div>
-    </section>
-
+    }
   </div>
 </div>
 
@@ -408,28 +501,41 @@
         <div class="col-xl-12 col-md-12 col-12">
           <div class="row">
 
-            <!-- Fila 1: Nombre, Tipo y Estado -->
+            <!-- Fila 1: Nombre con Validación OK, Tipo y Estado -->
             <div class="col-md-6 col-12 mb-1">
-              <label class="form-label-formal">
-                <span [data-feather]="'code'" [size]="12" class="mr-1 text-slate"></span>Nombre de la Función
+              <label class="form-label-formal d-flex align-items-center justify-content-between">
+                <span><span [data-feather]="'code'" [size]="12" class="mr-1 text-slate"></span>Nombre de la Función <span class="text-danger">*</span></span>
+                @if (funcionValidationState === 'ok') {
+                  <span class="fnx-val-pill ok"><span [data-feather]="'check-circle'" [size]="11"></span> OK Disponible</span>
+                } @else if (funcionValidationState === 'duplicate') {
+                  <span class="fnx-val-pill dup"><span [data-feather]="'alert-circle'" [size]="11"></span> Ya existe</span>
+                }
               </label>
-              <div class="input-group input-group-merge input-group-pastel">
+              <div class="input-group input-group-merge input-group-pastel"
+                [class.input-ok]="funcionValidationState === 'ok'"
+                [class.input-dup]="funcionValidationState === 'duplicate' || (submitted && f.nombre.errors)">
                 <div class="input-group-prepend">
                   <span class="input-group-text"><span [data-feather]="'code'" [size]="14"></span></span>
                 </div>
-                <input type="text" formControlName="nombre" class="form-control" placeholder="Ingrese nombre de la función"
-                  tabindex="1" autofocus [ngClass]="{ 'is-invalid': submitted && f.nombre.errors }" />
+                <input type="text" formControlName="nombre" class="form-control" placeholder="Ej: Fnx_ProcesarLote"
+                  tabindex="1" autofocus (blur)="validarExistenciaFuncion()" />
+                <div class="input-group-append">
+                  <button type="button" class="btn-inline-validate" (click)="validarExistenciaFuncion()" ngbTooltip="Validar disponibilidad del nombre">
+                    <span [data-feather]="funcionValidationState === 'ok' ? 'check' : 'shield'" [size]="13"></span>
+                    <span>Validar</span>
+                  </button>
+                </div>
               </div>
-              @if (submitted && f.nombre.errors) {
-                <small class="text-danger mt-25 d-block">
-                  Nombre de función es requerido
-                </small>
+              @if (funcionValidationState === 'duplicate' || (submitted && f.nombre.errors)) {
+                <small class="text-danger mt-25 d-block">{{ funcionValidationMsg || 'El nombre de función es obligatorio' }}</small>
+              } @else if (funcionValidationState === 'ok') {
+                <small class="text-sage mt-25 d-block">{{ funcionValidationMsg }}</small>
               }
             </div>
 
             <div class="col-md-3 col-12 mb-1">
               <label class="form-label-formal">
-                <span [data-feather]="'tag'" [size]="12" class="mr-1 text-slate"></span>Tipo
+                <span [data-feather]="'tag'" [size]="12" class="mr-1 text-slate"></span>Tipo <span class="text-danger">*</span>
               </label>
               <div class="ng-select-group-pastel">
                 <div class="input-group-prepend">
@@ -443,36 +549,45 @@
 
             <div class="col-md-3 col-12 mb-1">
               <label class="form-label-formal">
-                <span [data-feather]="'activity'" [size]="12" class="mr-1 text-slate"></span>Estado
+                <span [data-feather]="'activity'" [size]="12" class="mr-1 text-slate"></span>Estado <span class="text-danger">*</span>
               </label>
-              <div class="ng-select-group-pastel is-disabled">
+              <div class="ng-select-group-pastel">
                 <div class="input-group-prepend">
                   <span class="input-group-text"><span [data-feather]="'activity'" [size]="14"></span></span>
                 </div>
                 <ng-select [items]="estatus" formControlName="estatus" placeholder="Seleccione Estado"
-                  [attr.disabled]="true" bindLabel="name" bindValue="id" [clearable]="false">
+                  bindLabel="name" bindValue="id" [clearable]="false">
                 </ng-select>
               </div>
             </div>
 
-            <!-- Fila 2: Lenguaje, Categoría y Retorno -->
+            <!-- Fila 2: Lenguaje con Iconos, Categoría y Retorno -->
             <div class="col-md-4 col-12 mb-1">
               <label class="form-label-formal">
-                <span [data-feather]="'cpu'" [size]="12" class="mr-1 text-slate"></span>Lenguaje
+                <span [data-feather]="'cpu'" [size]="12" class="mr-1 text-slate"></span>Lenguaje <span class="text-danger">*</span>
               </label>
               <div class="ng-select-group-pastel">
-                <div class="input-group-prepend">
-                  <span class="input-group-text"><span [data-feather]="'cpu'" [size]="14"></span></span>
-                </div>
                 <ng-select [items]="lenguaje" formControlName="lenguaje" bindLabel="descripcion"
-                  placeholder="Seleccione Lenguaje" bindValue="name" [clearable]="false">
+                  placeholder="Seleccione Lenguaje" bindValue="name" [clearable]="false" class="w-100">
+                  <ng-template ng-option-tmp let-item="item">
+                    <div class="d-flex align-items-center" style="gap: 8px;">
+                      <span class="lang-mini-icon" [style.background]="item.bg" [style.color]="item.color">{{ item.short }}</span>
+                      <span class="font-small-2 font-weight-bold text-slate">{{ item.descripcion }}</span>
+                    </div>
+                  </ng-template>
+                  <ng-template ng-label-tmp let-item="item">
+                    <div class="d-inline-flex align-items-center" style="gap: 7px;">
+                      <span class="lang-mini-icon sm" [style.background]="item.bg" [style.color]="item.color">{{ item.short }}</span>
+                      <span class="font-small-2 font-weight-bold text-slate">{{ item.descripcion }}</span>
+                    </div>
+                  </ng-template>
                 </ng-select>
               </div>
             </div>
 
             <div class="col-md-4 col-12 mb-1">
               <label class="form-label-formal">
-                <span [data-feather]="'folder'" [size]="12" class="mr-1 text-slate"></span>Categoría
+                <span [data-feather]="'folder'" [size]="12" class="mr-1 text-slate"></span>Categoría <span class="text-danger">*</span>
               </label>
               <div class="ng-select-group-pastel">
                 <div class="input-group-prepend">
@@ -486,7 +601,7 @@
 
             <div class="col-md-4 col-12 mb-1">
               <label class="form-label-formal">
-                <span [data-feather]="'corner-down-right'" [size]="12" class="mr-1 text-slate"></span>Valor de Retorno
+                <span [data-feather]="'corner-down-right'" [size]="12" class="mr-1 text-slate"></span>Valor de Retorno <span class="text-danger">*</span>
               </label>
               <div class="ng-select-group-pastel">
                 <div class="input-group-prepend">
@@ -498,17 +613,16 @@
               </div>
             </div>
 
-            <!-- Fila 3: Metadatos y Aplicación / Tiempo -->
+            <!-- Fila 3: ID Bloqueado, Versión, Aplicación y Cron -->
             <div class="col-md-3 col-12 mb-1">
               <label class="form-label-formal">
-                <span [data-feather]="'hash'" [size]="12" class="mr-1 text-slate"></span>ID Proceso
+                <span [data-feather]="'lock'" [size]="12" class="mr-1 text-slate"></span>ID Proceso (Solo lectura)
               </label>
               <div class="input-group-pastel is-readonly">
                 <div class="input-group-prepend">
-                  <span class="input-group-text"><span [data-feather]="'hash'" [size]="14"></span></span>
+                  <span class="input-group-text"><span [data-feather]="'lock'" [size]="13"></span></span>
                 </div>
-                <input type="text" formControlName="id" [readonly]="true" class="form-control" placeholder="ID de proceso"
-                  tabindex="1" />
+                <input type="text" formControlName="id" [readonly]="true" class="form-control" placeholder="ID único" />
               </div>
             </div>
 
@@ -518,10 +632,9 @@
               </label>
               <div class="input-group-pastel is-readonly">
                 <div class="input-group-prepend">
-                  <span class="input-group-text"><span [data-feather]="'git-branch'" [size]="14"></span></span>
+                  <span class="input-group-text"><span [data-feather]="'git-branch'" [size]="13"></span></span>
                 </div>
-                <input type="text" formControlName="version" [readonly]="true" class="form-control" placeholder="Versión"
-                  tabindex="1" />
+                <input type="text" formControlName="version" [readonly]="true" class="form-control" />
               </div>
             </div>
 
@@ -558,24 +671,48 @@
               </div>
             }
 
-            <!-- Fila 4: Descripción -->
+            <!-- Fila 4: Descripción con contador -->
             <div class="col-md-12 col-12 mb-1">
-              <label class="form-label-formal">
-                <span [data-feather]="'file-text'" [size]="12" class="mr-1 text-slate"></span>Descripción
+              <label class="form-label-formal d-flex align-items-center justify-content-between">
+                <span><span [data-feather]="'file-text'" [size]="12" class="mr-1 text-slate"></span>Descripción <span class="text-danger">*</span></span>
+                <span class="char-counter-pill">{{ descripcionCharCount }} caracteres</span>
               </label>
-              <textarea type="text" formControlName="descripcion" rows="2" class="form-control"
-                style="border: 1.5px solid #ede9fe; border-radius: 12px; background: #fafbfe;"
+              <textarea type="text" formControlName="descripcion" rows="2" class="form-control fnx-textarea-pastel"
                 placeholder="Describa el objetivo o comportamiento de la función" tabindex="1"></textarea>
             </div>
 
-            <!-- Fila 5: Editor de Código CodeMirror -->
-            <div class="col-md-12 col-12 mb-0">
-              <label class="form-label-formal d-flex align-items-center justify-content-between">
-                <span><span [data-feather]="'code'" [size]="12" class="mr-1 text-slate"></span>Código Fuente</span>
-                <span class="badge-pastel-mono">Modo: {{ loginForm.value.lenguaje || 'SCRIPT' }}</span>
-              </label>
-              <ngx-codemirror formControlName="codigo" [options]="codeMirrorOptions"
-                (click)="clickRefresh($event)" class="d-block"></ngx-codemirror>
+            <!-- Fila 5: Editor Moderno con Barra de Lenguaje, Conteo, Auto-Selección y Copiado -->
+            <div class="col-md-12 col-12 mb-0" #addEditorHost>
+              <div class="modern-editor-shell">
+                <div class="editor-toolbar">
+                  <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+                    @let langAdd = getLanguageMeta(loginForm.get('lenguaje')?.value);
+                    <span class="lang-mini-icon" [style.background]="langAdd.bg" [style.color]="langAdd.color">{{ langAdd.short }}</span>
+                    <strong class="font-small-2 text-slate">Código Fuente · {{ langAdd.descripcion }}</strong>
+                    <span class="editor-mode-chip">{{ langAdd.cmMode }}</span>
+                  </div>
+
+                  <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
+                    <span class="char-counter-pill">
+                      {{ codigoCharCount | number }} caracteres · {{ codigoLineCount }} líneas
+                    </span>
+                    <button type="button" class="editor-tool-btn" (click)="seleccionarTodoCodigo(addEditorHost)" ngbTooltip="Seleccionar todo el código">
+                      <span [data-feather]="'maximize-2'" [size]="12"></span>
+                      <span>Seleccionar</span>
+                    </button>
+                    <button type="button" class="editor-tool-btn" (click)="limpiarCaracteresInvisiblesCodigo()" ngbTooltip="Limpiar caracteres invisibles o tipográficos">
+                      <span [data-feather]="'sliders'" [size]="12"></span>
+                      <span>Limpiar</span>
+                    </button>
+                    <button type="button" class="editor-tool-btn primary" (click)="copiarCodigoFuente()" ngbTooltip="Copiar código fuente">
+                      <span [data-feather]="'copy'" [size]="12"></span>
+                      <span>Copiar</span>
+                    </button>
+                  </div>
+                </div>
+                <ngx-codemirror formControlName="codigo" [options]="codeMirrorOptions"
+                  (click)="clickRefresh($event)" class="d-block"></ngx-codemirror>
+              </div>
             </div>
 
           </div>
@@ -758,42 +895,78 @@
 </ng-template>
 
 <!-- ========================================================================= -->
-<!-- MODAL: EDITAR FUNCIÓN (ESTILO SWEETALERT LOGOUT, 24PX, SIN ICONOS)        -->
+<!-- MODAL: EDITAR FUNCIÓN (MODERNO: SEMVER, VALIDACIÓN OK, EDITOR MEJORADO)   -->
 <!-- ========================================================================= -->
 <ng-template #ModalEditFunction let-modal>
   <div class="modal-formal-dialog">
-    <div class="modal-header formal-modal-header py-2 px-3 d-flex align-items-center justify-content-between">
+    <div class="modal-header formal-modal-header py-2 px-3 d-flex align-items-center justify-content-between flex-wrap" style="gap: 8px;">
       <div class="d-flex align-items-center">
-        <div class="formal-modal-icon-box mr-2">
-          <span [data-feather]="'edit-3'" [size]="16"></span>
+        @let langEditHead = getLanguageMeta(loginForm.get('lenguaje')?.value);
+        <div class="formal-modal-icon-box mr-2" [style.background]="langEditHead.bg" [style.color]="langEditHead.color">
+          <span class="font-weight-bold font-small-2">{{ langEditHead.short }}</span>
         </div>
         <div>
-          <h6 class="modal-title font-weight-bold mb-0 text-slate-900">Editar Función</h6>
-          <span class="text-muted font-small-1">Modifique los parámetros y el código fuente de: <b>{{ loginForm.value.nombre }}</b></span>
+          <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+            <h6 class="modal-title font-weight-bold mb-0 text-slate-900">Editar Función</h6>
+            @let verInfo = versionChangeInfo;
+            <span class="version-preview-pill" [ngClass]="'ver-' + verInfo.level">
+              <span [data-feather]="'git-branch'" [size]="11"></span>
+              @if (verInfo.level === 'none') {
+                <span>v{{ verInfo.current }}</span>
+              } @else {
+                <span>v{{ verInfo.current }} → v{{ verInfo.next }} ({{ verInfo.label }})</span>
+              }
+            </span>
+          </div>
+          <span class="text-muted font-small-1">
+            ID: <code>{{ loginForm.getRawValue().id }}</code> · Editando <b>{{ loginForm.get('nombre')?.value }}</b>
+          </span>
         </div>
       </div>
-      <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Close">
+      <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Cerrar">
         &times;
       </button>
     </div>
 
     <form class="auth-login-form" [formGroup]="loginForm" (ngSubmit)="Editarfuncion()">
       <div class="modal-body p-3" tabindex="0" ngbAutofocus>
-        <div class="col-xl-12 col-md-12 col-12">
+        <div class="col-xl-12 col-md-12 col-12 p-0">
           <div class="row">
 
+            <!-- Nombre con Validación de Existencia + OK -->
             <div class="col-md-6 col-12 mb-1">
-              <label class="form-label-formal">Nombre Función</label>
-              <div class="input-group input-group-merge input-group-pastel">
+              <label class="form-label-formal d-flex align-items-center justify-content-between">
+                <span><span [data-feather]="'code'" [size]="12" class="mr-1 text-slate"></span>Nombre Función <span class="text-danger">*</span></span>
+                @if (funcionValidationState === 'ok') {
+                  <span class="fnx-val-pill ok"><span [data-feather]="'check-circle'" [size]="11"></span> OK Validado</span>
+                } @else if (funcionValidationState === 'duplicate') {
+                  <span class="fnx-val-pill dup"><span [data-feather]="'alert-circle'" [size]="11"></span> Ya existe</span>
+                }
+              </label>
+              <div class="input-group input-group-merge input-group-pastel"
+                [class.input-ok]="funcionValidationState === 'ok'"
+                [class.input-dup]="funcionValidationState === 'duplicate' || (submitted && f.nombre.errors)">
                 <div class="input-group-prepend">
                   <span class="input-group-text"><span [data-feather]="'code'" [size]="14"></span></span>
                 </div>
-                <input type="text" formControlName="nombre" class="form-control" placeholder="Ingrese nombre de la función" tabindex="1" />
+                <input type="text" formControlName="nombre" class="form-control" placeholder="Ingrese nombre de la función"
+                  tabindex="1" (blur)="validarExistenciaFuncion()" />
+                <div class="input-group-append">
+                  <button type="button" class="btn-inline-validate" (click)="validarExistenciaFuncion()" ngbTooltip="Verificar si el nombre ya existe">
+                    <span [data-feather]="funcionValidationState === 'ok' ? 'check' : 'shield'" [size]="13"></span>
+                    <span>Validar</span>
+                  </button>
+                </div>
               </div>
+              @if (funcionValidationState === 'duplicate' || (submitted && f.nombre.errors)) {
+                <small class="text-danger mt-25 d-block">{{ funcionValidationMsg || 'Nombre obligatorio' }}</small>
+              } @else if (funcionValidationState === 'ok') {
+                <small class="text-sage mt-25 d-block">{{ funcionValidationMsg }}</small>
+              }
             </div>
 
             <div class="col-md-3 col-12 mb-1">
-              <label class="form-label-formal">Tipo</label>
+              <label class="form-label-formal">Tipo <span class="text-danger">*</span></label>
               <div class="ng-select-group-pastel">
                 <div class="input-group-prepend">
                   <span class="input-group-text"><span [data-feather]="'tag'" [size]="14"></span></span>
@@ -803,7 +976,7 @@
             </div>
 
             <div class="col-md-3 col-12 mb-1">
-              <label class="form-label-formal">Estado</label>
+              <label class="form-label-formal">Estado <span class="text-danger">*</span></label>
               <div class="ng-select-group-pastel">
                 <div class="input-group-prepend">
                   <span class="input-group-text"><span [data-feather]="'activity'" [size]="14"></span></span>
@@ -812,18 +985,29 @@
               </div>
             </div>
 
+            <!-- Lenguaje con Iconos -->
             <div class="col-md-4 col-12 mb-1">
-              <label class="form-label-formal">Lenguaje</label>
+              <label class="form-label-formal">Lenguaje <span class="text-danger">*</span></label>
               <div class="ng-select-group-pastel">
-                <div class="input-group-prepend">
-                  <span class="input-group-text"><span [data-feather]="'cpu'" [size]="14"></span></span>
-                </div>
-                <ng-select [items]="lenguaje" formControlName="lenguaje" bindLabel="descripcion" bindValue="name" [clearable]="false"></ng-select>
+                <ng-select [items]="lenguaje" formControlName="lenguaje" bindLabel="descripcion" bindValue="name" [clearable]="false" class="w-100">
+                  <ng-template ng-option-tmp let-item="item">
+                    <div class="d-flex align-items-center" style="gap: 8px;">
+                      <span class="lang-mini-icon" [style.background]="item.bg" [style.color]="item.color">{{ item.short }}</span>
+                      <span class="font-small-2 font-weight-bold text-slate">{{ item.descripcion }}</span>
+                    </div>
+                  </ng-template>
+                  <ng-template ng-label-tmp let-item="item">
+                    <div class="d-inline-flex align-items-center" style="gap: 7px;">
+                      <span class="lang-mini-icon sm" [style.background]="item.bg" [style.color]="item.color">{{ item.short }}</span>
+                      <span class="font-small-2 font-weight-bold text-slate">{{ item.descripcion }}</span>
+                    </div>
+                  </ng-template>
+                </ng-select>
               </div>
             </div>
 
             <div class="col-md-4 col-12 mb-1">
-              <label class="form-label-formal">Categoría</label>
+              <label class="form-label-formal">Categoría <span class="text-danger">*</span></label>
               <div class="ng-select-group-pastel">
                 <div class="input-group-prepend">
                   <span class="input-group-text"><span [data-feather]="'folder'" [size]="14"></span></span>
@@ -833,7 +1017,7 @@
             </div>
 
             <div class="col-md-4 col-12 mb-1">
-              <label class="form-label-formal">Valor Retorno</label>
+              <label class="form-label-formal">Valor Retorno <span class="text-danger">*</span></label>
               <div class="ng-select-group-pastel">
                 <div class="input-group-prepend">
                   <span class="input-group-text"><span [data-feather]="'corner-down-right'" [size]="14"></span></span>
@@ -842,21 +1026,32 @@
               </div>
             </div>
 
-            <div class="col-md-3 col-12 mb-1">
-              <label class="form-label-formal">ID Proceso</label>
+            <!-- ID No Editable + Versión SemVer Dinámica + Tiempo Cron -->
+            <div class="col-md-4 col-12 mb-1">
+              <label class="form-label-formal">
+                <span [data-feather]="'lock'" [size]="12" class="mr-1 text-slate"></span>ID Proceso (No editable)
+              </label>
               <div class="input-group-pastel is-readonly">
+                <div class="input-group-prepend">
+                  <span class="input-group-text"><span [data-feather]="'lock'" [size]="13"></span></span>
+                </div>
                 <input type="text" formControlName="id" [readonly]="true" class="form-control" />
               </div>
             </div>
 
-            <div class="col-md-2 col-12 mb-1">
-              <label class="form-label-formal">Versión</label>
-              <div class="input-group-pastel is-readonly">
-                <input type="text" formControlName="version" [readonly]="true" class="form-control" />
+            <div class="col-md-3 col-12 mb-1">
+              <label class="form-label-formal">
+                <span [data-feather]="'git-branch'" [size]="12" class="mr-1 text-slate"></span>Versión (SemVer)
+              </label>
+              <div class="input-group-pastel is-readonly justify-content-between px-1">
+                <span class="font-weight-bold text-slate font-small-3">v{{ versionChangeInfo.next }}</span>
+                <span class="ver-mini-tag" [ngClass]="'ver-' + versionChangeInfo.level">
+                  {{ versionChangeInfo.label }}
+                </span>
               </div>
             </div>
 
-            <div class="col-md-7 col-12 mb-1">
+            <div class="col-md-5 col-12 mb-1">
               <label class="form-label-formal">Tiempo (Cron)</label>
               <div class="input-group input-group-merge input-group-pastel">
                 <div class="input-group-prepend">
@@ -871,32 +1066,69 @@
               </div>
             </div>
 
+            <!-- Descripción con conteo -->
             <div class="col-md-12 col-12 mb-1">
-              <label class="form-label-formal">Descripción</label>
-              <textarea type="text" formControlName="descripcion" rows="2" class="form-control"
-                style="border: 1.5px solid #ede9fe; border-radius: 12px; background: #fafbfe;"></textarea>
+              <label class="form-label-formal d-flex align-items-center justify-content-between">
+                <span><span [data-feather]="'file-text'" [size]="12" class="mr-1 text-slate"></span>Descripción <span class="text-danger">*</span></span>
+                <span class="char-counter-pill">{{ descripcionCharCount }} caracteres</span>
+              </label>
+              <textarea type="text" formControlName="descripcion" rows="2" class="form-control fnx-textarea-pastel"></textarea>
             </div>
 
-            <div class="col-md-12 col-12 mb-0">
-              <label class="form-label-formal d-flex align-items-center justify-content-between">
-                <span>Código Fuente</span>
-                <span class="badge-pastel-mono">Modo: {{ loginForm.value.lenguaje || 'SCRIPT' }}</span>
-              </label>
-              <ngx-codemirror formControlName="codigo" [options]="codeMirrorOptions"
-                (click)="clickRefresh($event)" class="d-block"></ngx-codemirror>
+            <!-- Editor de Código Moderno con Icono de Lenguaje, Conteo, Auto-Selección y Copiado -->
+            <div class="col-md-12 col-12 mb-0" #editEditorHost>
+              <div class="modern-editor-shell">
+                <div class="editor-toolbar">
+                  <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+                    @let langEdit = getLanguageMeta(loginForm.get('lenguaje')?.value);
+                    <span class="lang-mini-icon" [style.background]="langEdit.bg" [style.color]="langEdit.color">{{ langEdit.short }}</span>
+                    <strong class="font-small-2 text-slate">Código Fuente · {{ langEdit.descripcion }}</strong>
+                    <span class="editor-mode-chip">{{ langEdit.cmMode }}</span>
+                  </div>
+
+                  <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
+                    <span class="char-counter-pill">
+                      {{ codigoCharCount | number }} caracteres · {{ codigoLineCount }} líneas
+                    </span>
+                    <button type="button" class="editor-tool-btn" (click)="seleccionarTodoCodigo(editEditorHost)" ngbTooltip="Seleccionar todo el código">
+                      <span [data-feather]="'maximize-2'" [size]="12"></span>
+                      <span>Seleccionar todo</span>
+                    </button>
+                    <button type="button" class="editor-tool-btn" (click)="limpiarCaracteresInvisiblesCodigo()" ngbTooltip="Limpiar caracteres invisibles o tipográficos">
+                      <span [data-feather]="'sliders'" [size]="12"></span>
+                      <span>Limpiar</span>
+                    </button>
+                    <button type="button" class="editor-tool-btn primary" (click)="copiarCodigoFuente()" ngbTooltip="Copiar código fuente al portapapeles">
+                      <span [data-feather]="'copy'" [size]="12"></span>
+                      <span>Copiar código</span>
+                    </button>
+                  </div>
+                </div>
+                <ngx-codemirror formControlName="codigo" [options]="codeMirrorOptions"
+                  (click)="clickRefresh($event)" class="d-block"></ngx-codemirror>
+              </div>
             </div>
 
           </div>
         </div>
       </div>
 
-      <div class="modal-footer formal-modal-footer d-flex justify-content-end">
-        <button type="button" class="btn btn-swal-neutral" (click)="modal.dismiss('Cross click')">
-          Cancelar
-        </button>
-        <button class="btn btn-swal-purple" type="submit" [disabled]="!loginForm.valid">
-          Actualizar Función
-        </button>
+      <div class="modal-footer formal-modal-footer d-flex justify-content-between align-items-center">
+        <span class="font-small-2 text-muted">
+          @if (versionChangeInfo.level !== 'none') {
+            Se generará la versión <strong>v{{ versionChangeInfo.next }}</strong> ({{ versionChangeInfo.label }})
+          } @else {
+            Versión actual <strong>v{{ versionChangeInfo.current }}</strong>
+          }
+        </span>
+        <div class="d-flex align-items-center" style="gap: 8px;">
+          <button type="button" class="btn btn-swal-neutral" (click)="modal.dismiss('Cross click')">
+            Cancelar
+          </button>
+          <button class="btn btn-swal-purple" type="submit" [disabled]="!loginForm.valid || funcionValidationState === 'duplicate'">
+            Actualizar Función
+          </button>
+        </div>
       </div>
     </form>
   </div>
@@ -950,203 +1182,321 @@
 </ng-template>
 
 <!-- ========================================================================= -->
-<!-- MODAL: IMPORTAR COLECCIÓN (ESTILO FORMAL ENTERPRISE, 24PX, SIN ICONOS)    -->
+<!-- MODAL: IMPORTAR COLECCIÓN (POST /v1/api/db/mongo/import · sys-function)   -->
 <!-- ========================================================================= -->
 <ng-template #ModalSubir let-modal>
-  <div class="modal-formal-dialog">
-    <div class="modal-header formal-modal-header py-2 px-3 d-flex align-items-center justify-content-between">
-      <div class="d-flex align-items-center">
-        <div class="formal-modal-icon-box mr-2">
-          <span [data-feather]="'upload-cloud'" [size]="16"></span>
-        </div>
+  <div class="mongo-modal-shell">
+    <div class="mongo-modal-header">
+      <div class="d-flex align-items-center" style="gap: 12px;">
+        <span class="header-emblem">
+          <span [data-feather]="'upload-cloud'" [size]="19"></span>
+        </span>
         <div>
-          <h6 class="modal-title font-weight-bold mb-0 text-slate-900">Importar Colección de Funciones</h6>
-          <span class="text-muted font-small-1">Suba un paquete comprimido para registrar o restaurar funciones</span>
+          <h5>Importar Colección de Funciones</h5>
+          <small>Carga en tiempo real con telemetría digital Sandra</small>
         </div>
       </div>
-      <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Close">
+      <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Cerrar">
         &times;
       </button>
     </div>
 
-    <div class="modal-body p-3" tabindex="0" ngbAutofocus>
-      <div class="formal-alert mb-3" role="alert">
-        <div class="d-flex align-items-center">
-          <span [data-feather]="'shield'" [size]="16" class="text-slate mr-2 flex-shrink-0"></span>
-          <span class="font-small-2 text-slate-700">
-            Proporcione sus credenciales administrativas para autorizar la carga y procesamiento de la colección.
-          </span>
+    <div class="mongo-modal-body" tabindex="0" ngbAutofocus>
+      <!-- Colección destino fija -->
+      <div class="mongo-target-strip">
+        <div class="target-left">
+          <span [data-feather]="'database'" [size]="15" class="text-slate"></span>
+          <span>Colección destino:</span>
+          <span class="fixed-collection-pill">sys-function</span>
+        </div>
+        <span class="target-lock-tag">
+          <span [data-feather]="'lock'" [size]="11"></span> Valor fijo del módulo
+        </span>
+      </div>
+
+      <!-- Selección Moderna de Modo de Importación -->
+      <div>
+        <div class="mongo-section-label">
+          <span>Estrategia de Importación</span>
+          <small class="text-muted text-none font-weight-normal">Seleccione cómo aplicar los documentos</small>
+        </div>
+        <div class="mongo-option-grid">
+          <button type="button" class="mongo-option-card"
+            [class.selected]="importModeCtrl.value === 'merge'"
+            (click)="importModeCtrl.setValue('merge')">
+            <span class="opt-icon"><span [data-feather]="'git-merge'" [size]="15"></span></span>
+            <span class="opt-body">
+              <span class="opt-title-row">
+                <span class="opt-title">Mezclar (merge)</span>
+                <span class="opt-badge">Recomendado</span>
+              </span>
+              <span class="opt-desc">Actualiza campos existentes y agrega los nuevos sin eliminar otros.</span>
+            </span>
+            <span class="opt-check"><span [data-feather]="'check-circle'" [size]="15"></span></span>
+          </button>
+
+          <button type="button" class="mongo-option-card"
+            [class.selected]="importModeCtrl.value === 'upsert'"
+            (click)="importModeCtrl.setValue('upsert')">
+            <span class="opt-icon"><span [data-feather]="'refresh-cw'" [size]="15"></span></span>
+            <span class="opt-body">
+              <span class="opt-title-row">
+                <span class="opt-title">Reemplazar (upsert)</span>
+              </span>
+              <span class="opt-desc">Inserta documentos nuevos y reemplaza por completo los coincidentes.</span>
+            </span>
+            <span class="opt-check"><span [data-feather]="'check-circle'" [size]="15"></span></span>
+          </button>
+
+          <button type="button" class="mongo-option-card"
+            [class.selected]="importModeCtrl.value === 'insert'"
+            (click)="importModeCtrl.setValue('insert')">
+            <span class="opt-icon"><span [data-feather]="'plus-circle'" [size]="15"></span></span>
+            <span class="opt-body">
+              <span class="opt-title-row">
+                <span class="opt-title">Solo Insertar (insert)</span>
+              </span>
+              <span class="opt-desc">Agrega únicamente registros nuevos sin modificar los ya existentes.</span>
+            </span>
+            <span class="opt-check"><span [data-feather]="'check-circle'" [size]="15"></span></span>
+          </button>
+
+          <button type="button" class="mongo-option-card danger-opt"
+            [class.selected]="importModeCtrl.value === 'delete'"
+            (click)="importModeCtrl.setValue('delete')">
+            <span class="opt-icon"><span [data-feather]="'trash-2'" [size]="15"></span></span>
+            <span class="opt-body">
+              <span class="opt-title-row">
+                <span class="opt-title">Eliminar (delete)</span>
+              </span>
+              <span class="opt-desc">Elimina los documentos de la colección que coincidan con el paquete.</span>
+            </span>
+            <span class="opt-check"><span [data-feather]="'check-circle'" [size]="15"></span></span>
+          </button>
         </div>
       </div>
 
-      <form method="post" enctype="multipart/form-data" id="forma" name="forma">
-        <input type="hidden" name="identificador" value="{{hashcontrol}}">
+      <!-- Switch moderno para --drop -->
+      <label class="mongo-switch-card danger-switch" [class.active]="importDropCtrl.value">
+        <span class="switch-info">
+          <span [data-feather]="'alert-triangle'" [size]="16" [class.text-danger]="importDropCtrl.value" [class.text-muted]="!importDropCtrl.value"></span>
+          <span>
+            <span class="switch-title">Limpiar colección antes de importar (--drop)</span>
+            <span class="switch-desc">Vacía completamente <code>sys-function</code> antes de inyectar el archivo</span>
+          </span>
+        </span>
+        <input type="checkbox" [formControl]="importDropCtrl" />
+      </label>
 
-        <div class="row">
-          <div class="col-md-6 form-group mb-2">
-            <label class="form-label-formal">Usuario</label>
-            <div class="input-group input-group-merge input-group-pastel">
-              <div class="input-group-prepend">
-                <span class="input-group-text"><span [data-feather]="'user'" [size]="14"></span></span>
-              </div>
-              <input type="text" [formControl]="exportUsuarioCtrl"
-                class="form-control" placeholder="Ingrese nombre de usuario" autocomplete="username" />
-            </div>
-          </div>
-
-          <div class="col-md-6 form-group mb-2">
-            <label class="form-label-formal">Contraseña</label>
-            <div class="input-group input-group-merge input-group-pastel">
-              <div class="input-group-prepend">
-                <span class="input-group-text"><span [data-feather]="'lock'" [size]="14"></span></span>
-              </div>
-              <input [type]="passwordTextType ? 'text' : 'password'" [formControl]="exportClaveCtrl"
-                class="form-control" placeholder="Ingrese contraseña" autocomplete="current-password" />
-              <div class="input-group-append">
-                <span class="input-group-text cursor-pointer" (click)="togglePasswordTextType()">
-                  <span [data-feather]="passwordTextType ? 'eye' : 'eye-off'" [size]="14"></span>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div class="col-12 form-group mb-0">
-            <label class="form-label-formal">Archivo Comprimido (.zip, .gz)</label>
-            <div class="file-upload-wrapper-pastel"
-              (click)="triggerFileInput(fileUploadInput)"
-              (dragover)="onDragOver($event)"
-              (dragleave)="onDragLeave($event)"
-              (drop)="onDrop($event, fileUploadInput)"
-              [class.drag-over]="isDragOver">
-
-              <input #fileUploadInput (change)="fileSelected($event, fileUploadInput)" id="fileUpload" type="file" name="archivos" accept=".zip, .gz" hidden />
-
-              @if (!selectedUploadFile && archivos.length === 0) {
-                <div class="upload-prompt py-2 text-center">
-                  <div class="upload-icon mb-1">
-                    <span [data-feather]="'upload-cloud'" [size]="40"></span>
-                  </div>
-                  <p class="font-weight-bold mb-25 text-slate-800">
-                    Arrastre y suelte su archivo <b>.zip</b> o <b>.gz</b> aquí
-                  </p>
-                  <p class="text-muted font-small-2 mb-1">o haga clic para seleccionarlo de su explorador</p>
-                  <span class="badge-pastel-mono">Límite: 100 MB</span>
-                </div>
-              }
-
-              @if (selectedUploadFile) {
-                <div class="file-details p-2">
-                  <div class="d-flex align-items-center justify-content-between">
-                    <div class="d-flex align-items-center">
-                      <div class="formal-modal-icon-box mr-2">
-                        <span [data-feather]="'archive'" [size]="20"></span>
-                      </div>
-                      <div class="text-left">
-                        <span class="font-weight-bold text-slate d-block">{{ selectedUploadFile.name }}</span>
-                        <small class="text-muted font-small-1">{{ uploadFileSize }}</small>
-                      </div>
-                    </div>
-                    <button (click)="removeUploadFile($event, fileUploadInput)" type="button"
-                      class="btn-swal-close-round" title="Eliminar archivo">
-                      &times;
-                    </button>
-                  </div>
-                  <div class="mt-2 text-left">
-                    <span class="badge-pastel-sage">
-                      <span class="status-indicator-dot dot-sage mr-1"></span>Archivo verificado y listo
-                    </span>
-                  </div>
-                </div>
-              }
-            </div>
-          </div>
-
+      <!-- Dropzone Moderno -->
+      <div>
+        <div class="mongo-section-label">
+          <span>Paquete de Respaldo</span>
+          <small class="text-muted text-none font-weight-normal">Máximo 100 MB</small>
         </div>
-      </form>
+        <div class="mongo-dropzone-modern"
+          (click)="triggerFileInput(fileUploadInput)"
+          (dragover)="onDragOver($event)"
+          (dragleave)="onDragLeave($event)"
+          (drop)="onDrop($event, fileUploadInput)"
+          [class.drag-over]="isDragOver">
+
+          <input #fileUploadInput (change)="fileSelected($event, fileUploadInput)" id="fileUpload" type="file" name="archivos" accept=".zip,.json,.csv" hidden />
+
+          @if (!selectedUploadFile && archivos.length === 0) {
+            <div class="text-center">
+              <div class="dz-icon-circle">
+                <span [data-feather]="'upload-cloud'" [size]="24"></span>
+              </div>
+              <p class="font-weight-bold mb-25 text-slate">
+                Arrastre y suelte su archivo aquí o haga clic para explorar
+              </p>
+              <small class="text-muted d-block">Compatible con respaldos generados por Sandra Core</small>
+              <div class="dz-formats">
+                <span>.ZIP</span>
+                <span>.JSON</span>
+                <span>.CSV</span>
+              </div>
+            </div>
+          }
+
+          @if (selectedUploadFile) {
+            <div class="dz-file-ready">
+              <div class="d-flex align-items-center" style="gap: 12px;">
+                <span class="header-emblem">
+                  <span [data-feather]="'archive'" [size]="18"></span>
+                </span>
+                <div>
+                  <strong class="d-block text-slate font-small-3">{{ selectedUploadFile.name }}</strong>
+                  <small class="text-sage font-weight-bold">{{ uploadFileSize }} · Verificado y listo para inyección</small>
+                </div>
+              </div>
+              <button (click)="removeUploadFile($event, fileUploadInput)" type="button"
+                class="btn-swal-close-round" title="Quitar archivo">
+                &times;
+              </button>
+            </div>
+          }
+        </div>
+      </div>
     </div>
 
-    <div class="modal-footer formal-modal-footer d-flex justify-content-end">
-      <button type="button" class="btn btn-swal-neutral" (click)="modal.close('Accept click')">
-        Cerrar
-      </button>
-      <button type="button" class="btn btn-swal-purple" (click)="SubirArchivo()"
-        [disabled]="!selectedUploadFile && archivos.length === 0">
-        Subir Archivo
-      </button>
+    <div class="mongo-modal-footer">
+      <span class="footer-hint">Modo activo: <strong>{{ importModeCtrl.value }}</strong></span>
+      <div class="d-flex align-items-center" style="gap: 8px;">
+        <button type="button" class="btn btn-swal-neutral" (click)="modal.close('Accept click')">
+          Cancelar
+        </button>
+        <button type="button" class="btn btn-swal-purple" (click)="SubirArchivo()"
+          [disabled]="!selectedUploadFile && archivos.length === 0">
+          Importar Funciones
+        </button>
+      </div>
     </div>
   </div>
 </ng-template>
 
 <!-- ========================================================================= -->
-<!-- MODAL: EXPORTAR COLECCIÓN (ESTILO FORMAL ENTERPRISE, 24PX, SIN ICONOS)    -->
+<!-- MODAL: EXPORTAR COLECCIÓN (POST /v1/api/db/mongo/export · sys-function)   -->
 <!-- ========================================================================= -->
 <ng-template #ModalExportar let-modal>
-  <div class="modal-formal-dialog">
-    <div class="modal-header formal-modal-header py-2 px-3 d-flex align-items-center justify-content-between">
-      <div class="d-flex align-items-center">
-        <div class="formal-modal-icon-box mr-2">
-          <span [data-feather]="'download-cloud'" [size]="16"></span>
-        </div>
+  <div class="mongo-modal-shell">
+    <div class="mongo-modal-header">
+      <div class="d-flex align-items-center" style="gap: 12px;">
+        <span class="header-emblem">
+          <span [data-feather]="'download-cloud'" [size]="19"></span>
+        </span>
         <div>
-          <h6 class="modal-title font-weight-bold mb-0 text-slate-900">Exportar Colección de Funciones</h6>
-          <span class="text-muted font-small-1">Descargue una copia de respaldo segura de sus funciones</span>
+          <h5>Exportar Colección de Funciones</h5>
+          <small>Generación empaquetada ZIP con descarga automática y telemetría Sandra</small>
         </div>
       </div>
-      <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Close">
+      <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Cerrar">
         &times;
       </button>
     </div>
 
-    <div class="modal-body p-3" tabindex="0" ngbAutofocus>
-      <div class="formal-alert mb-3" role="alert">
-        <div class="d-flex align-items-center">
-          <span [data-feather]="'lock'" [size]="16" class="text-slate mr-2 flex-shrink-0"></span>
-          <span class="font-small-2 text-slate-700">
-            Ingrese sus credenciales de acceso para autorizar la generación y descarga del paquete de funciones.
-          </span>
+    <div class="mongo-modal-body" tabindex="0" ngbAutofocus>
+      <!-- Colección origen fija -->
+      <div class="mongo-target-strip">
+        <div class="target-left">
+          <span [data-feather]="'database'" [size]="15" class="text-slate"></span>
+          <span>Colección origen:</span>
+          <span class="fixed-collection-pill">sys-function</span>
+        </div>
+        <span class="target-lock-tag">
+          <span [data-feather]="'lock'" [size]="11"></span> Valor fijo del módulo
+        </span>
+      </div>
+
+      <!-- Selección Moderna de Formato -->
+      <div>
+        <div class="mongo-section-label">
+          <span>Formato del Paquete</span>
+          <small class="text-muted text-none font-weight-normal">El archivo final se comprimirá en .zip</small>
+        </div>
+        <div class="mongo-option-grid">
+          <button type="button" class="mongo-option-card"
+            [class.selected]="exportFormatCtrl.value === 'json'"
+            (click)="exportFormatCtrl.setValue('json')">
+            <span class="opt-icon"><span [data-feather]="'code'" [size]="15"></span></span>
+            <span class="opt-body">
+              <span class="opt-title-row">
+                <span class="opt-title">JSON (NDJSON)</span>
+                <span class="opt-badge">Recomendado</span>
+              </span>
+              <span class="opt-desc">Formato nativo 100% compatible con mongoimport --mode=merge.</span>
+            </span>
+            <span class="opt-check"><span [data-feather]="'check-circle'" [size]="15"></span></span>
+          </button>
+
+          <button type="button" class="mongo-option-card"
+            [class.selected]="exportFormatCtrl.value === 'csv'"
+            (click)="exportFormatCtrl.setValue('csv')">
+            <span class="opt-icon"><span [data-feather]="'file-text'" [size]="15"></span></span>
+            <span class="opt-body">
+              <span class="opt-title-row">
+                <span class="opt-title">CSV Tabular</span>
+              </span>
+              <span class="opt-desc">Ideal para revisión en hoja de cálculo o auditoría externa.</span>
+            </span>
+            <span class="opt-check"><span [data-feather]="'check-circle'" [size]="15"></span></span>
+          </button>
         </div>
       </div>
 
-      <form method="post" id="frmExport" name="frmExport">
-        <div class="row">
-          <div class="col-12 form-group mb-2">
-            <label class="form-label-formal">Nombre de Usuario</label>
-            <div class="input-group input-group-merge input-group-pastel">
-              <div class="input-group-prepend">
-                <span class="input-group-text"><span [data-feather]="'user'" [size]="14"></span></span>
-              </div>
-              <input type="text" [formControl]="exportUsuarioCtrl"
-                class="form-control" placeholder="Ingrese nombre de usuario" autocomplete="username" />
-            </div>
-          </div>
+      <!-- Archivo de salida fijo -->
+      <div class="mongo-target-strip">
+        <div class="target-left">
+          <span [data-feather]="'file'" [size]="15" class="text-slate"></span>
+          <span>Archivo de salida:</span>
+          <span class="fixed-collection-pill">sys-function.{{ exportFormatCtrl.value || 'json' }}.zip</span>
+        </div>
+        <span class="target-lock-tag">
+          <span [data-feather]="'lock'" [size]="11"></span> Nombre fijo
+        </span>
+      </div>
 
-          <div class="col-12 form-group mb-0">
-            <label class="form-label-formal">Contraseña</label>
-            <div class="input-group input-group-merge input-group-pastel">
-              <div class="input-group-prepend">
-                <span class="input-group-text"><span [data-feather]="'lock'" [size]="14"></span></span>
-              </div>
-              <input [type]="passwordTextType ? 'text' : 'password'" [formControl]="exportClaveCtrl"
-                class="form-control" placeholder="Ingrese contraseña" autocomplete="current-password" />
-              <div class="input-group-append">
-                <span class="input-group-text cursor-pointer" (click)="togglePasswordTextType()">
-                  <span [data-feather]="passwordTextType ? 'eye' : 'eye-off'" [size]="14"></span>
-                </span>
-              </div>
+      <!-- Historial de Exports Generados (GET /v1/api/db/mongo/exports) -->
+      <div class="mongo-exports-history">
+        <div class="history-head">
+          <span class="mongo-section-label mb-0">
+            <span>Exports Recientes (sys-function)</span>
+          </span>
+          <div class="d-flex align-items-center" style="gap: 5px;">
+            <div class="history-filter-pills">
+              <button type="button" [class.active]="exportHistoryFormatFilter === ''" (click)="cargarHistorialExports('')">Todos</button>
+              <button type="button" [class.active]="exportHistoryFormatFilter === 'json'" (click)="cargarHistorialExports('json')">JSON</button>
+              <button type="button" [class.active]="exportHistoryFormatFilter === 'csv'" (click)="cargarHistorialExports('csv')">CSV</button>
             </div>
+            <button type="button" class="history-icon-btn" (click)="cargarHistorialExports()" [disabled]="isLoadingExports" ngbTooltip="Actualizar historial">
+              <span [data-feather]="'refresh-cw'" [size]="12" [class.spin-icon]="isLoadingExports"></span>
+            </button>
           </div>
         </div>
-      </form>
+
+        @if (isLoadingExports) {
+          <div class="history-empty">
+            <span class="spinner-border spinner-border-sm text-primary mr-50"></span> Consultando exports...
+          </div>
+        } @else if (mongoExportsList.length === 0) {
+          <div class="history-empty">No hay archivos de exportación generados para <code>sys-function</code>.</div>
+        } @else {
+          <div class="history-list">
+            @for (exp of mongoExportsList; track exp.nombre) {
+              <div class="history-item">
+                <div class="item-info">
+                  <strong class="text-truncate">{{ exp.nombre }}</strong>
+                  <small>{{ exp.tamano_humano || formatBytes(exp.tamano || 0) }} · {{ exp.fecha | date:'dd/MM/yyyy HH:mm' }}</small>
+                </div>
+                <div class="item-actions">
+                  <button type="button" class="history-icon-btn" (click)="descargarExport(exp.nombre)" ngbTooltip="Descargar archivo">
+                    <span [data-feather]="'download'" [size]="12"></span>
+                  </button>
+                  <button type="button" class="history-icon-btn accent" (click)="reimportarDesdeBackup(exp.nombre)" ngbTooltip="Re-importar directo (merge)">
+                    <span [data-feather]="'upload-cloud'" [size]="12"></span>
+                  </button>
+                  <button type="button" class="history-icon-btn danger" (click)="eliminarExport(exp.nombre)" ngbTooltip="Eliminar archivo">
+                    <span [data-feather]="'trash-2'" [size]="12"></span>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
     </div>
 
-    <div class="modal-footer formal-modal-footer d-flex justify-content-end">
-      <button type="button" class="btn btn-swal-neutral" (click)="modal.close('Accept click')">
-        Cerrar
-      </button>
-      <button type="button" class="btn btn-swal-purple" (click)="ExportFunciones()"
-        [disabled]="!exportUsuarioCtrl.value || !exportClaveCtrl.value">
-        Exportar Funciones
-      </button>
+    <div class="mongo-modal-footer">
+      <span class="footer-hint">Paquete: <strong>sys-function.{{ exportFormatCtrl.value || 'json' }}.zip</strong></span>
+      <div class="d-flex align-items-center" style="gap: 8px;">
+        <button type="button" class="btn btn-swal-neutral" (click)="modal.close('Accept click')">
+          Cancelar
+        </button>
+        <button type="button" class="btn btn-swal-purple" (click)="ExportFunciones()">
+          Exportar Funciones
+        </button>
+      </div>
     </div>
   </div>
 </ng-template>
