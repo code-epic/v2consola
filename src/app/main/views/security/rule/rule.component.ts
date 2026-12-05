@@ -6,6 +6,7 @@ import { NgSelectModule } from '@ng-select/ng-select';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
 import { CoreDirectivesModule } from '@core/directives/directives';
 import { CorePipesModule } from '@core/pipes/pipes.module';
+import { ForensicExplorerComponent } from './forensic-explorer/forensic-explorer.component';
 import { ApiService, IAPICore, IConfiguracion } from '@services/apicore/api.service';
 import { UtilService } from '@services/util/util.service';
 import { environment } from 'environments/environment';
@@ -30,11 +31,13 @@ import jwt_decode from "jwt-decode";
         ContentHeaderComponent,
         CoreDirectivesModule,
         CorePipesModule,
+        ForensicExplorerComponent,
     ]
 })
 export class RuleComponent implements OnInit {
 
   public contentHeader: object;
+  public seccionActiva: 'forensic' | 'aplicaciones' = 'forensic';
 
   public xAPI: IAPICore = {
     funcion: '',
@@ -83,9 +86,17 @@ export class RuleComponent implements OnInit {
   ];
 
   public tiposEncriptamiento = [
-    { id: 'MD5', name: 'MD5' },
-    { id: 'SHA256', name: 'SHA256' },
-    { id: 'SHA512', name: 'SHA512' }
+    { id: 'MD5', name: 'MD5', nivel: 'Legado', desc: 'Compatibilidad con sistemas heredados' },
+    { id: 'SHA256', name: 'SHA256', nivel: 'Recomendado', desc: 'Estándar equilibrado de seguridad y rendimiento' },
+    { id: 'SHA512', name: 'SHA512', nivel: 'Máximo', desc: 'Hash criptográfico extendido de 512 bits' }
+  ];
+
+  public presetsSesion = [
+    { label: '5 min', tiempo: 5, unidad: 'minutos' },
+    { label: '15 min', tiempo: 15, unidad: 'minutos' },
+    { label: '30 min', tiempo: 30, unidad: 'minutos' },
+    { label: '1 hora', tiempo: 1, unidad: 'horas' },
+    { label: '8 horas', tiempo: 8, unidad: 'horas' }
   ];
 
   public token: any
@@ -112,6 +123,10 @@ export class RuleComponent implements OnInit {
       },
     };
     this.cargarAplicaciones();
+  }
+
+  cambiarSeccion(seccion: 'forensic' | 'aplicaciones'): void {
+    this.seccionActiva = seccion;
   }
 
   cargarAplicaciones() {
@@ -250,6 +265,53 @@ export class RuleComponent implements OnInit {
 
   toggleCertPass() {
     this.showCertPass = !this.showCertPass;
+  }
+
+  aplicarPresetSesion(tiempo: number, unidad: string): void {
+    this.configuracionSesionTiempoCtrl.setValue(tiempo);
+    this.configuracionSesionUnidadCtrl.setValue(unidad);
+  }
+
+  seleccionarAplicacionRapida(app: any): void {
+    if (!app) return;
+    this.aplicacionSeleccionadaCtrl.setValue(app.id);
+    this.cargarConfiguracionApp(app);
+  }
+
+  get sesionEnSegundosLive(): number {
+    const tiempo = Number(this.configuracionSesionTiempoCtrl.value) || 0;
+    const unidad = this.configuracionSesionUnidadCtrl.value || 'segundos';
+    switch (unidad) {
+      case 'horas':
+        return tiempo * 3600;
+      case 'minutos':
+        return tiempo * 60;
+      default:
+        return tiempo;
+    }
+  }
+
+  get endpointsConfiguradosCount(): number {
+    const vals = [
+      this.configuracionEndpointsLoginCtrl.value,
+      this.configuracionEndpointsOficinasCtrl.value,
+      this.configuracionEndpointsEstadosCtrl.value,
+      this.configuracionEndpointsDirectorioActivoCtrl.value,
+    ];
+    return vals.filter((v) => !!(v && String(v).trim().length > 0)).length;
+  }
+
+  esUrlValidaOGenerica(val: string | null): boolean {
+    if (!val || !val.trim()) return true;
+    const v = val.trim();
+    return v.startsWith('http://') || v.startsWith('https://') || v.startsWith('/');
+  }
+
+  copiarValor(val: string | null): void {
+    if (!val || !val.trim()) return;
+    navigator.clipboard?.writeText(val.trim()).then(() => {
+      this.utilService.AlertMini('top-end', 'success', 'Copiado al portapapeles', 1600);
+    });
   }
 
   /**
@@ -395,6 +457,7 @@ export class RuleComponent implements OnInit {
       reader.readAsDataURL(file);
       reader.onload = () => {
         this.configuracion[field] = reader.result as string;
+        this.cdr.detectChanges();
       };
     }
   }

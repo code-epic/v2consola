@@ -3,795 +3,877 @@
     <!-- Encabezado de contenido -->
     <app-content-header [contentHeader]="contentHeader"></app-content-header>
 
-    <!-- Card Selector de Aplicación -->
-    <div class="card selector-card shadow-sm mb-2">
-      <div class="card-body p-2">
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center">
-          <div class="flex-grow-1 mr-md-2 mb-1 mb-md-0">
-            <label class="form-label font-weight-bold text-muted small text-uppercase mb-50" for="app-select">
-              Aplicación Destino
-            </label>
-            <ng-select
-              [items]="lstAplicaciones"
-              [formControl]="aplicacionSeleccionadaCtrl"
-              bindLabel="name"
-              bindValue="id"
-              (change)="cargarConfiguracionApp($event)"
-              [clearable]="false"
-              appendTo="body"
-              [loading]="isLoadingApp"
-              loadingText="Cargando aplicaciones…"
-              placeholder="Seleccione la aplicación a configurar...">
-            </ng-select>
-          </div>
-
-          @if (aplicacionSeleccionada && configuracion) {
-            <div class="app-status-badge-wrap d-flex align-items-center mt-1 mt-md-0">
-              <div class="app-id-pill mr-1">
-                <span class="pill-label">ID:</span>
-                <span class="pill-value">{{ aplicacionSeleccionada.id }}</span>
-              </div>
-              <div class="status-pill" [class.status-active]="configuracionEstatusCtrl.value" [class.status-inactive]="!configuracionEstatusCtrl.value">
-                <span class="status-dot"></span>
-                <span>{{ configuracionEstatusCtrl.value ? 'Seguridad Activa' : 'Seguridad Inactiva' }}</span>
-              </div>
-            </div>
-          }
+    <!-- Menú Adaptable de Secciones de Seguridad e Inteligencia -->
+    <nav class="rules-adaptive-menu mb-2" aria-label="Secciones de Reglas de Seguridad">
+      <button
+        type="button"
+        class="adaptive-menu-tab"
+        [class.active]="seccionActiva === 'forensic'"
+        (click)="cambiarSeccion('forensic')">
+        <div class="tab-icon-orb tab-orb-forensic">
+          <i class="fa fa-shield"></i>
         </div>
-      </div>
-    </div>
-
-    <!-- Estado: Cargando Aplicaciones -->
-    @if (isLoadingApp) {
-      <div class="card shadow-sm text-center p-5">
-        <div class="spinner-border text-primary mx-auto mb-2" style="width: 3.5rem; height: 3.5rem;" role="status">
-          <span class="sr-only">Cargando...</span>
+        <div class="tab-copy">
+          <span class="tab-title">Monitor &amp; Explorador Forense</span>
+          <span class="tab-subtitle">Reglas WAF, CORS Whitelist y Cartilla CSP en caliente</span>
         </div>
-        <h5 class="text-primary font-weight-bold">Cargando aplicaciones del sistema</h5>
-        <p class="text-muted small mb-0">Obteniendo catálogo de micro-servicios...</p>
-      </div>
+        <span class="tab-badge-live">WAF Live</span>
+      </button>
+
+      <button
+        type="button"
+        class="adaptive-menu-tab"
+        [class.active]="seccionActiva === 'aplicaciones'"
+        (click)="cambiarSeccion('aplicaciones')">
+        <div class="tab-icon-orb tab-orb-apps">
+          <i class="fa fa-sliders"></i>
+        </div>
+        <div class="tab-copy">
+          <span class="tab-title">Políticas por Aplicación</span>
+          <span class="tab-subtitle">Sesión, Cifrado, Endpoints, Trazabilidad y Cauciones</span>
+        </div>
+        <span class="tab-badge-count">{{ lstAplicaciones.length }} apps</span>
+      </button>
+    </nav>
+
+    <!-- SECCIÓN 1: MONITOR & EXPLORADOR FORENSE (WAF / CORS / CSP) -->
+    @if (seccionActiva === 'forensic') {
+      <app-forensic-explorer></app-forensic-explorer>
     }
 
-    <!-- Estado: Sin Aplicación Seleccionada -->
-    @if (!aplicacionSeleccionada && !isLoadingApp) {
-      <div class="card shadow-sm text-center p-5 empty-state-card">
-        <div class="empty-state-icon mx-auto mb-3">
-          <svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#7367f0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-          </svg>
-        </div>
-        <h3 class="font-weight-bold text-dark mb-1">Centro de Políticas y Reglas de Seguridad</h3>
-        <p class="text-muted mx-auto" style="max-width: 520px; font-size: 0.95rem; line-height: 1.6;">
-          Seleccione una aplicación en el menú superior para configurar sus políticas de sesión, endpoints de autenticación, niveles de trazabilidad y firmas de caución.
-        </p>
-      </div>
-    }
-
-    <!-- Estado: Cargando Configuración de la App -->
-    @if (aplicacionSeleccionada && isLoadingConfig) {
-      <div class="card shadow-sm text-center p-5">
-        <div class="spinner-border text-primary mx-auto mb-2" style="width: 3.5rem; height: 3.5rem;" role="status">
-          <span class="sr-only">Cargando...</span>
-        </div>
-        <h5 class="text-primary font-weight-bold">Cargando reglas de seguridad</h5>
-        <p class="text-muted small mb-0">Descargando políticas de la aplicación {{ aplicacionSeleccionada.id }}...</p>
-      </div>
-    }
-
-    <!-- ============================================================ -->
-    <!-- ESCENARIO PRINCIPAL: STEPPER HÍBRIDO POR PASOS               -->
-    <!-- ============================================================ -->
-    @if (aplicacionSeleccionada && configuracion && !isLoadingConfig) {
-      <div class="rules-stepper-stage">
-
-        <!-- Stepper Navigation Bar (Cabecera de Pasos) -->
-        <div class="card stepper-nav-card shadow-sm mb-2">
-          <div class="card-body p-1 p-md-2">
-            <div class="stepper-header-track">
-              <!-- Paso 1 -->
-              <div class="step-node" [class.active]="pasoActual === 1" [class.completed]="pasoActual > 1" (click)="irAPaso(1)">
-                <div class="step-circle">
-                  @if (pasoActual > 1) {
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="20 6 9 17 4 12"></polyline>
-                    </svg>
-                  } @else {
-                    <span>1</span>
-                  }
-                </div>
-                <div class="step-info d-none d-md-flex">
-                  <span class="step-title">Sesión & Cripto</span>
-                  <span class="step-subtitle">Políticas base</span>
-                </div>
+    <!-- ===================================================================== -->
+    <!-- SECCIÓN 2: POLÍTICAS DE SEGURIDAD POR APLICACIÓN (MODERNIZADA)        -->
+    <!-- ===================================================================== -->
+    @if (seccionActiva === 'aplicaciones') {
+      <div class="app-policies-shell">
+        <!-- MONITOR HERO DE POLÍTICAS POR APLICACIÓN -->
+        <section class="app-policies-hero">
+          <div class="hero-top-row">
+            <div class="hero-brand">
+              <div class="hero-icon-orb">
+                <i class="fa fa-sliders"></i>
               </div>
-
-              <div class="step-divider" [class.active]="pasoActual >= 2"></div>
-
-              <!-- Paso 2 -->
-              <div class="step-node" [class.active]="pasoActual === 2" [class.completed]="pasoActual > 2" (click)="irAPaso(2)">
-                <div class="step-circle">
-                  @if (pasoActual > 2) {
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="20 6 9 17 4 12"></polyline>
-                    </svg>
-                  } @else {
-                    <span>2</span>
-                  }
-                </div>
-                <div class="step-info d-none d-md-flex">
-                  <span class="step-title">Endpoints</span>
-                  <span class="step-subtitle">Conectividad API</span>
-                </div>
-              </div>
-
-              <div class="step-divider" [class.active]="pasoActual >= 3"></div>
-
-              <!-- Paso 3 -->
-              <div class="step-node" [class.active]="pasoActual === 3" [class.completed]="pasoActual > 3" (click)="irAPaso(3)">
-                <div class="step-circle">
-                  @if (pasoActual > 3) {
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="20 6 9 17 4 12"></polyline>
-                    </svg>
-                  } @else {
-                    <span>3</span>
-                  }
-                </div>
-                <div class="step-info d-none d-md-flex">
-                  <span class="step-title">Trazabilidad</span>
-                  <span class="step-subtitle">Nivel de auditoría</span>
-                </div>
-              </div>
-
-              <div class="step-divider" [class.active]="pasoActual >= 4"></div>
-
-              <!-- Paso 4 -->
-              <div class="step-node" [class.active]="pasoActual === 4" (click)="irAPaso(4)">
-                <div class="step-circle">
-                  <span>4</span>
-                </div>
-                <div class="step-info d-none d-md-flex">
-                  <span class="step-title">Cauciones</span>
-                  <span class="step-subtitle">Firmas & Certificado</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Contenedor del Paso Activo -->
-        <div class="step-content-card card shadow-sm mb-2">
-          <div class="card-body p-2 p-md-3">
-
-            <!-- ============================================================ -->
-            <!-- PASO 1: POLÍTICAS DE SESIÓN Y CRIPTOGRAFÍA                   -->
-            <!-- ============================================================ -->
-            @if (pasoActual === 1) {
-              <div class="step-panel animate-fade-in">
-                <div class="panel-header mb-3">
-                  <h4 class="font-weight-bold text-dark mb-50 d-flex align-items-center">
-                    <span class="panel-icon-wrap mr-1">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="4" y1="21" x2="4" y2="14"></line>
-                        <line x1="4" y1="10" x2="4" y2="3"></line>
-                        <line x1="12" y1="21" x2="12" y2="12"></line>
-                        <line x1="12" y1="8" x2="12" y2="3"></line>
-                        <line x1="20" y1="21" x2="20" y2="16"></line>
-                        <line x1="20" y1="12" x2="20" y2="3"></line>
-                        <line x1="1" y1="14" x2="7" y2="14"></line>
-                        <line x1="9" y1="8" x2="15" y2="8"></line>
-                        <line x1="17" y1="16" x2="23" y2="16"></line>
-                      </svg>
+              <div>
+                <div class="hero-title-line">
+                  <h4 class="hero-title mb-0">Centro de Políticas por Aplicación</h4>
+                  @if (aplicacionSeleccionada && configuracion) {
+                    <span class="app-id-badge">
+                      ID: <code>{{ aplicacionSeleccionada.id }}</code>
                     </span>
-                    Reglas Generales y Políticas de Sesión
-                  </h4>
-                  <p class="text-muted small mb-0">Configure el estado maestro de seguridad, expiración por inactividad y algoritmo de cifrado.</p>
+                    <span
+                      class="live-status-pill"
+                      [class.live-active]="configuracionEstatusCtrl.value">
+                      <span class="pulse-dot"></span>
+                      {{ configuracionEstatusCtrl.value ? 'Seguridad Activa' : 'Seguridad Inactiva' }}
+                    </span>
+                  }
                 </div>
+                <p class="hero-subtitle mb-0">
+                  Configuración perimetral de tokens, cifrado, endpoints API, trazabilidad forense y cauciones institucionales
+                </p>
+              </div>
+            </div>
 
-                <div class="row">
-                  <!-- Switch Maestro -->
-                  <div class="col-12 mb-3">
-                    <div class="master-switch-card d-flex align-items-center justify-content-between p-2">
-                      <div class="d-flex align-items-center">
-                        <div class="switch-status-indicator mr-2" [class.on]="configuracionEstatusCtrl.value">
-                          <span class="indicator-dot"></span>
+            <div class="hero-actions">
+              <button
+                type="button"
+                class="btn-sandra btn-sandra-soft"
+                (click)="cargarAplicaciones()"
+                [disabled]="isLoadingApp"
+                title="Recargar catálogo de aplicaciones">
+                <i class="fa fa-refresh" [class.fa-spin]="isLoadingApp"></i>
+                <span>Actualizar</span>
+              </button>
+
+              @if (aplicacionSeleccionada && configuracion && !isLoadingConfig) {
+                <button
+                  type="button"
+                  class="btn-sandra btn-sandra-primary"
+                  (click)="guardarConfiguracion()"
+                  [disabled]="isSaving">
+                  <i class="fa" [ngClass]="isSaving ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                  <span>{{ isSaving ? 'Guardando...' : 'Guardar Reglas' }}</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- Selector de Aplicación + KPIs en Vivo -->
+          <div class="hero-selector-and-kpis">
+            <div class="app-selector-wrap">
+              <label class="hero-field-label" for="app-select">
+                <i class="fa fa-cube"></i> Aplicación Destino
+              </label>
+              <ng-select
+                id="app-select"
+                class="sandra-ng-select"
+                [items]="lstAplicaciones"
+                [formControl]="aplicacionSeleccionadaCtrl"
+                bindLabel="name"
+                bindValue="id"
+                (change)="cargarConfiguracionApp($event)"
+                [clearable]="true"
+                appendTo="body"
+                [loading]="isLoadingApp"
+                loadingText="Cargando aplicaciones…"
+                placeholder="Busca o selecciona una aplicación para configurar...">
+              </ng-select>
+            </div>
+
+            @if (aplicacionSeleccionada && configuracion && !isLoadingConfig) {
+              <div class="policy-kpi-strip">
+                <div class="kpi-chip">
+                  <span class="kpi-label">Expiración Sesión</span>
+                  <strong class="kpi-value">
+                    {{ configuracionSesionTiempoCtrl.value }} {{ configuracionSesionUnidadCtrl.value }}
+                  </strong>
+                  <span class="kpi-sub">{{ sesionEnSegundosLive }}s TTL</span>
+                </div>
+                <div class="kpi-chip">
+                  <span class="kpi-label">Cifrado</span>
+                  <strong class="kpi-value">{{ configuracionEncriptamientoCtrl.value || 'SHA256' }}</strong>
+                  <span class="kpi-sub">Llaves &amp; Tokens</span>
+                </div>
+                <div class="kpi-chip">
+                  <span class="kpi-label">Trazabilidad</span>
+                  <strong class="kpi-value">{{ configuracionTrazaNivelCtrl.value || 'MEDIA' }}</strong>
+                  <span class="kpi-sub">Nivel {{ convertirTraza(configuracionTrazaNivelCtrl.value || 'MEDIA') }}</span>
+                </div>
+                <div class="kpi-chip kpi-chip-accent">
+                  <span class="kpi-label">Endpoints API</span>
+                  <strong class="kpi-value">{{ endpointsConfiguradosCount }} / 4</strong>
+                  <span class="kpi-sub">Conectividad</span>
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+
+        <!-- Estado: Cargando Aplicaciones -->
+        @if (isLoadingApp) {
+          <div class="policy-state-card">
+            <div class="spinner-border text-primary mb-2" style="width: 2.8rem; height: 2.8rem;" role="status">
+              <span class="sr-only">Cargando...</span>
+            </div>
+            <h5 class="font-weight-bold mb-50">Cargando catálogo de aplicaciones</h5>
+            <p class="text-muted small mb-0">Sincronizando microservicios registrados en Sandra Core...</p>
+          </div>
+        }
+
+        <!-- Estado: Sin Aplicación Seleccionada (con accesos rápidos) -->
+        @if (!aplicacionSeleccionada && !isLoadingApp) {
+          <div class="policy-state-card empty-policy-welcome">
+            <div class="welcome-orb">
+              <i class="fa fa-lock"></i>
+            </div>
+            <h4 class="font-weight-bold mb-1">Selecciona una Aplicación para Gestionar sus Políticas</h4>
+            <p class="text-muted mx-auto mb-2" style="max-width: 540px;">
+              Administra tiempos de sesión, algoritmos criptográficos, endpoints de autenticación, auditoría L7 y firmas de caución desde un entorno unificado.
+            </p>
+
+            @if (lstAplicaciones.length > 0) {
+              <div class="quick-apps-wrap">
+                <span class="quick-apps-label">Acceso rápido:</span>
+                <div class="quick-apps-chips">
+                  @for (app of lstAplicaciones.slice(0, 8); track app.id) {
+                    <button
+                      type="button"
+                      class="quick-app-chip"
+                      (click)="seleccionarAplicacionRapida(app)">
+                      <i class="fa fa-cube"></i>
+                      <span>{{ app.id }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Estado: Cargando Configuración de la App -->
+        @if (aplicacionSeleccionada && isLoadingConfig) {
+          <div class="policy-state-card">
+            <div class="spinner-border text-primary mb-2" style="width: 2.8rem; height: 2.8rem;" role="status">
+              <span class="sr-only">Cargando...</span>
+            </div>
+            <h5 class="font-weight-bold mb-50">Descargando políticas de {{ aplicacionSeleccionada.id }}</h5>
+            <p class="text-muted small mb-0">Consultando colección SYS_CONFIG...</p>
+          </div>
+        }
+
+        <!-- ================================================================= -->
+        <!-- WORKSPACE SPLIT: NAVEGACIÓN DE MÓDULOS (IZQ) + CONFIGURADOR (DER) -->
+        <!-- ================================================================= -->
+        @if (aplicacionSeleccionada && configuracion && !isLoadingConfig) {
+          <div class="policies-split-grid">
+            <!-- MENÚ LATERAL DE SECCIONES -->
+            <aside class="policies-nav-sidebar">
+              <div class="sidebar-top-title">
+                <i class="fa fa-th-list"></i>
+                <span>Módulos de Política</span>
+              </div>
+
+              <div class="policy-nav-list">
+                <button
+                  type="button"
+                  class="policy-nav-item"
+                  [class.active]="pasoActual === 1"
+                  (click)="irAPaso(1)">
+                  <span class="nav-step-badge">1</span>
+                  <div class="nav-item-text">
+                    <span class="nav-item-title">Sesión &amp; Criptografía</span>
+                    <span class="nav-item-meta">
+                      {{ configuracionEncriptamientoCtrl.value }} · {{ sesionEnSegundosLive }}s
+                    </span>
+                  </div>
+                  <i class="fa fa-chevron-right nav-arrow"></i>
+                </button>
+
+                <button
+                  type="button"
+                  class="policy-nav-item"
+                  [class.active]="pasoActual === 2"
+                  (click)="irAPaso(2)">
+                  <span class="nav-step-badge">2</span>
+                  <div class="nav-item-text">
+                    <span class="nav-item-title">Endpoints API</span>
+                    <span class="nav-item-meta">{{ endpointsConfiguradosCount }} de 4 definidos</span>
+                  </div>
+                  <i class="fa fa-chevron-right nav-arrow"></i>
+                </button>
+
+                <button
+                  type="button"
+                  class="policy-nav-item"
+                  [class.active]="pasoActual === 3"
+                  (click)="irAPaso(3)">
+                  <span class="nav-step-badge">3</span>
+                  <div class="nav-item-text">
+                    <span class="nav-item-title">Trazabilidad Forense</span>
+                    <span class="nav-item-meta">Nivel {{ configuracionTrazaNivelCtrl.value || 'MEDIA' }}</span>
+                  </div>
+                  <i class="fa fa-chevron-right nav-arrow"></i>
+                </button>
+
+                <button
+                  type="button"
+                  class="policy-nav-item"
+                  [class.active]="pasoActual === 4"
+                  (click)="irAPaso(4)">
+                  <span class="nav-step-badge">4</span>
+                  <div class="nav-item-text">
+                    <span class="nav-item-title">Cauciones &amp; Membrete</span>
+                    <span class="nav-item-meta">
+                      {{ configuracion.certificado_digital ? 'Certificado ✓' : 'Firmas y Cert.' }}
+                    </span>
+                  </div>
+                  <i class="fa fa-chevron-right nav-arrow"></i>
+                </button>
+              </div>
+
+              <!-- Metadatos de Auditoría Compactos en Sidebar -->
+              <div class="sidebar-audit-box">
+                <div class="audit-row">
+                  <span class="audit-k">Creado</span>
+                  <span class="audit-v">{{ configuracion.creado | date:'dd/MM/yyyy HH:mm' }}</span>
+                  <span class="audit-u">{{ configuracion.usuariocreado || 'Sistema' }}</span>
+                </div>
+                <div class="audit-row">
+                  <span class="audit-k">Actualizado</span>
+                  <span class="audit-v">{{ configuracion.actualizado | date:'dd/MM/yyyy HH:mm' }}</span>
+                  <span class="audit-u">{{ configuracion.usuarioactualizado || 'Sistema' }}</span>
+                </div>
+              </div>
+            </aside>
+
+            <!-- PANEL DE CONFIGURACIÓN ACTIVO -->
+            <main class="policies-content-panel">
+              <div class="panel-body-inner">
+                <!-- ========================================================= -->
+                <!-- PASO 1: POLÍTICAS DE SESIÓN Y CRIPTOGRAFÍA                -->
+                <!-- ========================================================= -->
+                @if (pasoActual === 1) {
+                  <div class="step-panel animate-fade-in">
+                    <div class="modern-panel-header">
+                      <div class="panel-icon-pill">
+                        <i class="fa fa-key"></i>
+                      </div>
+                      <div>
+                        <h5 class="mb-0 font-weight-bold">Reglas Generales, Sesión y Criptografía</h5>
+                        <p class="text-muted small mb-0">
+                          Define el estatus maestro de seguridad, tiempo de expiración de sesión y algoritmo de cifrado.
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- Switch Maestro -->
+                    <div class="master-switch-banner mb-3" [class.switch-on]="configuracionEstatusCtrl.value">
+                      <div class="d-flex align-items-center gap-switch">
+                        <div class="switch-orb" [class.on]="configuracionEstatusCtrl.value">
+                          <i class="fa" [ngClass]="configuracionEstatusCtrl.value ? 'fa-shield' : 'fa-pause-circle'"></i>
                         </div>
                         <div>
-                          <h6 class="font-weight-bold mb-25 text-dark">Estatus Maestro de Seguridad</h6>
-                          <p class="text-muted small mb-0">Habilita o desactiva la aplicación de todas las reglas perimetrales para esta app.</p>
+                          <h6 class="font-weight-bold mb-25">Estatus Maestro de Seguridad</h6>
+                          <p class="text-muted small mb-0">
+                            Activa o pausa el cumplimiento de reglas perimetrales y renovación de tokens para esta aplicación.
+                          </p>
                         </div>
                       </div>
                       <div class="custom-control custom-switch custom-control-lg">
-                        <input type="checkbox" class="custom-control-input" id="appStatusSwitch" [formControl]="configuracionEstatusCtrl">
+                        <input
+                          type="checkbox"
+                          class="custom-control-input"
+                          id="appStatusSwitch"
+                          [formControl]="configuracionEstatusCtrl" />
                         <label class="custom-control-label" for="appStatusSwitch"></label>
                       </div>
                     </div>
-                  </div>
 
-                  <!-- Duración de Sesión -->
-                  <div class="col-md-6 mb-2">
-                    <label class="form-label font-weight-bold text-dark" for="session-duration">
-                      Tiempo de Inactividad de Sesión
-                    </label>
-                    <div class="input-group">
-                      <input
-                        type="number"
-                        id="session-duration"
-                        class="form-control"
-                        placeholder="Ej: 300"
-                        [formControl]="configuracionSesionTiempoCtrl"
-                        min="1">
-                      <div class="input-group-append">
+                    <!-- Duración de Sesión + Presets Rápidos -->
+                    <div class="policy-subbox mb-3">
+                      <div class="d-flex flex-wrap justify-content-between align-items-center mb-1">
+                        <label class="policy-field-label mb-0" for="session-duration">
+                          Tiempo de Inactividad de Sesión
+                        </label>
+                        <span class="ttl-live-pill">
+                          <i class="fa fa-clock-o"></i> Equivalente: <strong>{{ sesionEnSegundosLive }} segundos</strong>
+                        </span>
+                      </div>
+
+                      <div class="session-input-row mb-1">
+                        <input
+                          type="number"
+                          id="session-duration"
+                          class="form-control sandra-input"
+                          placeholder="Ej: 300"
+                          [formControl]="configuracionSesionTiempoCtrl"
+                          min="1" />
                         <ng-select
-                          class="units-select"
+                          class="sandra-ng-select units-select-modern"
                           [items]="unidadesTiempo"
                           [formControl]="configuracionSesionUnidadCtrl"
                           bindLabel="name"
                           bindValue="id"
-                          [clearable]="false">
+                          [clearable]="false"
+                          appendTo="body">
                         </ng-select>
                       </div>
-                    </div>
-                    <small class="text-muted d-block mt-50">
-                      Tiempo tras el cual se invoca la verificación de inactividad de usuario.
-                    </small>
-                  </div>
 
-                  <!-- Algoritmo de Encriptamiento -->
-                  <div class="col-md-6 mb-2">
-                    <label class="form-label font-weight-bold text-dark">
-                      Algoritmo de Cifrado
-                    </label>
-                    <ng-select
-                      [items]="tiposEncriptamiento"
-                      bindLabel="name"
-                      bindValue="id"
-                      [formControl]="configuracionEncriptamientoCtrl"
-                      [clearable]="false"
-                      placeholder="Seleccione algoritmo">
-                    </ng-select>
-                    <small class="text-muted d-block mt-50">
-                      Algoritmo criptográfico utilizado en el procesamiento de tokens y llaves.
-                    </small>
-                  </div>
-
-                  <!-- Metadatos de Auditoría -->
-                  <div class="col-12 mt-2">
-                    <div class="audit-meta-bar p-2">
-                      <div class="row">
-                        <div class="col-md-6 mb-1 mb-md-0 d-flex align-items-center">
-                          <span class="audit-badge-icon mr-1">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                              <line x1="16" y1="2" x2="16" y2="6"></line>
-                              <line x1="8" y1="2" x2="8" y2="6"></line>
-                              <line x1="3" y1="10" x2="21" y2="10"></line>
-                            </svg>
-                          </span>
-                          <div>
-                            <span class="audit-label">Creado:</span>
-                            <span class="audit-val">{{ configuracion.creado | date:'dd/MM/yyyy HH:mm' }}</span>
-                            <span class="audit-user">({{ configuracion.usuariocreado || 'Sistema' }})</span>
-                          </div>
-                        </div>
-
-                        <div class="col-md-6 d-flex align-items-center">
-                          <span class="audit-badge-icon mr-1">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                            </svg>
-                          </span>
-                          <div>
-                            <span class="audit-label">Última Actualización:</span>
-                            <span class="audit-val">{{ configuracion.actualizado | date:'dd/MM/yyyy HH:mm' }}</span>
-                            <span class="audit-user">({{ configuracion.usuarioactualizado || 'Sistema' }})</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            }
-
-            <!-- ============================================================ -->
-            <!-- PASO 2: ENDPOINTS DE CONECTIVIDAD                            -->
-            <!-- ============================================================ -->
-            @if (pasoActual === 2) {
-              <div class="step-panel animate-fade-in">
-                <div class="panel-header mb-3">
-                  <h4 class="font-weight-bold text-dark mb-50 d-flex align-items-center">
-                    <span class="panel-icon-wrap mr-1">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
-                        <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
-                        <line x1="6" y1="6" x2="6.01" y2="6"></line>
-                        <line x1="6" y1="18" x2="6.01" y2="18"></line>
-                      </svg>
-                    </span>
-                    Endpoints de la Aplicación
-                  </h4>
-                  <p class="text-muted small mb-0">Rutas absolutas o relativas para comunicación con servicios del micro-kernel.</p>
-                </div>
-
-                <div class="row">
-                  <!-- Login URL -->
-                  <div class="col-md-6 mb-2">
-                    <label class="form-label font-weight-bold text-dark" for="endpoint-login">
-                      URL del Endpoint de Login
-                    </label>
-                    <div class="input-group input-group-merge">
-                      <div class="input-group-prepend">
-                        <span class="input-group-text">
-                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
-                            <polyline points="10 17 15 12 10 7"></polyline>
-                            <line x1="15" y1="12" x2="3" y2="12"></line>
-                          </svg>
-                        </span>
-                      </div>
-                      <input
-                        type="text"
-                        id="endpoint-login"
-                        class="form-control"
-                        placeholder="https://api.dominio.com/v1/login"
-                        [formControl]="configuracionEndpointsLoginCtrl">
-                    </div>
-                  </div>
-
-                  <!-- Oficinas URL -->
-                  <div class="col-md-6 mb-2">
-                    <label class="form-label font-weight-bold text-dark" for="endpoint-oficinas">
-                      URL del Endpoint de Oficinas
-                    </label>
-                    <div class="input-group input-group-merge">
-                      <div class="input-group-prepend">
-                        <span class="input-group-text">
-                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-                            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-                          </svg>
-                        </span>
-                      </div>
-                      <input
-                        type="text"
-                        id="endpoint-oficinas"
-                        class="form-control"
-                        placeholder="https://api.dominio.com/data/oficinas"
-                        [formControl]="configuracionEndpointsOficinasCtrl">
-                    </div>
-                  </div>
-
-                  <!-- Estados URL -->
-                  <div class="col-md-6 mb-2">
-                    <label class="form-label font-weight-bold text-dark" for="endpoint-estados">
-                      URL del Endpoint de Estados
-                    </label>
-                    <div class="input-group input-group-merge">
-                      <div class="input-group-prepend">
-                        <span class="input-group-text">
-                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                            <circle cx="12" cy="10" r="3"></circle>
-                          </svg>
-                        </span>
-                      </div>
-                      <input
-                        type="text"
-                        id="endpoint-estados"
-                        class="form-control"
-                        placeholder="https://api.dominio.com/data/estados"
-                        [formControl]="configuracionEndpointsEstadosCtrl">
-                    </div>
-                  </div>
-
-                  <!-- Directorio Activo URL -->
-                  <div class="col-md-6 mb-2">
-                    <label class="form-label font-weight-bold text-dark" for="endpoint-ad">
-                      URL Directorio Activo (LDAP / AD)
-                    </label>
-                    <div class="input-group input-group-merge">
-                      <div class="input-group-prepend">
-                        <span class="input-group-text">
-                          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-                            <circle cx="9" cy="7" r="4"></circle>
-                            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-                            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-                          </svg>
-                        </span>
-                      </div>
-                      <input
-                        type="text"
-                        id="endpoint-ad"
-                        class="form-control"
-                        placeholder="https://api.dominio.com/ad/users"
-                        [formControl]="configuracionEndpointsDirectorioActivoCtrl">
-                    </div>
-                  </div>
-                </div>
-              </div>
-            }
-
-            <!-- ============================================================ -->
-            <!-- PASO 3: NIVEL DE TRAZABILIDAD Y AUDITORÍA L7                 -->
-            <!-- ============================================================ -->
-            @if (pasoActual === 3) {
-              <div class="step-panel animate-fade-in">
-                <div class="panel-header mb-3">
-                  <h4 class="font-weight-bold text-dark mb-50 d-flex align-items-center">
-                    <span class="panel-icon-wrap mr-1">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-                      </svg>
-                    </span>
-                    Nivel de Trazabilidad y Registro Forense
-                  </h4>
-                  <p class="text-muted small mb-0">Seleccione la profundidad de captura en la bitácora de eventos del sistema.</p>
-                </div>
-
-                <div class="row">
-                  <!-- Nivel BAJA -->
-                  <div class="col-md-4 mb-2">
-                    <div
-                      class="trace-card-option"
-                      [class.selected]="configuracionTrazaNivelCtrl.value === 'BAJA'"
-                      (click)="configuracionTrazaNivelCtrl.setValue('BAJA')">
-                      <div class="d-flex align-items-center justify-content-between mb-1">
-                        <span class="trace-badge badge-baja">NIVEL 1</span>
-                        <div class="trace-radio-dot"></div>
-                      </div>
-                      <h5 class="trace-title font-weight-bold">Trazabilidad Baja</h5>
-                      <p class="trace-desc">
-                        Registra únicamente conexiones, inicios y cierres de sesión e IPs de acceso.
-                      </p>
-                      <div class="trace-meta-tag">
-                        <span>Impacto de almacenamiento: Mínimo</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Nivel MEDIA -->
-                  <div class="col-md-4 mb-2">
-                    <div
-                      class="trace-card-option"
-                      [class.selected]="configuracionTrazaNivelCtrl.value === 'MEDIA'"
-                      (click)="configuracionTrazaNivelCtrl.setValue('MEDIA')">
-                      <div class="d-flex align-items-center justify-content-between mb-1">
-                        <span class="trace-badge badge-media">NIVEL 2</span>
-                        <div class="trace-radio-dot"></div>
-                      </div>
-                      <h5 class="trace-title font-weight-bold">Trazabilidad Media</h5>
-                      <p class="trace-desc">
-                        Registra conexiones y todas las acciones CRUD (Insert, Update, Read, Delete) en base de datos.
-                      </p>
-                      <div class="trace-meta-tag">
-                        <span>Recomendado para producción</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Nivel ALTA -->
-                  <div class="col-md-4 mb-2">
-                    <div
-                      class="trace-card-option"
-                      [class.selected]="configuracionTrazaNivelCtrl.value === 'ALTA'"
-                      (click)="configuracionTrazaNivelCtrl.setValue('ALTA')">
-                      <div class="d-flex align-items-center justify-content-between mb-1">
-                        <span class="trace-badge badge-alta">NIVEL 3</span>
-                        <div class="trace-radio-dot"></div>
-                      </div>
-                      <h5 class="trace-title font-weight-bold">Trazabilidad Alta</h5>
-                      <p class="trace-desc">
-                        Auditoría forense exhaustiva. Captura conexiones, acciones, parámetros, payloads y respuestas completas.
-                      </p>
-                      <div class="trace-meta-tag">
-                        <span>Máxima seguridad & auditoría</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            }
-
-            <!-- ============================================================ -->
-            <!-- PASO 4: CAUCIONES, MEMBRETE & CERTIFICADO DIGITAL            -->
-            <!-- ============================================================ -->
-            @if (pasoActual === 4) {
-              <div class="step-panel animate-fade-in">
-                <div class="panel-header mb-3">
-                  <h4 class="font-weight-bold text-dark mb-50 d-flex align-items-center">
-                    <span class="panel-icon-wrap mr-1">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                        <polyline points="14 2 14 8 20 8"></polyline>
-                        <line x1="16" y1="13" x2="8" y2="13"></line>
-                        <line x1="16" y1="17" x2="8" y2="17"></line>
-                        <polyline points="10 9 9 9 8 9"></polyline>
-                      </svg>
-                    </span>
-                    Cauciones, Membrete Oficial & Certificado
-                  </h4>
-                  <p class="text-muted small mb-0">Defina las firmas de autoridades, membrete oficial para reportes y certificado digital.</p>
-                </div>
-
-                <!-- Bloque 1: Autoridades de Caución -->
-                <div class="section-subcard mb-3 p-2">
-                  <h6 class="font-weight-bold text-primary mb-2 text-uppercase small letter-spacing-1">
-                    1. Autoridades Institucionales
-                  </h6>
-                  <div class="row">
-                    <!-- Auditor -->
-                    <div class="col-md-6 mb-2 mb-md-0">
-                      <div class="d-flex flex-column h-100">
-                        <label class="form-label font-weight-bold text-dark mb-50">Datos del Auditor</label>
-                        <div class="d-flex align-items-start">
-                          <div class="flex-grow-1 mr-2">
-                            <input
-                              type="text"
-                              class="form-control mb-1"
-                              placeholder="Nombre y Grado"
-                              [formControl]="configuracionAuditorNombreCtrl">
-                            <div class="input-group">
-                              <div class="input-group-prepend">
-                                <select class="form-control custom-select nationality-select" [formControl]="configuracionAuditorNacionalidadCtrl">
-                                  <option value="V">V</option>
-                                  <option value="E">E</option>
-                                </select>
-                              </div>
-                              <input
-                                type="text"
-                                class="form-control"
-                                placeholder="Cédula de Identidad"
-                                [formControl]="configuracionAuditorCedulaCtrl">
-                            </div>
-                          </div>
-                          <!-- Dropzone Firma Auditor -->
-                          <div class="signature-upload-box" (click)="auditorFileInput.click()" [class.has-file]="configuracion.auditor_firma">
-                            <input type="file" #auditorFileInput hidden (change)="onFileChange($event, 'auditor_firma')" accept=".gif,.jpg,.jpeg,.png,.webp">
-                            @if (!configuracion.auditor_firma) {
-                              <div class="upload-empty-inner">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                  <polyline points="17 8 12 3 7 8"></polyline>
-                                  <line x1="12" y1="3" x2="12" y2="15"></line>
-                                </svg>
-                                <span class="upload-caption">Firma</span>
-                              </div>
-                            } @else {
-                              <img [src]="configuracion.auditor_firma" alt="Firma Auditor" class="signature-preview-img">
-                              <div class="upload-action-overlay">
-                                <button type="button" class="btn btn-sm btn-icon btn-danger rounded-circle" (click)="$event.stopPropagation(); configuracion.auditor_firma = null; auditorFileInput.value = ''" title="Eliminar">
-                                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <polyline points="3 6 5 6 21 6"></polyline>
-                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                                  </svg>
-                                </button>
-                              </div>
-                            }
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Director -->
-                    <div class="col-md-6">
-                      <div class="d-flex flex-column h-100">
-                        <label class="form-label font-weight-bold text-dark mb-50">Datos del Director</label>
-                        <div class="d-flex align-items-start">
-                          <div class="flex-grow-1 mr-2">
-                            <input
-                              type="text"
-                              class="form-control mb-1"
-                              placeholder="Nombre y Grado"
-                              [formControl]="configuracionDirectorNombreCtrl">
-                            <div class="input-group">
-                              <div class="input-group-prepend">
-                                <select class="form-control custom-select nationality-select" [formControl]="configuracionDirectorNacionalidadCtrl">
-                                  <option value="V">V</option>
-                                  <option value="E">E</option>
-                                </select>
-                              </div>
-                              <input
-                                type="text"
-                                class="form-control"
-                                placeholder="Cédula de Identidad"
-                                [formControl]="configuracionDirectorCedulaCtrl">
-                            </div>
-                          </div>
-                          <!-- Dropzone Firma Director -->
-                          <div class="signature-upload-box" (click)="directorFileInput.click()" [class.has-file]="configuracion.director_firma">
-                            <input type="file" #directorFileInput hidden (change)="onFileChange($event, 'director_firma')" accept=".gif,.jpg,.jpeg,.png,.webp">
-                            @if (!configuracion.director_firma) {
-                              <div class="upload-empty-inner">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                  <polyline points="17 8 12 3 7 8"></polyline>
-                                  <line x1="12" y1="3" x2="12" y2="15"></line>
-                                </svg>
-                                <span class="upload-caption">Firma</span>
-                              </div>
-                            } @else {
-                              <img [src]="configuracion.director_firma" alt="Firma Director" class="signature-preview-img">
-                              <div class="upload-action-overlay">
-                                <button type="button" class="btn btn-sm btn-icon btn-danger rounded-circle" (click)="$event.stopPropagation(); configuracion.director_firma = null; directorFileInput.value = ''" title="Eliminar">
-                                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <polyline points="3 6 5 6 21 6"></polyline>
-                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                                  </svg>
-                                </button>
-                              </div>
-                            }
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Bloque 2: Membrete Institucional -->
-                <div class="section-subcard mb-3 p-2">
-                  <h6 class="font-weight-bold text-primary mb-2 text-uppercase small letter-spacing-1">
-                    2. Membrete Oficial
-                  </h6>
-                  <div class="row">
-                    <div class="col-md-3 mb-2 mb-md-0">
-                      <div class="logo-upload-box h-100" (click)="logoFileInput.click()" [class.has-file]="configuracion.logo_membrete">
-                        <input type="file" #logoFileInput hidden (change)="onFileChange($event, 'logo_membrete')" accept=".gif,.jpg,.jpeg,.png,.webp">
-                        @if (!configuracion.logo_membrete) {
-                          <div class="upload-empty-inner">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                              <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                              <polyline points="21 15 16 10 5 21"></polyline>
-                            </svg>
-                            <span class="upload-caption mt-50">Cargar Logo</span>
-                          </div>
-                        } @else {
-                          <img [src]="configuracion.logo_membrete" alt="Logo Membrete" class="logo-preview-img">
-                          <div class="upload-action-overlay">
-                            <button type="button" class="btn btn-sm btn-icon btn-danger rounded-circle" (click)="$event.stopPropagation(); configuracion.logo_membrete = null; logoFileInput.value = ''" title="Eliminar">
-                              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <polyline points="3 6 5 6 21 6"></polyline>
-                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                              </svg>
-                            </button>
-                          </div>
+                      <div class="session-presets-bar">
+                        <span class="presets-caption">Presets rápidos:</span>
+                        @for (p of presetsSesion; track p.label) {
+                          <button
+                            type="button"
+                            class="preset-pill"
+                            [class.active]="configuracionSesionTiempoCtrl.value == p.tiempo && configuracionSesionUnidadCtrl.value === p.unidad"
+                            (click)="aplicarPresetSesion(p.tiempo, p.unidad)">
+                            {{ p.label }}
+                          </button>
                         }
                       </div>
                     </div>
-                    <div class="col-md-9">
-                      <div class="form-group mb-1">
-                        <label class="form-label font-weight-bold text-dark small">Línea 1 (República / Órgano Superior)</label>
-                        <input type="text" class="form-control" placeholder="República Bolivariana de Venezuela" [formControl]="configuracionMembreteL1Ctrl">
-                      </div>
-                      <div class="form-group mb-1">
-                        <label class="form-label font-weight-bold text-dark small">Línea 2 (Ministerio / Ente)</label>
-                        <input type="text" class="form-control" placeholder="Ministerio del Poder Popular..." [formControl]="configuracionMembreteL2Ctrl">
-                      </div>
-                      <div class="form-group mb-0">
-                        <label class="form-label font-weight-bold text-dark small">Línea 3 (Dirección General / Oficina)</label>
-                        <input type="text" class="form-control" placeholder="Dirección de Tecnología y Seguridad..." [formControl]="configuracionMembreteL3Ctrl">
+
+                    <!-- Selector Visual de Algoritmo de Cifrado -->
+                    <div class="policy-subbox">
+                      <label class="policy-field-label">Algoritmo de Cifrado de Tokens y Llaves</label>
+                      <div class="crypto-cards-grid">
+                        @for (algo of tiposEncriptamiento; track algo.id) {
+                          <button
+                            type="button"
+                            class="crypto-option-card"
+                            [class.selected]="configuracionEncriptamientoCtrl.value === algo.id"
+                            (click)="configuracionEncriptamientoCtrl.setValue(algo.id)">
+                            <div class="crypto-card-top">
+                              <strong class="crypto-name">{{ algo.name }}</strong>
+                              <span class="crypto-level-pill" [attr.data-algo]="algo.id">
+                                {{ algo.nivel }}
+                              </span>
+                            </div>
+                            <span class="crypto-desc">{{ algo.desc }}</span>
+                          </button>
+                        }
                       </div>
                     </div>
                   </div>
-                </div>
+                }
 
-                <!-- Bloque 3: Certificado Digital Anti-Plagio -->
-                <div class="section-subcard p-2">
-                  <h6 class="font-weight-bold text-primary mb-2 text-uppercase small letter-spacing-1">
-                    3. Certificado Digital Anti-Plagio
-                  </h6>
-                  <div class="row">
-                    <div class="col-md-6 mb-2 mb-md-0">
-                      <label class="form-label font-weight-bold text-dark small">Archivo de Certificado (.p12 / .pfx)</label>
-                      <div class="custom-file">
-                        <input type="file" class="custom-file-input" id="certFile" (change)="onFileChange($event, 'certificado_digital')" accept=".p12,.pfx">
-                        <label class="custom-file-label" for="certFile">
-                          {{ configuracion.certificado_digital ? 'Certificado Cargado' : 'Seleccionar archivo .p12 / .pfx' }}
-                        </label>
+                <!-- ========================================================= -->
+                <!-- PASO 2: ENDPOINTS DE CONECTIVIDAD                         -->
+                <!-- ========================================================= -->
+                @if (pasoActual === 2) {
+                  <div class="step-panel animate-fade-in">
+                    <div class="modern-panel-header">
+                      <div class="panel-icon-pill">
+                        <i class="fa fa-plug"></i>
                       </div>
-                      @if (configuracion.certificado_digital) {
-                        <div class="d-flex align-items-center mt-50">
-                          <span class="text-success small font-weight-bold mr-1">
-                            ✓ Certificado digital cargado correctamente
-                          </span>
-                          <a href="javascript:void(0)" class="text-danger small" (click)="configuracion.certificado_digital = null">Eliminar</a>
+                      <div>
+                        <h5 class="mb-0 font-weight-bold">Endpoints de Conectividad API</h5>
+                        <p class="text-muted small mb-0">
+                          Rutas absolutas (<code>https://...</code>) o relativas (<code>/v1/...</code>) para integración con servicios del micro-kernel.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div class="row">
+                      <!-- Login URL -->
+                      <div class="col-md-6 mb-2">
+                        <div class="endpoint-field-card">
+                          <div class="d-flex justify-content-between align-items-center mb-50">
+                            <label class="policy-field-label mb-0" for="endpoint-login">
+                              <i class="fa fa-sign-in"></i> Endpoint de Login
+                            </label>
+                            <button
+                              type="button"
+                              class="mini-copy-btn"
+                              (click)="copiarValor(configuracionEndpointsLoginCtrl.value)"
+                              [disabled]="!configuracionEndpointsLoginCtrl.value"
+                              title="Copiar URL">
+                              <i class="fa fa-copy"></i>
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            id="endpoint-login"
+                            class="form-control sandra-input font-monospace"
+                            [class.input-warn]="!esUrlValidaOGenerica(configuracionEndpointsLoginCtrl.value)"
+                            placeholder="https://api.dominio.com/v1/login"
+                            [formControl]="configuracionEndpointsLoginCtrl" />
+                          @if (!esUrlValidaOGenerica(configuracionEndpointsLoginCtrl.value)) {
+                            <small class="warn-hint">Recomendado iniciar con https://, http:// o /</small>
+                          }
+                        </div>
+                      </div>
+
+                      <!-- Oficinas URL -->
+                      <div class="col-md-6 mb-2">
+                        <div class="endpoint-field-card">
+                          <div class="d-flex justify-content-between align-items-center mb-50">
+                            <label class="policy-field-label mb-0" for="endpoint-oficinas">
+                              <i class="fa fa-building-o"></i> Endpoint de Oficinas
+                            </label>
+                            <button
+                              type="button"
+                              class="mini-copy-btn"
+                              (click)="copiarValor(configuracionEndpointsOficinasCtrl.value)"
+                              [disabled]="!configuracionEndpointsOficinasCtrl.value"
+                              title="Copiar URL">
+                              <i class="fa fa-copy"></i>
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            id="endpoint-oficinas"
+                            class="form-control sandra-input font-monospace"
+                            [class.input-warn]="!esUrlValidaOGenerica(configuracionEndpointsOficinasCtrl.value)"
+                            placeholder="https://api.dominio.com/data/oficinas"
+                            [formControl]="configuracionEndpointsOficinasCtrl" />
+                          @if (!esUrlValidaOGenerica(configuracionEndpointsOficinasCtrl.value)) {
+                            <small class="warn-hint">Recomendado iniciar con https://, http:// o /</small>
+                          }
+                        </div>
+                      </div>
+
+                      <!-- Estados URL -->
+                      <div class="col-md-6 mb-2">
+                        <div class="endpoint-field-card">
+                          <div class="d-flex justify-content-between align-items-center mb-50">
+                            <label class="policy-field-label mb-0" for="endpoint-estados">
+                              <i class="fa fa-map-marker"></i> Endpoint de Estados
+                            </label>
+                            <button
+                              type="button"
+                              class="mini-copy-btn"
+                              (click)="copiarValor(configuracionEndpointsEstadosCtrl.value)"
+                              [disabled]="!configuracionEndpointsEstadosCtrl.value"
+                              title="Copiar URL">
+                              <i class="fa fa-copy"></i>
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            id="endpoint-estados"
+                            class="form-control sandra-input font-monospace"
+                            [class.input-warn]="!esUrlValidaOGenerica(configuracionEndpointsEstadosCtrl.value)"
+                            placeholder="https://api.dominio.com/data/estados"
+                            [formControl]="configuracionEndpointsEstadosCtrl" />
+                          @if (!esUrlValidaOGenerica(configuracionEndpointsEstadosCtrl.value)) {
+                            <small class="warn-hint">Recomendado iniciar con https://, http:// o /</small>
+                          }
+                        </div>
+                      </div>
+
+                      <!-- Directorio Activo URL -->
+                      <div class="col-md-6 mb-2">
+                        <div class="endpoint-field-card">
+                          <div class="d-flex justify-content-between align-items-center mb-50">
+                            <label class="policy-field-label mb-0" for="endpoint-ad">
+                              <i class="fa fa-users"></i> Directorio Activo (LDAP / AD)
+                            </label>
+                            <button
+                              type="button"
+                              class="mini-copy-btn"
+                              (click)="copiarValor(configuracionEndpointsDirectorioActivoCtrl.value)"
+                              [disabled]="!configuracionEndpointsDirectorioActivoCtrl.value"
+                              title="Copiar URL">
+                              <i class="fa fa-copy"></i>
+                            </button>
+                          </div>
+                          <input
+                            type="text"
+                            id="endpoint-ad"
+                            class="form-control sandra-input font-monospace"
+                            [class.input-warn]="!esUrlValidaOGenerica(configuracionEndpointsDirectorioActivoCtrl.value)"
+                            placeholder="https://api.dominio.com/ad/users"
+                            [formControl]="configuracionEndpointsDirectorioActivoCtrl" />
+                          @if (!esUrlValidaOGenerica(configuracionEndpointsDirectorioActivoCtrl.value)) {
+                            <small class="warn-hint">Recomendado iniciar con https://, http:// o /</small>
+                          }
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                }
+
+                <!-- ========================================================= -->
+                <!-- PASO 3: NIVEL DE TRAZABILIDAD Y AUDITORÍA L7              -->
+                <!-- ========================================================= -->
+                @if (pasoActual === 3) {
+                  <div class="step-panel animate-fade-in">
+                    <div class="modern-panel-header">
+                      <div class="panel-icon-pill">
+                        <i class="fa fa-heartbeat"></i>
+                      </div>
+                      <div>
+                        <h5 class="mb-0 font-weight-bold">Nivel de Trazabilidad y Registro Forense</h5>
+                        <p class="text-muted small mb-0">
+                          Define la profundidad de captura en la bitácora de eventos y auditoría L7 del sistema.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div class="row">
+                      <!-- Nivel BAJA -->
+                      <div class="col-md-4 mb-2">
+                        <div
+                          class="trace-card-option"
+                          [class.selected]="configuracionTrazaNivelCtrl.value === 'BAJA'"
+                          (click)="configuracionTrazaNivelCtrl.setValue('BAJA')">
+                          <div class="d-flex align-items-center justify-content-between mb-1">
+                            <span class="trace-badge badge-baja">NIVEL 1</span>
+                            <div class="trace-radio-dot"></div>
+                          </div>
+                          <h5 class="trace-title font-weight-bold">Trazabilidad Baja</h5>
+                          <p class="trace-desc">
+                            Registra únicamente conexiones, inicios y cierres de sesión e IPs de acceso.
+                          </p>
+                          <div class="trace-depth-meter">
+                            <span class="bar active"></span>
+                            <span class="bar"></span>
+                            <span class="bar"></span>
+                          </div>
+                          <div class="trace-meta-tag mt-1">
+                            <span>Impacto de almacenamiento: Mínimo</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Nivel MEDIA -->
+                      <div class="col-md-4 mb-2">
+                        <div
+                          class="trace-card-option"
+                          [class.selected]="configuracionTrazaNivelCtrl.value === 'MEDIA'"
+                          (click)="configuracionTrazaNivelCtrl.setValue('MEDIA')">
+                          <div class="d-flex align-items-center justify-content-between mb-1">
+                            <span class="trace-badge badge-media">NIVEL 2</span>
+                            <div class="trace-radio-dot"></div>
+                          </div>
+                          <h5 class="trace-title font-weight-bold">Trazabilidad Media</h5>
+                          <p class="trace-desc">
+                            Registra conexiones y todas las acciones CRUD (Insert, Update, Read, Delete) en base de datos.
+                          </p>
+                          <div class="trace-depth-meter">
+                            <span class="bar active"></span>
+                            <span class="bar active"></span>
+                            <span class="bar"></span>
+                          </div>
+                          <div class="trace-meta-tag mt-1">
+                            <span>Recomendado para producción</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Nivel ALTA -->
+                      <div class="col-md-4 mb-2">
+                        <div
+                          class="trace-card-option"
+                          [class.selected]="configuracionTrazaNivelCtrl.value === 'ALTA'"
+                          (click)="configuracionTrazaNivelCtrl.setValue('ALTA')">
+                          <div class="d-flex align-items-center justify-content-between mb-1">
+                            <span class="trace-badge badge-alta">NIVEL 3</span>
+                            <div class="trace-radio-dot"></div>
+                          </div>
+                          <h5 class="trace-title font-weight-bold">Trazabilidad Alta</h5>
+                          <p class="trace-desc">
+                            Auditoría forense exhaustiva. Captura conexiones, acciones, parámetros, payloads y respuestas completas.
+                          </p>
+                          <div class="trace-depth-meter">
+                            <span class="bar active"></span>
+                            <span class="bar active"></span>
+                            <span class="bar active"></span>
+                          </div>
+                          <div class="trace-meta-tag mt-1">
+                            <span>Máxima seguridad &amp; auditoría</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                }
+
+                <!-- ========================================================= -->
+                <!-- PASO 4: CAUCIONES, MEMBRETE & CERTIFICADO DIGITAL         -->
+                <!-- ========================================================= -->
+                @if (pasoActual === 4) {
+                  <div class="step-panel animate-fade-in">
+                    <div class="modern-panel-header">
+                      <div class="panel-icon-pill">
+                        <i class="fa fa-certificate"></i>
+                      </div>
+                      <div>
+                        <h5 class="mb-0 font-weight-bold">Cauciones, Membrete Oficial &amp; Certificado</h5>
+                        <p class="text-muted small mb-0">
+                          Configura firmas de autoridades institucionales, encabezado oficial de reportes y certificado digital.
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- Bloque 1: Autoridades de Caución -->
+                    <div class="policy-subbox mb-3">
+                      <h6 class="subbox-title">1. Autoridades Institucionales</h6>
+                      <div class="row">
+                        <!-- Auditor -->
+                        <div class="col-md-6 mb-2 mb-md-0">
+                          <label class="policy-field-label">Datos del Auditor</label>
+                          <div class="d-flex align-items-start">
+                            <div class="flex-grow-1 mr-2">
+                              <input
+                                type="text"
+                                class="form-control sandra-input mb-1"
+                                placeholder="Nombre y Grado"
+                                [formControl]="configuracionAuditorNombreCtrl" />
+                              <div class="input-group">
+                                <div class="input-group-prepend">
+                                  <select class="form-control custom-select nationality-select" [formControl]="configuracionAuditorNacionalidadCtrl">
+                                    <option value="V">V</option>
+                                    <option value="E">E</option>
+                                  </select>
+                                </div>
+                                <input
+                                  type="text"
+                                  class="form-control sandra-input"
+                                  placeholder="Cédula de Identidad"
+                                  [formControl]="configuracionAuditorCedulaCtrl" />
+                              </div>
+                            </div>
+                            <div class="signature-upload-box" (click)="auditorFileInput.click()" [class.has-file]="configuracion.auditor_firma">
+                              <input type="file" #auditorFileInput hidden (change)="onFileChange($event, 'auditor_firma')" accept=".gif,.jpg,.jpeg,.png,.webp" />
+                              @if (!configuracion.auditor_firma) {
+                                <div class="upload-empty-inner">
+                                  <i class="fa fa-upload"></i>
+                                  <span class="upload-caption">Firma</span>
+                                </div>
+                              } @else {
+                                <img [src]="configuracion.auditor_firma" alt="Firma Auditor" class="signature-preview-img" />
+                                <div class="upload-action-overlay">
+                                  <button type="button" class="btn btn-sm btn-icon btn-danger rounded-circle" (click)="$event.stopPropagation(); configuracion.auditor_firma = null; auditorFileInput.value = ''" title="Eliminar">
+                                    <i class="fa fa-trash"></i>
+                                  </button>
+                                </div>
+                              }
+                            </div>
+                          </div>
+                        </div>
+
+                        <!-- Director -->
+                        <div class="col-md-6">
+                          <label class="policy-field-label">Datos del Director</label>
+                          <div class="d-flex align-items-start">
+                            <div class="flex-grow-1 mr-2">
+                              <input
+                                type="text"
+                                class="form-control sandra-input mb-1"
+                                placeholder="Nombre y Grado"
+                                [formControl]="configuracionDirectorNombreCtrl" />
+                              <div class="input-group">
+                                <div class="input-group-prepend">
+                                  <select class="form-control custom-select nationality-select" [formControl]="configuracionDirectorNacionalidadCtrl">
+                                    <option value="V">V</option>
+                                    <option value="E">E</option>
+                                  </select>
+                                </div>
+                                <input
+                                  type="text"
+                                  class="form-control sandra-input"
+                                  placeholder="Cédula de Identidad"
+                                  [formControl]="configuracionDirectorCedulaCtrl" />
+                              </div>
+                            </div>
+                            <div class="signature-upload-box" (click)="directorFileInput.click()" [class.has-file]="configuracion.director_firma">
+                              <input type="file" #directorFileInput hidden (change)="onFileChange($event, 'director_firma')" accept=".gif,.jpg,.jpeg,.png,.webp" />
+                              @if (!configuracion.director_firma) {
+                                <div class="upload-empty-inner">
+                                  <i class="fa fa-upload"></i>
+                                  <span class="upload-caption">Firma</span>
+                                </div>
+                              } @else {
+                                <img [src]="configuracion.director_firma" alt="Firma Director" class="signature-preview-img" />
+                                <div class="upload-action-overlay">
+                                  <button type="button" class="btn btn-sm btn-icon btn-danger rounded-circle" (click)="$event.stopPropagation(); configuracion.director_firma = null; directorFileInput.value = ''" title="Eliminar">
+                                    <i class="fa fa-trash"></i>
+                                  </button>
+                                </div>
+                              }
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Bloque 2: Membrete Institucional + Vista Previa en Vivo -->
+                    <div class="policy-subbox mb-3">
+                      <h6 class="subbox-title">2. Membrete Oficial</h6>
+                      <div class="row">
+                        <div class="col-md-3 mb-2 mb-md-0">
+                          <div class="logo-upload-box h-100" (click)="logoFileInput.click()" [class.has-file]="configuracion.logo_membrete">
+                            <input type="file" #logoFileInput hidden (change)="onFileChange($event, 'logo_membrete')" accept=".gif,.jpg,.jpeg,.png,.webp" />
+                            @if (!configuracion.logo_membrete) {
+                              <div class="upload-empty-inner">
+                                <i class="fa fa-image fa-lg"></i>
+                                <span class="upload-caption mt-50">Cargar Logo</span>
+                              </div>
+                            } @else {
+                              <img [src]="configuracion.logo_membrete" alt="Logo Membrete" class="logo-preview-img" />
+                              <div class="upload-action-overlay">
+                                <button type="button" class="btn btn-sm btn-icon btn-danger rounded-circle" (click)="$event.stopPropagation(); configuracion.logo_membrete = null; logoFileInput.value = ''" title="Eliminar">
+                                  <i class="fa fa-trash"></i>
+                                </button>
+                              </div>
+                            }
+                          </div>
+                        </div>
+                        <div class="col-md-9">
+                          <div class="form-group mb-1">
+                            <label class="policy-field-label">Línea 1 (República / Órgano Superior)</label>
+                            <input type="text" class="form-control sandra-input" placeholder="República Bolivariana de Venezuela" [formControl]="configuracionMembreteL1Ctrl" />
+                          </div>
+                          <div class="form-group mb-1">
+                            <label class="policy-field-label">Línea 2 (Ministerio / Ente)</label>
+                            <input type="text" class="form-control sandra-input" placeholder="Ministerio del Poder Popular..." [formControl]="configuracionMembreteL2Ctrl" />
+                          </div>
+                          <div class="form-group mb-0">
+                            <label class="policy-field-label">Línea 3 (Dirección General / Oficina)</label>
+                            <input type="text" class="form-control sandra-input" placeholder="Dirección de Tecnología y Seguridad..." [formControl]="configuracionMembreteL3Ctrl" />
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Vista Previa en Vivo del Membrete -->
+                      @if (configuracion.logo_membrete || configuracionMembreteL1Ctrl.value || configuracionMembreteL2Ctrl.value || configuracionMembreteL3Ctrl.value) {
+                        <div class="letterhead-live-preview mt-2">
+                          <span class="preview-tag">Vista previa del membrete</span>
+                          <div class="preview-sheet">
+                            @if (configuracion.logo_membrete) {
+                              <img [src]="configuracion.logo_membrete" alt="Logo" class="preview-logo" />
+                            }
+                            <div class="preview-lines">
+                              <div class="l1">{{ configuracionMembreteL1Ctrl.value || '—' }}</div>
+                              <div class="l2">{{ configuracionMembreteL2Ctrl.value || '' }}</div>
+                              <div class="l3">{{ configuracionMembreteL3Ctrl.value || '' }}</div>
+                            </div>
+                          </div>
                         </div>
                       }
                     </div>
-                    <div class="col-md-6">
-                      <label class="form-label font-weight-bold text-dark small">Contraseña del Certificado</label>
-                      <div class="input-group input-group-merge">
-                        <div class="input-group-prepend">
-                          <span class="input-group-text">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                            </svg>
-                          </span>
+
+                    <!-- Bloque 3: Certificado Digital Anti-Plagio -->
+                    <div class="policy-subbox">
+                      <h6 class="subbox-title">3. Certificado Digital Anti-Plagio</h6>
+                      <div class="row">
+                        <div class="col-md-6 mb-2 mb-md-0">
+                          <label class="policy-field-label">Archivo de Certificado (.p12 / .pfx)</label>
+                          <div class="custom-file">
+                            <input type="file" class="custom-file-input" id="certFile" (change)="onFileChange($event, 'certificado_digital')" accept=".p12,.pfx" />
+                            <label class="custom-file-label" for="certFile">
+                              {{ configuracion.certificado_digital ? 'Certificado Cargado ✓' : 'Seleccionar archivo .p12 / .pfx' }}
+                            </label>
+                          </div>
+                          @if (configuracion.certificado_digital) {
+                            <div class="d-flex align-items-center mt-50">
+                              <span class="text-success small font-weight-bold mr-1">
+                                <i class="fa fa-check-circle"></i> Certificado cargado correctamente
+                              </span>
+                              <a href="javascript:void(0)" class="text-danger small" (click)="configuracion.certificado_digital = null">Eliminar</a>
+                            </div>
+                          }
                         </div>
-                        <input
-                          [type]="showCertPass ? 'text' : 'password'"
-                          class="form-control"
-                          placeholder="Ingrese clave de descifrado del certificado"
-                          [formControl]="configuracionCertificadoPassCtrl">
-                        <div class="input-group-append">
-                          <span class="input-group-text cursor-pointer" (click)="toggleCertPass()">
-                            @if (showCertPass) {
-                              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                                <line x1="1" y1="1" x2="23" y2="23"></line>
-                              </svg>
-                            } @else {
-                              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                                <circle cx="12" cy="12" r="3"></circle>
-                              </svg>
-                            }
-                          </span>
+                        <div class="col-md-6">
+                          <label class="policy-field-label">Contraseña del Certificado</label>
+                          <div class="input-group input-group-merge">
+                            <input
+                              [type]="showCertPass ? 'text' : 'password'"
+                              class="form-control sandra-input"
+                              placeholder="Ingrese clave de descifrado del certificado"
+                              [formControl]="configuracionCertificadoPassCtrl" />
+                            <div class="input-group-append">
+                              <button type="button" class="btn btn-outline-secondary" (click)="toggleCertPass()" title="Mostrar / ocultar clave">
+                                <i class="fa" [ngClass]="showCertPass ? 'fa-eye-slash' : 'fa-eye'"></i>
+                              </button>
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
+                }
+              </div>
+
+              <!-- Barra Inferior de Navegación y Guardado -->
+              <div class="policies-panel-footer">
+                <div>
+                  @if (pasoActual > 1) {
+                    <button type="button" class="btn-sandra btn-sandra-soft" (click)="anteriorPaso()">
+                      <i class="fa fa-chevron-left"></i>
+                      <span>Anterior</span>
+                    </button>
+                  }
+                </div>
+
+                <div class="d-flex align-items-center footer-right-group">
+                  <span class="step-counter-pill d-none d-sm-inline-flex">
+                    Módulo {{ pasoActual }} de {{ totalPasos }}
+                  </span>
+
+                  @if (pasoActual < totalPasos) {
+                    <button type="button" class="btn-sandra btn-sandra-soft" (click)="siguientePaso()">
+                      <span>Siguiente</span>
+                      <i class="fa fa-chevron-right"></i>
+                    </button>
+                  }
+
+                  <button
+                    type="button"
+                    class="btn-sandra btn-sandra-primary"
+                    (click)="guardarConfiguracion()"
+                    [disabled]="isSaving">
+                    <i class="fa" [ngClass]="isSaving ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                    <span>{{ isSaving ? 'Guardando...' : 'Guardar Reglas' }}</span>
+                  </button>
                 </div>
               </div>
-            }
-
+            </main>
           </div>
-
-          <!-- Barra de Navegación del Stepper (Botonera Inferior Mate) -->
-          <div class="card-footer stepper-footer-bar bg-transparent d-flex align-items-center justify-content-between p-2">
-            <div>
-              @if (pasoActual > 1) {
-                <button type="button" class="btn btn-pastel-secondary" (click)="anteriorPaso()">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="mr-50">
-                    <polyline points="15 18 9 12 15 6"></polyline>
-                  </svg>
-                  Anterior
-                </button>
-              }
-            </div>
-
-            <div class="d-flex align-items-center">
-              <span class="step-indicator-text mr-2 d-none d-sm-inline">
-                Paso {{ pasoActual }} de {{ totalPasos }}
-              </span>
-
-              @if (pasoActual < totalPasos) {
-                <button type="button" class="btn btn-pastel-primary mr-1" (click)="siguientePaso()">
-                  Siguiente
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="ml-50">
-                    <polyline points="9 18 15 12 9 6"></polyline>
-                  </svg>
-                </button>
-              }
-
-              <!-- Botón Guardar Cambios (Siempre accesible) -->
-              <button
-                type="button"
-                class="btn btn-pastel-success"
-                (click)="guardarConfiguracion()"
-                [disabled]="isSaving">
-                @if (isSaving) {
-                  <span class="spinner-border spinner-border-sm mr-50" role="status" aria-hidden="true"></span>
-                  Guardando...
-                } @else {
-                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="mr-50">
-                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-                    <polyline points="17 21 17 13 7 13 7 21"></polyline>
-                    <polyline points="7 3 7 8 15 8"></polyline>
-                  </svg>
-                  Guardar Reglas
-                }
-              </button>
-            </div>
-          </div>
-        </div>
-
+        }
       </div>
     }
-
   </div>
 </div>

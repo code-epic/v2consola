@@ -1,0 +1,835 @@
+<div class="forensic-intelligence-shell">
+  <!-- ===================================================================== -->
+  <!-- MONITOR DIGITAL DE INTELIGENCIA FORENSE & WAF EN CALIENTE             -->
+  <!-- ===================================================================== -->
+  <section class="forensic-monitor-hero">
+    <div class="hero-top-row">
+      <div class="hero-brand">
+        <div class="hero-shield-badge">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="hero-title-line">
+            <h4 class="hero-title mb-0">Monitor &amp; Explorador Forense WAF</h4>
+            <span class="live-status-pill" [class.live-active]="listResponse?.existe !== false">
+              <span class="pulse-dot"></span>
+              {{ listResponse?.existe === false ? 'Directorio Pendiente' : 'Motor en Caliente' }}
+            </span>
+          </div>
+          <p class="hero-subtitle mb-0">
+            Administración atómica de reglas WAF, lista blanca CORS y cartilla CSP en
+            <code>{{ listResponse?.directorio || './forensic' }}</code>
+          </p>
+        </div>
+      </div>
+
+      <div class="hero-actions">
+        <button
+          type="button"
+          class="btn-forensic btn-forensic-soft"
+          (click)="cargarArchivosForenses(false)"
+          [disabled]="isLoadingList"
+          title="Sincronizar archivos del disco">
+          <i class="fa fa-refresh" [class.fa-spin]="isLoadingList"></i>
+          <span>Sincronizar</span>
+        </button>
+
+        <button
+          type="button"
+          class="btn-forensic btn-forensic-mint"
+          (click)="recargarWafEnCaliente()"
+          [disabled]="isReloadingWaf"
+          title="Recarga en caliente de reglas WAF, CORS y CSP sin reiniciar el servicio">
+          <i class="fa" [ngClass]="isReloadingWaf ? 'fa-spinner fa-spin' : 'fa-bolt'"></i>
+          <span>{{ isReloadingWaf ? 'Recargando...' : 'Recarga WAF' }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="btn-forensic btn-forensic-primary"
+          (click)="abrirModalCrearArchivo()">
+          <i class="fa fa-plus"></i>
+          <span>Nuevo Archivo</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- KPIs Integrados dentro del Monitor Digital + Autocompletador Global -->
+    <div class="hero-metrics-and-search">
+      <div class="monitor-kpi-strip">
+        <div class="kpi-chip">
+          <span class="kpi-label">Archivos Forenses</span>
+          <strong class="kpi-value">{{ listResponse?.total_archivos ?? archivos.length }}</strong>
+        </div>
+        <div class="kpi-chip">
+          <span class="kpi-label">Reglas &amp; Políticas</span>
+          <strong class="kpi-value">{{ totalElementosGlobales }}</strong>
+        </div>
+        <div class="kpi-chip">
+          <span class="kpi-label">Peso Total</span>
+          <strong class="kpi-value">{{ listResponse?.peso_total_humano || '0 B' }}</strong>
+        </div>
+        <div class="kpi-chip kpi-chip-accent">
+          <span class="kpi-label">WAF / CORS / CSP</span>
+          <strong class="kpi-value">
+            {{ conteoPorCategoria['waf'] }} / {{ conteoPorCategoria['cors'] }} / {{ conteoPorCategoria['csp'] }}
+          </strong>
+        </div>
+      </div>
+
+      <!-- Autocompletador Inteligente Global -->
+      <div class="global-autocomplete-wrap">
+        <label class="autocomplete-label">
+          <i class="fa fa-search"></i> Buscador Inteligente de Archivos y Reglas
+        </label>
+        <ng-select
+          class="forensic-ng-select"
+          [items]="globalSearchOptions"
+          bindLabel="label"
+          bindValue="id"
+          [(ngModel)]="globalSearchSelected"
+          (ngModelChange)="onGlobalSearchSelect($event)"
+          [clearable]="true"
+          [searchable]="true"
+          appendTo="body"
+          placeholder="Saltar a un archivo, regla WAF, origen CORS o proyecto CSP..."
+          notFoundText="Sin coincidencias en ./forensic">
+          <ng-template ng-option-tmp let-item="item">
+            <div class="autocomplete-option-row">
+              <span class="opt-kind-badge" [class.opt-kind-file]="item.kind === 'file'" [class.opt-kind-rule]="item.kind === 'rule'">
+                {{ item.kind === 'file' ? 'ARCHIVO' : 'REGLA' }}
+              </span>
+              <div class="opt-texts">
+                <div class="opt-title">{{ item.label }}</div>
+                <div class="opt-sub">{{ item.sublabel }}</div>
+              </div>
+            </div>
+          </ng-template>
+        </ng-select>
+      </div>
+    </div>
+
+    <!-- Menú Adaptable por Categorías -->
+    <div class="category-filter-bar">
+      <button
+        type="button"
+        class="cat-pill"
+        [class.active]="categoriaActiva === 'todos'"
+        (click)="cambiarCategoria('todos')">
+        <i class="fa fa-th-large"></i>
+        <span>Todos</span>
+        <span class="cat-count">{{ conteoPorCategoria['todos'] }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="cat-pill"
+        [class.active]="categoriaActiva === 'waf'"
+        (click)="cambiarCategoria('waf')">
+        <i class="fa fa-shield"></i>
+        <span>Reglas WAF</span>
+        <span class="cat-count">{{ conteoPorCategoria['waf'] }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="cat-pill"
+        [class.active]="categoriaActiva === 'cors'"
+        (click)="cambiarCategoria('cors')">
+        <i class="fa fa-globe"></i>
+        <span>CORS Whitelist</span>
+        <span class="cat-count">{{ conteoPorCategoria['cors'] }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="cat-pill"
+        [class.active]="categoriaActiva === 'csp'"
+        (click)="cambiarCategoria('csp')">
+        <i class="fa fa-lock"></i>
+        <span>Cartilla CSP</span>
+        <span class="cat-count">{{ conteoPorCategoria['csp'] }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="cat-pill"
+        [class.active]="categoriaActiva === 'json'"
+        (click)="cambiarCategoria('json')">
+        <i class="fa fa-file-code-o"></i>
+        <span>JSON</span>
+        <span class="cat-count">{{ conteoPorCategoria['json'] }}</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- EXPLORADOR SPLIT: ÁRBOL DE ARCHIVOS (IZQ) + INSPECTOR/EDITOR (DER)    -->
+  <!-- ===================================================================== -->
+  <div class="forensic-split-grid">
+    <!-- PANEL IZQUIERDO: EXPLORADOR DE ARCHIVOS -->
+    <aside class="forensic-sidebar-card">
+      <div class="sidebar-header">
+        <div class="sidebar-title-wrap">
+          <i class="fa fa-folder-open-o"></i>
+          <span>Explorador Forense</span>
+        </div>
+        <span class="sidebar-count-pill">{{ archivosFiltrados.length }}</span>
+      </div>
+
+      <div class="sidebar-search-box">
+        <i class="fa fa-filter search-icon"></i>
+        <input
+          type="text"
+          class="form-control form-control-sm"
+          [(ngModel)]="filtroArchivosTexto"
+          (ngModelChange)="aplicarFiltroArchivos()"
+          placeholder="Filtrar archivo o muestra..." />
+      </div>
+
+      @if (isLoadingList && archivos.length === 0) {
+        <div class="sidebar-empty-state">
+          <div class="spinner-border spinner-border-sm text-primary mb-1" role="status"></div>
+          <p class="mb-0">Escaneando ./forensic...</p>
+        </div>
+      } @else if (archivosFiltrados.length === 0) {
+        <div class="sidebar-empty-state">
+          <i class="fa fa-inbox fa-2x mb-1"></i>
+          <p class="mb-0">No hay archivos en esta vista</p>
+        </div>
+      } @else {
+        <div class="file-list-scroll">
+          @for (file of archivosFiltrados; track file.nombre) {
+            <button
+              type="button"
+              class="file-list-item"
+              [class.selected]="selectedFileName === file.nombre"
+              (click)="seleccionarArchivo(file.nombre)">
+              <div class="file-item-top">
+                <div class="file-name-wrap">
+                  <span class="file-cat-dot" [attr.data-cat]="file.categoria"></span>
+                  <span class="file-name" [title]="file.nombre">{{ file.nombre }}</span>
+                </div>
+                @if (esArchivoProtegido(file)) {
+                  <span class="protected-chip" title="Archivo protegido del núcleo">
+                    <i class="fa fa-lock"></i>
+                  </span>
+                }
+              </div>
+
+              <div class="file-item-meta">
+                <span class="meta-badge meta-cat">{{ etiquetaCategoria(file.categoria) }}</span>
+                <span class="meta-text">{{ file.total_elementos }} ítems · {{ file.peso_humano }}</span>
+              </div>
+
+              @if (file.categoria === 'waf_rules') {
+                <div class="file-item-directives">
+                  <span class="dir-pill" [class.dir-on]="file.activo" [class.dir-off]="!file.activo">
+                    {{ file.activo ? 'activo: si' : 'activo: no' }}
+                  </span>
+                  <span class="dir-pill dir-mode">{{ file.modo || 'combinar' }}</span>
+                </div>
+              }
+            </button>
+          }
+        </div>
+      }
+    </aside>
+
+    <!-- PANEL DERECHO: INSPECTOR Y EDITOR EN CALIENTE -->
+    <main class="forensic-workspace-card">
+      @if (isLoadingFile && !selectedFile) {
+        <div class="workspace-empty">
+          <div class="spinner-border text-primary mb-2" role="status"></div>
+          <h5>Analizando archivo forense...</h5>
+        </div>
+      } @else if (!selectedFile) {
+        <div class="workspace-empty">
+          <div class="empty-orb">
+            <i class="fa fa-shield"></i>
+          </div>
+          <h5>Selecciona un archivo forense</h5>
+          <p class="text-muted mb-2">
+            Explora reglas WAF, orígenes CORS o políticas CSP, o crea un nuevo archivo de reglas en caliente.
+          </p>
+          <button type="button" class="btn-forensic btn-forensic-primary" (click)="abrirModalCrearArchivo()">
+            <i class="fa fa-plus"></i> Crear Archivo .rules
+          </button>
+        </div>
+      } @else {
+        <!-- CABECERA DEL INSPECTOR -->
+        <div class="workspace-header">
+          <div class="workspace-file-identity">
+            <div class="workspace-title-row">
+              <h5 class="mb-0">{{ selectedFile.nombre }}</h5>
+              <span class="category-badge" [attr.data-cat]="selectedFile.categoria">
+                {{ etiquetaCategoria(selectedFile.categoria) }}
+              </span>
+              @if (esArchivoProtegido(selectedFile)) {
+                <span class="protected-pill">
+                  <i class="fa fa-shield"></i> Protegido
+                </span>
+              }
+            </div>
+            <div class="workspace-meta-line">
+              <span><i class="fa fa-list-ol"></i> {{ selectedFile.lineas }} líneas</span>
+              <span><i class="fa fa-database"></i> {{ selectedFile.peso_humano }}</span>
+              <span><i class="fa fa-check-square-o"></i> {{ selectedFile.total_elementos }} elementos</span>
+              @if (selectedFile.fecha_modificacion) {
+                <span><i class="fa fa-clock-o"></i> {{ selectedFile.fecha_modificacion }}</span>
+              }
+            </div>
+          </div>
+
+          <div class="workspace-header-actions">
+            <!-- Switch Vista Visual / Código Fuente -->
+            <div class="view-segmented">
+              <button
+                type="button"
+                class="seg-btn"
+                [class.active]="vistaInspector === 'visual'"
+                (click)="vistaInspector = 'visual'">
+                <i class="fa fa-list"></i> Reglas
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                [class.active]="vistaInspector === 'codigo'"
+                (click)="vistaInspector = 'codigo'">
+                <i class="fa fa-code"></i> Código
+              </button>
+            </div>
+
+            <button
+              type="button"
+              class="btn-forensic btn-forensic-primary btn-sm"
+              (click)="abrirModalAgregarItem()">
+              <i class="fa fa-plus"></i>
+              <span>Agregar</span>
+            </button>
+
+            @if (!esArchivoProtegido(selectedFile)) {
+              <button
+                type="button"
+                class="btn-forensic btn-forensic-danger btn-sm"
+                (click)="eliminarArchivoActual()"
+                [disabled]="isSavingFile"
+                title="Eliminar archivo forense">
+                <i class="fa fa-trash-o"></i>
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- DIRECTIVAS EN CALIENTE PARA ARCHIVOS .RULES -->
+        @if (selectedFile.categoria === 'waf_rules') {
+          <div class="waf-directives-strip">
+            <div class="directive-group">
+              <span class="directive-label">Estado de Reglas:</span>
+              <button
+                type="button"
+                class="toggle-state-pill"
+                [class.state-on]="selectedFile.activo"
+                [class.state-off]="!selectedFile.activo"
+                (click)="toggleArchivoActivo()"
+                [disabled]="isSavingFile">
+                <span class="dot"></span>
+                {{ selectedFile.activo ? 'Activo en WAF (si)' : 'Desactivado (no)' }}
+              </button>
+            </div>
+
+            <div class="directive-group">
+              <span class="directive-label">Modo de Evaluación:</span>
+              <div class="mode-pills">
+                <button
+                  type="button"
+                  class="mode-btn"
+                  [class.active]="(selectedFile.modo || 'combinar') === 'combinar'"
+                  (click)="cambiarModoWaf('combinar')"
+                  [disabled]="isSavingFile">
+                  Combinar
+                </button>
+                <button
+                  type="button"
+                  class="mode-btn"
+                  [class.active]="selectedFile.modo === 'reemplazar'"
+                  (click)="cambiarModoWaf('reemplazar')"
+                  [disabled]="isSavingFile">
+                  Reemplazar
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+
+        <!-- VISTA 1: INSPECTOR VISUAL DE REGLAS Y ELEMENTOS -->
+        @if (vistaInspector === 'visual') {
+          <div class="rules-toolbar">
+            <div class="rules-search-input">
+              <i class="fa fa-search"></i>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                [(ngModel)]="filtroReglaTexto"
+                (ngModelChange)="aplicarFiltroElementos()"
+                placeholder="Buscar patrón, expresión regular, origen o proyecto..." />
+            </div>
+
+            @if (tiposReglaDisponibles.length > 1) {
+              <select
+                class="form-control form-control-sm rules-type-select"
+                [(ngModel)]="filtroTipoRegla"
+                (ngModelChange)="aplicarFiltroElementos()">
+                <option value="">Todos los tipos ({{ selectedFile.elementos.length }})</option>
+                @for (t of tiposReglaDisponibles; track t) {
+                  <option [value]="t">{{ t }}</option>
+                }
+              </select>
+            }
+
+            <span class="results-counter">
+              {{ elementosFiltrados.length }} resultado{{ elementosFiltrados.length === 1 ? '' : 's' }}
+            </span>
+          </div>
+
+          @if (elementosFiltrados.length === 0) {
+            <div class="rules-empty-box">
+              <i class="fa fa-search mb-1"></i>
+              <p class="mb-2">No se encontraron elementos con el filtro actual.</p>
+              <button
+                type="button"
+                class="btn-forensic btn-forensic-soft btn-sm"
+                (click)="abrirModalAgregarItem()">
+                <i class="fa fa-plus"></i> Agregar primer elemento
+              </button>
+            </div>
+          } @else {
+            <div class="rules-list-container">
+              @for (item of elementosPaginados; track (item.linea || $index) + '-' + item.valor) {
+                <div class="rule-row-card">
+                  <div class="rule-row-left">
+                    @if (item.linea) {
+                      <span class="line-num-pill">L{{ item.linea }}</span>
+                    }
+                    <span class="rule-type-badge" [attr.data-type]="item.tipo">
+                      {{ item.tipo }}
+                    </span>
+                    <div class="rule-value-block">
+                      @if (item.clave) {
+                        <div class="rule-key-line">
+                          <strong>{{ item.clave }}</strong>
+                          @if (item.ruta_url) {
+                            <span class="ruta-pill">{{ item.ruta_url }}</span>
+                          }
+                        </div>
+                      }
+                      <code class="rule-code-value">{{ item.valor }}</code>
+                    </div>
+                  </div>
+
+                  <div class="rule-row-actions">
+                    <button
+                      type="button"
+                      class="icon-action-btn"
+                      (click)="copiarTexto(item.valor)"
+                      title="Copiar valor">
+                      <i class="fa fa-copy"></i>
+                    </button>
+                    @if (item.tipo !== 'default_api') {
+                      <button
+                        type="button"
+                        class="icon-action-btn danger"
+                        (click)="eliminarElemento(item)"
+                        [disabled]="isMutatingItem"
+                        title="Eliminar elemento en caliente">
+                        <i class="fa fa-trash-o"></i>
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+
+            @if (elementosFiltrados.length > pageSize) {
+              <div class="forensic-pagination-bar">
+                <span class="pagination-info">
+                  Mostrando {{ (page - 1) * pageSize + 1 }}–{{
+                    page * pageSize > elementosFiltrados.length
+                      ? elementosFiltrados.length
+                      : page * pageSize
+                  }} de {{ elementosFiltrados.length }}
+                </span>
+                <ngb-pagination
+                  [(page)]="page"
+                  [pageSize]="pageSize"
+                  [collectionSize]="elementosFiltrados.length"
+                  [maxSize]="5"
+                  [rotate]="true"
+                  [boundaryLinks]="true"
+                  size="sm"
+                  (pageChange)="actualizarPaginacionElementos()">
+                </ngb-pagination>
+              </div>
+            }
+          }
+        }
+
+        <!-- VISTA 2: EDITOR DE CÓDIGO FUENTE EN CALIENTE -->
+        @if (vistaInspector === 'codigo') {
+          <div class="code-editor-toolbar">
+            <div class="editor-stats">
+              <span class="stat-pill"><i class="fa fa-align-left"></i> {{ editorLineCount }} líneas</span>
+              <span class="stat-pill"><i class="fa fa-font"></i> {{ editorCharCount }} caracteres</span>
+              @if (editorDirty) {
+                <span class="stat-pill dirty-pill">Cambios sin guardar</span>
+              }
+            </div>
+            <div class="editor-actions">
+              <button
+                type="button"
+                class="btn-forensic btn-forensic-soft btn-sm"
+                (click)="copiarTexto(editorContent)">
+                <i class="fa fa-copy"></i> Copiar
+              </button>
+              @if (editorDirty) {
+                <button
+                  type="button"
+                  class="btn-forensic btn-forensic-soft btn-sm"
+                  (click)="restaurarCodigoEditor()">
+                  <i class="fa fa-undo"></i> Descartar
+                </button>
+              }
+              <button
+                type="button"
+                class="btn-forensic btn-forensic-primary btn-sm"
+                (click)="guardarCodigoEnCaliente()"
+                [disabled]="isSavingFile || !editorDirty">
+                <i class="fa" [ngClass]="isSavingFile ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                <span>{{ isSavingFile ? 'Validando...' : 'Guardar y Recargar' }}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="forensic-codemirror-wrap">
+            <ngx-codemirror
+              [ngModel]="editorContent"
+              (ngModelChange)="onEditorContentChange($event)"
+              [options]="codeMirrorOptions">
+            </ngx-codemirror>
+          </div>
+        }
+      }
+    </main>
+  </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL ELEGANTE: AGREGAR REGLA WAF / ORIGEN CORS / POLÍTICA CSP            -->
+<!-- ========================================================================= -->
+<ng-template #ModalAddForensicItem let-modal>
+  <div class="forensic-modal-header">
+    <div class="modal-title-group">
+      <div class="modal-icon-orb">
+        <i class="fa fa-shield"></i>
+      </div>
+      <div>
+        <h5 class="modal-title mb-0">
+          Agregar elemento a {{ selectedFile?.nombre }}
+        </h5>
+        <small class="text-muted">
+          Aplicación atómica con validación de sintaxis y recarga WAF en caliente
+        </small>
+      </div>
+    </div>
+    <button type="button" class="close-modal-btn" (click)="modal.dismiss()">
+      <i class="fa fa-times"></i>
+    </button>
+  </div>
+
+  <div class="forensic-modal-body">
+    <!-- Autocompletador de Plantillas de Seguridad -->
+    @if (presetsParaArchivoActual.length > 0) {
+      <div class="preset-picker-box mb-2">
+        <label class="forensic-field-label">
+          <i class="fa fa-magic"></i> Autocompletador de Plantillas de Seguridad (Opcional)
+        </label>
+        <ng-select
+          class="forensic-ng-select"
+          [items]="presetsParaArchivoActual"
+          bindLabel="nombre"
+          bindValue="id"
+          [(ngModel)]="selectedPresetId"
+          (ngModelChange)="aplicarPreset($event)"
+          [clearable]="true"
+          appendTo="body"
+          placeholder="Elige una plantilla OWASP / CORS / CSP para precargar...">
+          <ng-template ng-option-tmp let-item="item">
+            <div class="preset-option">
+              <div class="preset-name">{{ item.nombre }}</div>
+              <div class="preset-desc">{{ item.descripcion }}</div>
+            </div>
+          </ng-template>
+        </ng-select>
+      </div>
+    }
+
+    <!-- FORMULARIO PARA WAF RULES -->
+    @if (selectedFile?.categoria === 'waf_rules') {
+      <div class="mb-2">
+        <label class="forensic-field-label">Tipo de Regla WAF</label>
+        <div class="option-cards-grid">
+          <button
+            type="button"
+            class="visual-option-card"
+            [class.selected]="addItemForm.tipo === 'bloquear'"
+            (click)="addItemForm.tipo = 'bloquear'; validarRegexEnVivo()">
+            <span class="opt-card-title"><i class="fa fa-ban"></i> Bloqueo Exacto</span>
+            <span class="opt-card-desc">Coincidencia literal rápida (bloquear:)</span>
+          </button>
+          <button
+            type="button"
+            class="visual-option-card"
+            [class.selected]="addItemForm.tipo === 'regex'"
+            (click)="addItemForm.tipo = 'regex'; validarRegexEnVivo()">
+            <span class="opt-card-title"><i class="fa fa-code"></i> Expresión Regular</span>
+            <span class="opt-card-desc">Patrón avanzado Go RE2 (regex:)</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <label class="forensic-field-label mb-0">
+          {{ addItemForm.modoBatch ? 'Múltiples Reglas (una por línea)' : 'Patrón / Valor de la Regla' }}
+        </label>
+        <label class="batch-switch-label mb-0">
+          <input type="checkbox" [(ngModel)]="addItemForm.modoBatch" />
+          <span>Carga múltiple por lotes</span>
+        </label>
+      </div>
+
+      @if (!addItemForm.modoBatch) {
+        <input
+          type="text"
+          class="form-control forensic-input font-monospace"
+          [(ngModel)]="addItemForm.valor"
+          (ngModelChange)="validarRegexEnVivo()"
+          [placeholder]="addItemForm.tipo === 'regex' ? '(?i)\\bunion\\b\\s+\\bselect\\b' : '.env'" />
+        @if (regexValidationError) {
+          <div class="validation-warn-pill mt-1">
+            <i class="fa fa-exclamation-triangle"></i> {{ regexValidationError }}
+          </div>
+        }
+      } @else {
+        <textarea
+          rows="5"
+          class="form-control forensic-input font-monospace"
+          [(ngModel)]="addItemForm.batchTexto"
+          placeholder="Ingresa un patrón por línea..."></textarea>
+      }
+    }
+
+    <!-- FORMULARIO PARA CORS WHITELIST -->
+    @if (selectedFile?.categoria === 'cors_whitelist') {
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <label class="forensic-field-label mb-0">
+          {{ addItemForm.modoBatch ? 'Múltiples Orígenes CORS (uno por línea)' : 'Origen Permitido (URL)' }}
+        </label>
+        <label class="batch-switch-label mb-0">
+          <input type="checkbox" [(ngModel)]="addItemForm.modoBatch" />
+          <span>Carga múltiple</span>
+        </label>
+      </div>
+
+      @if (!addItemForm.modoBatch) {
+        <input
+          type="text"
+          class="form-control forensic-input font-monospace"
+          [(ngModel)]="addItemForm.valor"
+          placeholder="https://portal.midominio.com" />
+      } @else {
+        <textarea
+          rows="4"
+          class="form-control forensic-input font-monospace"
+          [(ngModel)]="addItemForm.batchTexto"
+          placeholder="https://app1.midominio.com&#10;http://localhost:4200"></textarea>
+      }
+    }
+
+    <!-- FORMULARIO PARA CSP POLICIES -->
+    @if (selectedFile?.categoria === 'csp_policies') {
+      <div class="mb-2">
+        <label class="forensic-field-label">Destino de la Política CSP</label>
+        <div class="option-cards-grid">
+          <button
+            type="button"
+            class="visual-option-card"
+            [class.selected]="addItemForm.tipo === 'proyecto'"
+            (click)="addItemForm.tipo = 'proyecto'">
+            <span class="opt-card-title"><i class="fa fa-cube"></i> Proyecto / Aplicación</span>
+            <span class="opt-card-desc">Registra o actualiza una app específica</span>
+          </button>
+          <button
+            type="button"
+            class="visual-option-card"
+            [class.selected]="addItemForm.tipo === 'default_api'"
+            (click)="addItemForm.tipo = 'default_api'">
+            <span class="opt-card-title"><i class="fa fa-server"></i> Política default_api</span>
+            <span class="opt-card-desc">Directiva global para respuestas API</span>
+          </button>
+        </div>
+      </div>
+
+      @if (addItemForm.tipo === 'proyecto') {
+        <div class="row mb-2">
+          <div class="col-md-6 mb-1 mb-md-0">
+            <label class="forensic-field-label">Nombre del Proyecto</label>
+            <input
+              type="text"
+              class="form-control forensic-input"
+              [(ngModel)]="addItemForm.proyecto"
+              placeholder="ej. v2consola" />
+          </div>
+          <div class="col-md-6">
+            <label class="forensic-field-label">Ruta URL (Opcional)</label>
+            <input
+              type="text"
+              class="form-control forensic-input font-monospace"
+              [(ngModel)]="addItemForm.ruta_url"
+              placeholder="ej. /consola" />
+          </div>
+        </div>
+      }
+
+      <div>
+        <label class="forensic-field-label">Directiva Content-Security-Policy</label>
+        <textarea
+          rows="4"
+          class="form-control forensic-input font-monospace"
+          [(ngModel)]="addItemForm.valor"
+          placeholder="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';"></textarea>
+      </div>
+    }
+
+    <!-- FORMULARIO GENÉRICO CUSTOM -->
+    @if (selectedFile?.categoria !== 'waf_rules' && selectedFile?.categoria !== 'cors_whitelist' && selectedFile?.categoria !== 'csp_policies') {
+      <div>
+        <label class="forensic-field-label">Valor del Elemento</label>
+        <input
+          type="text"
+          class="form-control forensic-input font-monospace"
+          [(ngModel)]="addItemForm.valor"
+          placeholder="Ingresa el valor a registrar..." />
+      </div>
+    }
+  </div>
+
+  <div class="forensic-modal-footer">
+    <button type="button" class="btn-forensic btn-forensic-soft" (click)="modal.dismiss()">
+      Cancelar
+    </button>
+    <button
+      type="button"
+      class="btn-forensic btn-forensic-primary"
+      (click)="guardarNuevoItem(modal)"
+      [disabled]="isMutatingItem">
+      <i class="fa" [ngClass]="isMutatingItem ? 'fa-spinner fa-spin' : 'fa-check'"></i>
+      <span>{{ isMutatingItem ? 'Aplicando...' : 'Aplicar en Caliente' }}</span>
+    </button>
+  </div>
+</ng-template>
+
+<!-- ========================================================================= -->
+<!-- MODAL ELEGANTE: CREAR NUEVO ARCHIVO FORENSE (.rules / .txt / .json)       -->
+<!-- ========================================================================= -->
+<ng-template #ModalCreateForensicFile let-modal>
+  <div class="forensic-modal-header">
+    <div class="modal-title-group">
+      <div class="modal-icon-orb">
+        <i class="fa fa-file-text-o"></i>
+      </div>
+      <div>
+        <h5 class="modal-title mb-0">Crear Archivo Forense</h5>
+        <small class="text-muted">Se creará en ./forensic/ y se evaluará automáticamente</small>
+      </div>
+    </div>
+    <button type="button" class="close-modal-btn" (click)="modal.dismiss()">
+      <i class="fa fa-times"></i>
+    </button>
+  </div>
+
+  <div class="forensic-modal-body">
+    <div class="row mb-2">
+      <div class="col-md-7 mb-1 mb-md-0">
+        <label class="forensic-field-label">Nombre del Archivo</label>
+        <input
+          type="text"
+          class="form-control forensic-input font-monospace"
+          [(ngModel)]="createFileForm.nombreBase"
+          placeholder="ej. custom_owasp_sqli" />
+        <small class="text-muted">Solo caracteres seguros: a-z, 0-9, guion, guion bajo y punto.</small>
+      </div>
+
+      <div class="col-md-5">
+        <label class="forensic-field-label">Tipo / Extensión</label>
+        <select
+          class="form-control forensic-input"
+          [(ngModel)]="createFileForm.extension"
+          (ngModelChange)="actualizarPlantillaNuevoArchivo()">
+          <option value=".rules">.rules (Reglas WAF)</option>
+          <option value=".txt">.txt (Lista de Bloqueo)</option>
+          <option value=".json">.json (Estructura JSON)</option>
+        </select>
+      </div>
+    </div>
+
+    @if (createFileForm.extension !== '.json') {
+      <div class="row mb-2">
+        <div class="col-md-6">
+          <label class="forensic-field-label">Estado Inicial</label>
+          <select
+            class="form-control forensic-input"
+            [(ngModel)]="createFileForm.activo"
+            (ngModelChange)="actualizarPlantillaNuevoArchivo()">
+            <option [ngValue]="true">activo: si (Evaluar de inmediato)</option>
+            <option [ngValue]="false">activo: no (Borrador inactivo)</option>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="forensic-field-label">Modo de Combinación</label>
+          <select
+            class="form-control forensic-input"
+            [(ngModel)]="createFileForm.modo"
+            (ngModelChange)="actualizarPlantillaNuevoArchivo()">
+            <option value="combinar">combinar (Suma a las reglas base)</option>
+            <option value="reemplazar">reemplazar (Prioridad exclusiva)</option>
+          </select>
+        </div>
+      </div>
+    }
+
+    <div>
+      <label class="forensic-field-label">Contenido Inicial</label>
+      <textarea
+        rows="7"
+        class="form-control forensic-input font-monospace"
+        [(ngModel)]="createFileForm.contenidoInicial"></textarea>
+    </div>
+  </div>
+
+  <div class="forensic-modal-footer">
+    <button type="button" class="btn-forensic btn-forensic-soft" (click)="modal.dismiss()">
+      Cancelar
+    </button>
+    <button
+      type="button"
+      class="btn-forensic btn-forensic-primary"
+      (click)="crearArchivoForense(modal)"
+      [disabled]="isSavingFile">
+      <i class="fa" [ngClass]="isSavingFile ? 'fa-spinner fa-spin' : 'fa-plus'"></i>
+      <span>{{ isSavingFile ? 'Creando...' : 'Crear y Recargar WAF' }}</span>
+    </button>
+  </div>
+</ng-template>

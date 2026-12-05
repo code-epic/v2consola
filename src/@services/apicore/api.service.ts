@@ -707,6 +707,101 @@ export interface RecognitionToolDetailResponse {
   uso: AnalisisUsoTool;
 }
 
+export interface ForensicElemento {
+  linea?: number;
+  tipo: string; // bloquear | regex | origen | proyecto | default_api | item
+  valor: string;
+  clave?: string;
+  ruta_url?: string;
+  raw?: string;
+}
+
+export interface ForensicFileSummary {
+  nombre: string;
+  extension: string;
+  categoria: "waf_rules" | "cors_whitelist" | "csp_policies" | "custom" | string;
+  peso_bytes: number;
+  peso_humano: string;
+  fecha_modificacion: string;
+  lineas: number;
+  activo?: boolean;
+  modo?: string; // combinar | reemplazar
+  total_elementos: number;
+  muestra?: ForensicElemento[];
+  protegido?: boolean;
+}
+
+export interface ForensicListResponse {
+  directorio: string;
+  existe: boolean;
+  total_archivos: number;
+  peso_total_bytes: number;
+  peso_total_humano: string;
+  archivos: ForensicFileSummary[];
+  waf_status?: any;
+}
+
+export interface ForensicReadResponse {
+  nombre: string;
+  extension: string;
+  categoria: "waf_rules" | "cors_whitelist" | "csp_policies" | "custom" | string;
+  peso_bytes: number;
+  peso_humano: string;
+  fecha_modificacion: string;
+  lineas: number;
+  activo?: boolean;
+  modo?: string;
+  total_elementos: number;
+  total_filtrado: number;
+  elementos: ForensicElemento[];
+  contenido: string;
+  protegido?: boolean;
+  waf_status?: any;
+}
+
+export interface ForensicEditRequest {
+  contenido?: string;
+  activo?: boolean;
+  modo?: string;
+}
+
+export interface ForensicAddItemRequest {
+  tipo?: string; // bloquear | regex | origen | proyecto | default_api
+  valor?: string;
+  proyecto?: string;
+  ruta_url?: string;
+  default_api?: string;
+  items?: Array<{
+    tipo?: string;
+    valor?: string;
+    proyecto?: string;
+    ruta_url?: string;
+  }>;
+}
+
+export interface ForensicDeleteItemRequest {
+  tipo?: string;
+  valor?: string;
+  valores?: string[];
+  linea?: number;
+  proyecto?: string;
+}
+
+export interface ForensicMutationResponse {
+  msj?: string;
+  tipo?: number;
+  archivo?: string;
+  creado?: boolean;
+  recargado?: boolean;
+  agregados?: number;
+  eliminados?: number;
+  total_elementos?: number;
+  peso_bytes?: number;
+  peso_humano?: string;
+  waf_status?: any;
+  error?: string;
+}
+
 export function getHttpOptions(
   includeContentType: boolean = true,
   extraHeaders: Record<string, string> = {},
@@ -1708,5 +1803,109 @@ export class ApiService {
     const qs = query.length > 0 ? `?${query.join("&")}` : "";
     const url = `${this._resolveUrl("db/mongo/exports")}${qs}`;
     return this.http.get<any>(url, this.httpOptions);
+  }
+
+  // =========================================================================
+  // Módulo Forense & WAF en Caliente (./forensic/*)
+  // =========================================================================
+
+  /**
+   * Lista los archivos en ./forensic/ con peso, muestreo, categoría y estado WAF
+   * Endpoint Go: GET /v1/api/forensic/files
+   */
+  ForensicList(params?: {
+    q?: string;
+    tipo?: string;
+    extension?: string;
+    muestra?: number;
+  }): Observable<ForensicListResponse> {
+    const query: string[] = [];
+    if (params?.q && params.q.trim()) query.push(`q=${encodeURIComponent(params.q.trim())}`);
+    if (params?.tipo && params.tipo.trim()) query.push(`tipo=${encodeURIComponent(params.tipo.trim())}`);
+    if (params?.extension && params.extension.trim()) query.push(`extension=${encodeURIComponent(params.extension.trim())}`);
+    if (params?.muestra !== undefined && params.muestra >= 0) query.push(`muestra=${params.muestra}`);
+    const qs = query.length > 0 ? `?${query.join("&")}` : "";
+    const url = `${this._resolveUrl("forensic/files")}${qs}`;
+    return this.http.get<ForensicListResponse>(url, this.httpOptions);
+  }
+
+  /**
+   * Lee y analiza un archivo específico de ./forensic/{archivo}
+   * Endpoint Go: GET /v1/api/forensic/files/{archivo}
+   */
+  ForensicRead(
+    archivo: string,
+    params?: {
+      q?: string;
+      tipo_regla?: string;
+      muestra?: number;
+      offset?: number;
+    },
+  ): Observable<ForensicReadResponse> {
+    const query: string[] = [];
+    if (params?.q && params.q.trim()) query.push(`q=${encodeURIComponent(params.q.trim())}`);
+    if (params?.tipo_regla && params.tipo_regla.trim()) query.push(`tipo_regla=${encodeURIComponent(params.tipo_regla.trim())}`);
+    if (params?.muestra !== undefined && params.muestra > 0) query.push(`muestra=${params.muestra}`);
+    if (params?.offset !== undefined && params.offset > 0) query.push(`offset=${params.offset}`);
+    const qs = query.length > 0 ? `?${query.join("&")}` : "";
+    const url = `${this._resolveUrl(`forensic/files/${encodeURIComponent(archivo)}`)}${qs}`;
+    return this.http.get<ForensicReadResponse>(url, this.httpOptions);
+  }
+
+  /**
+   * Crea o edita en caliente un archivo de ./forensic/{archivo} (con evaluación y reload)
+   * Endpoint Go: PUT /v1/api/forensic/files/{archivo}
+   */
+  ForensicEdit(
+    archivo: string,
+    payload: ForensicEditRequest,
+  ): Observable<ForensicMutationResponse> {
+    const url = this._resolveUrl(`forensic/files/${encodeURIComponent(archivo)}`);
+    return this.http.put<ForensicMutationResponse>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Elimina un archivo forense (cors_whitelist.json y csp_policies.json están protegidos)
+   * Endpoint Go: DELETE /v1/api/forensic/files/{archivo}
+   */
+  ForensicDeleteFile(archivo: string): Observable<ForensicMutationResponse> {
+    const url = this._resolveUrl(`forensic/files/${encodeURIComponent(archivo)}`);
+    return this.http.delete<ForensicMutationResponse>(url, this.httpOptions);
+  }
+
+  /**
+   * Agrega uno o varios elementos (reglas WAF, orígenes CORS, proyectos CSP) en caliente
+   * Endpoint Go: POST /v1/api/forensic/files/{archivo}/items
+   */
+  ForensicAddItem(
+    archivo: string,
+    payload: ForensicAddItemRequest,
+  ): Observable<ForensicMutationResponse> {
+    const url = this._resolveUrl(`forensic/files/${encodeURIComponent(archivo)}/items`);
+    return this.http.post<ForensicMutationResponse>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Elimina uno o varios elementos de un archivo forense en caliente
+   * Endpoint Go: DELETE /v1/api/forensic/files/{archivo}/items
+   */
+  ForensicDeleteItem(
+    archivo: string,
+    payload: ForensicDeleteItemRequest,
+  ): Observable<ForensicMutationResponse> {
+    const url = this._resolveUrl(`forensic/files/${encodeURIComponent(archivo)}/items`);
+    return this.http.delete<ForensicMutationResponse>(url, {
+      ...this.httpOptions,
+      body: payload,
+    });
+  }
+
+  /**
+   * Fuerza la recarga en caliente de todas las reglas WAF y políticas CORS/CSP
+   * Endpoint Go: POST /v1/api/forensic/reload
+   */
+  ForensicReload(): Observable<ForensicMutationResponse> {
+    const url = this._resolveUrl("forensic/reload");
+    return this.http.post<ForensicMutationResponse>(url, {}, this.httpOptions);
   }
 }
