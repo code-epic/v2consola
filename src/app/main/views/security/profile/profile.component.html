@@ -1,708 +1,848 @@
-<div class="content-wrapper container-xxl p-0">
+<div class="content-wrapper container-xxl p-0 profile-studio-container">
   <div class="content-body">
-    <!-- content-header component -->
+    <!-- Encabezado de contenido -->
     <app-content-header [contentHeader]="contentHeader"></app-content-header>
 
-    <!-- Barra Superior de Flujo Rápido (Unificada con #/tools/applications · Sandra Morado Elegante) -->
-    <div class="profile-flow-strip mb-150">
-      <div class="flow-steps-group">
-        <button type="button"
-                class="flow-step-item clickable"
-                [class.active]="active === 1 && profileViewStep === 'apps'"
-                [class.done]="active !== 1 || profileViewStep === 'cases'"
-                (click)="backToAppGroups()">
-          <span class="step-num">01</span>
-          <span class="step-label">Aplicaciones</span>
-        </button>
-
-        @if (selectedAppGroup) {
-          <span class="flow-chevron"><span [data-feather]="'chevron-right'" [inner]="true" [size]="'14'"></span></span>
-          <button type="button"
-                  class="flow-step-item clickable"
-                  [class.active]="active === 1 && profileViewStep === 'cases'"
-                  [class.done]="active === 2"
-                  (click)="active = 1; navWithIcons?.select(1)">
-            <span class="step-num">02</span>
-            <span class="step-label">Casos: {{ selectedAppGroup.nombre }}</span>
-          </button>
-        }
-
-        @if (active === 2) {
-          <span class="flow-chevron"><span [data-feather]="'chevron-right'" [inner]="true" [size]="'14'"></span></span>
-          <div class="flow-step-item active">
-            <span class="step-num">{{ selectedAppGroup ? '03' : '02' }}</span>
-            <span class="step-label">{{ registrar }}</span>
-          </div>
-        }
-      </div>
-
-      <div class="flow-actions-group">
-        <div class="inline-metrics-bar">
-          <button type="button" class="metric-chip chip-total" [class.active]="selectedStatusFilter === 'all'" (click)="setStatusFilter('all')">
-            <span class="chip-dot"></span>
-            <span class="chip-label">Apps</span>
-            <strong class="chip-val">{{ appGroups.length }}</strong>
-          </button>
-          <button type="button" class="metric-chip chip-active" [class.active]="selectedStatusFilter === 'activos'" (click)="setStatusFilter('activos')">
-            <span class="chip-dot"></span>
-            <span class="chip-label">Activos</span>
-            <strong class="chip-val">{{ totalActivos }}</strong>
-          </button>
-          <button type="button" class="metric-chip chip-inactive" [class.active]="selectedStatusFilter === 'inactivos'" (click)="setStatusFilter('inactivos')">
-            <span class="chip-dot"></span>
-            <span class="chip-label">Inactivos</span>
-            <strong class="chip-val">{{ totalInactivos }}</strong>
-          </button>
+    <!-- ===================================================================== -->
+    <!-- MENÚ ADAPTABLE SUPERIOR (DIRECTORIO VS EDITOR DE PERFILES)            -->
+    <!-- ===================================================================== -->
+    <nav class="profile-adaptive-menu mb-2" aria-label="Secciones de Perfiles de Seguridad">
+      <button
+        type="button"
+        class="profile-menu-tab"
+        [class.active]="active === 1"
+        (click)="active = 1; selTab(1)">
+        <div class="tab-icon-orb orb-dir">
+          <i class="fa fa-th-large"></i>
         </div>
+        <div class="tab-copy">
+          <span class="tab-title">Directorio de Aplicaciones y Perfiles</span>
+          <span class="tab-subtitle">
+            @if (profileViewStep === 'cases' && selectedAppGroup) {
+              Explorando casos de {{ selectedAppGroup.nombre }}
+            } @else {
+              Explora aplicaciones, perfiles activos y casos de autorización
+            }
+          </span>
+        </div>
+        <span class="tab-pill-badge">{{ totalPerfiles }} perfiles</span>
+      </button>
 
-        <button type="button" class="btn-flow-link" (click)="nuevoPerfilParaApp(selectedAppGroup)">
-          <span [data-feather]="'plus'" [inner]="true" [size]="'13'"></span>
-          <span>Nuevo Perfil</span>
-        </button>
-        <button type="button" class="btn-flow-refresh" (click)="recargar()" [disabled]="isLoading" ngbTooltip="Recargar aplicaciones y perfiles">
-          <span [data-feather]="'refresh-cw'" [inner]="true" [size]="'13'"></span>
-        </button>
-      </div>
-    </div>
+      <button
+        type="button"
+        class="profile-menu-tab"
+        [class.active]="active === 2"
+        (click)="active === 2 ? null : nuevoPerfilParaApp(selectedAppGroup)">
+        <div class="tab-icon-orb orb-editor">
+          <i class="fa fa-user-plus"></i>
+        </div>
+        <div class="tab-copy">
+          <span class="tab-title">{{ active === 2 ? registrar : 'Registrar Nuevo Perfil' }}</span>
+          <span class="tab-subtitle">Selección de aplicación, rol y matriz granular de 3 niveles</span>
+        </div>
+        <span class="tab-pill-badge pill-mint">
+          {{ isEditing ? 'Editando' : 'Nuevo' }}
+        </span>
+      </button>
+    </nav>
 
-    <!-- Navegación por Pestañas & Tarjetas Modernas -->
-    <section class="invoice-list-wrapper">
-      <div class="card card-table-formal">
+    <!-- ===================================================================== -->
+    <!-- SECCIÓN 1: DIRECTORIO (NIVEL 1: APPS -> NIVEL 2: CASOS/PERFILES)      -->
+    <!-- ===================================================================== -->
+    @if (active === 1) {
+      <div class="profile-section-shell animate-fade-in">
+        <!-- Monitor Hero del Directorio -->
+        <section class="profile-hero-banner">
+          <div class="hero-top-row">
+            <div class="hero-brand">
+              <div class="hero-badge-icon">
+                <i class="fa fa-shield"></i>
+              </div>
+              <div>
+                <div class="hero-title-line">
+                  <h4 class="hero-title mb-0">
+                    @if (profileViewStep === 'cases' && selectedAppGroup) {
+                      Perfiles de {{ selectedAppGroup.nombre }}
+                    } @else {
+                      Gestión de Perfiles de Seguridad
+                    }
+                  </h4>
+                  @if (profileViewStep === 'cases' && selectedAppGroup) {
+                    <span class="version-pill">v{{ selectedAppGroup.version }}</span>
+                  } @else {
+                    <span class="live-pill">
+                      <span class="pulse-dot"></span>
+                      {{ appGroups.length }} aplicaciones
+                    </span>
+                  }
+                </div>
+                <p class="hero-subtitle mb-0">
+                  @if (profileViewStep === 'cases' && selectedAppGroup) {
+                    Administra los perfiles y casos de autorización asignados a esta aplicación
+                  } @else {
+                    Selecciona una aplicación para explorar sus perfiles o crea uno nuevo directamente
+                  }
+                </p>
+              </div>
+            </div>
 
-        <!-- Cabecera Formal -->
-        <div class="card-header border-bottom py-1 px-2 bg-slate-subtle d-flex align-items-center justify-content-between flex-wrap gap-1">
-          <div class="d-flex align-items-center">
-            <span [data-feather]="'shield'" [inner]="true" class="text-slate mr-2" [size]="'18'"></span>
-            <div>
-              <h6 class="font-weight-bold mb-0 text-slate-800">
-                @if (active === 2) {
-                  {{ registrar }}
-                } @else if (profileViewStep === 'cases' && selectedAppGroup) {
-                  Casos y Perfiles · {{ selectedAppGroup.nombre }}
-                } @else {
-                  Aplicaciones y Perfiles de Seguridad
-                }
-              </h6>
-              <span class="text-muted font-small-1">
-                @if (profileViewStep === 'cases' && selectedAppGroup) {
-                  Seleccione un perfil/caso para editar sus permisos granulares o cree uno nuevo en esta aplicación
-                } @else {
-                  Seleccione una aplicación para explorar sus casos de perfil y autorización
-                }
-              </span>
+            <div class="hero-actions">
+              @if (profileViewStep === 'cases') {
+                <button type="button" class="btn-prof btn-prof-soft" (click)="backToAppGroups()">
+                  <i class="fa fa-arrow-left"></i>
+                  <span>Aplicaciones</span>
+                </button>
+              }
+              <button
+                type="button"
+                class="btn-prof btn-prof-soft"
+                (click)="recargar()"
+                [disabled]="isLoading">
+                <i class="fa fa-refresh" [class.fa-spin]="isLoading"></i>
+                <span>Recargar</span>
+              </button>
+              <button
+                type="button"
+                class="btn-prof btn-prof-primary"
+                (click)="nuevoPerfilParaApp(selectedAppGroup)">
+                <i class="fa fa-plus"></i>
+                <span>Nuevo Perfil</span>
+              </button>
             </div>
           </div>
 
-          <div class="d-flex align-items-center">
-            <ul ngbNav [(activeId)]="active" #navWithIcons="ngbNav" (activeIdChange)="selTab($event)" class="nav-pills-formal">
-              <li [ngbNavItem]="1">
-                <a ngbNavLink class="d-flex align-items-center">
-                  <span [data-feather]="'grid'" [inner]="true" [size]="'14'" class="mr-1"></span>
-                  <span>Directorio</span>
-                </a>
+          <!-- KPIs Integrados + Autocompletador Rápido -->
+          <div class="hero-metrics-search-grid">
+            <div class="hero-kpi-strip">
+              <button type="button" class="kpi-chip clickable" [class.selected]="selectedStatusFilter === 'all'" (click)="setStatusFilter('all')">
+                <span class="kpi-label">Aplicaciones</span>
+                <strong class="kpi-value">{{ appGroups.length }}</strong>
+              </button>
+              <button type="button" class="kpi-chip clickable" [class.selected]="selectedStatusFilter === 'all'" (click)="setStatusFilter('all')">
+                <span class="kpi-label">Perfiles</span>
+                <strong class="kpi-value">{{ totalPerfiles }}</strong>
+              </button>
+              <button type="button" class="kpi-chip clickable kpi-mint" [class.selected]="selectedStatusFilter === 'activos'" (click)="setStatusFilter('activos')">
+                <span class="kpi-label">Activos</span>
+                <strong class="kpi-value">{{ totalActivos }}</strong>
+              </button>
+              <button type="button" class="kpi-chip clickable kpi-amber" [class.selected]="selectedStatusFilter === 'inactivos'" (click)="setStatusFilter('inactivos')">
+                <span class="kpi-label">Inactivos</span>
+                <strong class="kpi-value">{{ totalInactivos }}</strong>
+              </button>
+            </div>
 
-                <!-- ========================================================= -->
-                <!-- PESTAÑA 1: NIVEL 1 (APLICACIONES) -> NIVEL 2 (CASOS)      -->
-                <!-- ========================================================= -->
-                <ng-template ngbNavContent>
-                  <div>
-
-                    <!-- ===================================================== -->
-                    <!-- NIVEL 1: TARJETAS MODERNAS POR APLICACIÓN             -->
-                    <!-- ===================================================== -->
-                    @if (profileViewStep === 'apps') {
-                      <div class="p-2 border-bottom bg-white">
-                        <div class="row align-items-center g-2">
-                          <div class="col-lg-6 col-md-7 col-12">
-                            <div class="input-group input-group-merge input-group-formal">
-                              <div class="input-group-prepend">
-                                <span class="input-group-text"><span [data-feather]="'search'" [inner]="true" [size]="'14'"></span></span>
-                              </div>
-                              <input [formControl]="appSearchCtrl"
-                                type="text"
-                                class="form-control"
-                                placeholder="Buscar aplicación o nombre de caso/perfil..."
-                                (keyup)="applyAppGroupFilters()"
-                                (search)="applyAppGroupFilters()" />
-                              @if (appSearchCtrl.value) {
-                                <div class="input-group-append">
-                                  <button class="btn btn-link btn-sm text-muted p-1" type="button" (click)="clearAppSearch()" ngbTooltip="Limpiar búsqueda">
-                                    <span [data-feather]="'x'" [inner]="true" [size]="'13'"></span>
-                                  </button>
-                                </div>
-                              }
-                            </div>
-                          </div>
-
-                          <div class="col-lg-6 col-md-5 col-12 d-flex justify-content-md-end mt-1 mt-md-0">
-                            <div class="btn-group formal-pill-group" role="group">
-                              <button type="button" class="btn"
-                                [ngClass]="selectedStatusFilter === 'all' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                                (click)="setStatusFilter('all')">
-                                Todas ({{ appGroups.length }})
-                              </button>
-                              <button type="button" class="btn"
-                                [ngClass]="selectedStatusFilter === 'activos' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                                (click)="setStatusFilter('activos')">
-                                Con Activos
-                              </button>
-                              <button type="button" class="btn"
-                                [ngClass]="selectedStatusFilter === 'inactivos' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                                (click)="setStatusFilter('inactivos')">
-                                Con Inactivos
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div class="p-2 profile-cards-stage">
-                        @if (isLoading) {
-                          <div class="text-center py-4 text-muted">
-                            <div class="spinner-border spinner-border-sm mr-1" role="status"></div>
-                            <span>Cargando aplicaciones y perfiles...</span>
-                          </div>
-                        } @else if (filteredAppGroups.length === 0) {
-                          <div class="profile-empty-box">
-                            <span [data-feather]="'layers'" [inner]="true" [size]="'26'"></span>
-                            <h6 class="mt-1 mb-25">No se encontraron aplicaciones</h6>
-                            <p class="mb-1 text-muted font-small-2">Ajuste el filtro de búsqueda o cree un nuevo perfil.</p>
-                            <button type="button" class="btn btn-outline-primary btn-sm" (click)="verTodos()">Mostrar todas</button>
-                          </div>
-                        } @else {
-                          <div class="profile-apps-grid">
-                            @for (group of filteredAppGroups; track group.key) {
-                              <div class="profile-modern-card app-level-card" (click)="openAppCases(group)">
-                                <div class="card-top-row">
-                                  <div class="d-flex align-items-center min-w-0">
-                                    <div class="profile-card-avatar">
-                                      <span>{{ group.nombre | initials }}</span>
-                                    </div>
-                                    <div class="min-w-0 ml-1">
-                                      <h6 class="profile-card-title text-truncate mb-0" [title]="group.nombre">{{ group.nombre }}</h6>
-                                      <span class="profile-card-sub">v{{ group.version }} · {{ group.total }} {{ group.total === 1 ? 'perfil' : 'perfiles' }}</span>
-                                    </div>
-                                  </div>
-                                  <span class="app-count-badge">{{ group.total }}</span>
-                                </div>
-
-                                <p class="profile-card-desc">{{ group.descripcion }}</p>
-
-                                <!-- Vista previa compacta de hasta 3 casos/perfiles -->
-                                <div class="app-cases-preview">
-                                  @if (group.perfiles.length === 0) {
-                                    <span class="case-preview-empty">Sin perfiles registrados aún</span>
-                                  } @else {
-                                    @for (c of group.perfiles.slice(0, 3); track c.id || c.nombre) {
-                                      <span class="case-preview-pill" [title]="c.nombre">
-                                        <span class="case-dot" [class.active]="isPerfilActivo(c)"></span>
-                                        {{ c.nombre }}
-                                      </span>
-                                    }
-                                    @if (group.perfiles.length > 3) {
-                                      <span class="case-preview-more">+{{ group.perfiles.length - 3 }} más</span>
-                                    }
-                                  }
-                                </div>
-
-                                <div class="profile-card-footer">
-                                  <div class="status-mini-pills">
-                                    @if (group.activos > 0) {
-                                      <span class="mini-status-pill pill-active">{{ group.activos }} Act.</span>
-                                    }
-                                    @if (group.inactivos > 0) {
-                                      <span class="mini-status-pill pill-inactive">{{ group.inactivos }} Inact.</span>
-                                    }
-                                  </div>
-                                  <div class="d-flex align-items-center" style="gap: 6px;">
-                                    <button type="button"
-                                            class="btn-card-ghost"
-                                            (click)="nuevoPerfilParaApp(group, $event)"
-                                            ngbTooltip="Crear nuevo perfil en {{ group.nombre }}">
-                                      <span [data-feather]="'plus'" [inner]="true" [size]="'13'"></span>
-                                    </button>
-                                    <span class="btn-card-enter">
-                                      <span>Ver Lista</span>
-                                      <span [data-feather]="'arrow-right'" [inner]="true" [size]="'13'"></span>
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            }
-                          </div>
-                        }
-                      </div>
-                    }
-
-                    <!-- ===================================================== -->
-                    <!-- NIVEL 2: CASOS / PERFILES DE LA APLICACIÓN            -->
-                    <!-- ===================================================== -->
-                    @if (profileViewStep === 'cases' && selectedAppGroup) {
-                      <div class="p-2 border-bottom bg-white">
-                        <div class="row align-items-center g-2">
-                          <div class="col-lg-5 col-md-6 col-12 d-flex align-items-center" style="gap: 8px;">
-                            <button type="button" class="btn-flow-link flex-shrink-0" (click)="backToAppGroups()">
-                              <span [data-feather]="'arrow-left'" [inner]="true" [size]="'13'"></span>
-                              <span>Aplicaciones</span>
-                            </button>
-                            <div class="input-group input-group-merge input-group-formal flex-grow-1">
-                              <div class="input-group-prepend">
-                                <span class="input-group-text"><span [data-feather]="'search'" [inner]="true" [size]="'14'"></span></span>
-                              </div>
-                              <input [formControl]="searchValueCtrl"
-                                type="text"
-                                class="form-control"
-                                placeholder="Buscar caso o perfil en {{ selectedAppGroup.nombre }}..."
-                                (keyup)="filterUpdate($event)"
-                                (search)="filterUpdate($event)" />
-                              @if (searchValueCtrl.value) {
-                                <div class="input-group-append">
-                                  <button class="btn btn-link btn-sm text-muted p-1" type="button" (click)="clearSearch()">
-                                    <span [data-feather]="'x'" [inner]="true" [size]="'13'"></span>
-                                  </button>
-                                </div>
-                              }
-                            </div>
-                          </div>
-
-                          <div class="col-lg-7 col-md-6 col-12 d-flex align-items-center justify-content-md-end flex-wrap mt-1 mt-md-0" style="gap: 8px;">
-                            <div class="btn-group formal-pill-group" role="group">
-                              <button type="button" class="btn"
-                                [ngClass]="selectedStatusFilter === 'all' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                                (click)="setStatusFilter('all')">
-                                Todos ({{ selectedAppGroup.total }})
-                              </button>
-                              <button type="button" class="btn"
-                                [ngClass]="selectedStatusFilter === 'activos' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                                (click)="setStatusFilter('activos')">
-                                Activos ({{ selectedAppGroup.activos }})
-                              </button>
-                              <button type="button" class="btn"
-                                [ngClass]="selectedStatusFilter === 'inactivos' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                                (click)="setStatusFilter('inactivos')">
-                                Inactivos ({{ selectedAppGroup.inactivos }})
-                              </button>
-                            </div>
-
-                            <!-- Toggle Lista / Tarjetas (Lista por defecto) -->
-                            <div class="view-mode-switch">
-                              <button type="button" class="view-mode-btn" [class.active]="casesDisplayMode === 'table'" (click)="setCasesDisplayMode('table')" ngbTooltip="Vista Lista">
-                                <span [data-feather]="'list'" [inner]="true" [size]="'13'"></span>
-                              </button>
-                              <button type="button" class="view-mode-btn" [class.active]="casesDisplayMode === 'cards'" (click)="setCasesDisplayMode('cards')" ngbTooltip="Vista Tarjetas">
-                                <span [data-feather]="'grid'" [inner]="true" [size]="'13'"></span>
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      <!-- Vista Lista Formal por Defecto (Sin exceso de tarjetas) -->
-                      @if (casesDisplayMode === 'table') {
-                        @if (lstPerfil.length === 0) {
-                          <div class="profile-empty-box">
-                            <span [data-feather]="'user-check'" [inner]="true" [size]="'26'"></span>
-                            <h6 class="mt-1 mb-25">Sin casos de perfil en {{ selectedAppGroup.nombre }}</h6>
-                            <p class="mb-1 text-muted font-small-2">Cree el primer perfil de autorización para esta aplicación.</p>
-                            <button type="button" class="btn btn-primary btn-sm" (click)="nuevoPerfilParaApp(selectedAppGroup)">
-                              + Crear Perfil en {{ selectedAppGroup.nombre }}
-                            </button>
-                          </div>
-                        } @else {
-                          <ngx-datatable [rows]="lstPerfil" [rowHeight]="64" class="bootstrap core-bootstrap formal-enterprise-table"
-                            [columnMode]="ColumnMode.force" [headerHeight]="44" [footerHeight]="44"
-                            [scrollbarH]="true" [limit]="basicSelectedOptionCtrl.value" [count]="lstPerfil.length"
-                            [class.loading]="isLoading" [loadingIndicator]="isLoading">
-
-                            <ngx-datatable-column name="PERFIL / CASO" prop="nombre" [width]="300">
-                              <ng-template let-row="row" ngx-datatable-cell-template>
-                                <div class="d-flex align-items-center py-1">
-                                  <div class="position-relative mr-2 flex-shrink-0">
-                                    <div class="avatar avatar-formal-initials" [ngClass]="{ 'avatar-inactive': !isPerfilActivo(row) }">
-                                      <span>{{ (row.nombre || 'PF') | initials }}</span>
-                                    </div>
-                                    <span class="badge-status-dot" [ngClass]="isPerfilActivo(row) ? 'dot-active' : 'dot-inactive'"></span>
-                                  </div>
-                                  <div class="d-flex flex-column text-truncate">
-                                    <span class="profile-row-title text-truncate font-weight-bold" [ngbTooltip]="row.nombre">{{ row.nombre }}</span>
-                                    <div class="d-flex align-items-center mt-25 flex-wrap gap-1">
-                                      <span class="badge-pastel-mono">{{ row.llave || 'ROL' }}</span>
-                                      @if (isPerfilActivo(row)) {
-                                        <span class="badge-pastel-sage ml-1 font-small-1">
-                                          <span class="status-indicator-dot dot-sage mr-50"></span>Activo
-                                        </span>
-                                      } @else {
-                                        <span class="badge-pastel-sand ml-1 font-small-1">
-                                          <span class="status-indicator-dot dot-sand mr-50"></span>Inactivo
-                                        </span>
-                                      }
-                                    </div>
-                                  </div>
-                                </div>
-                              </ng-template>
-                            </ngx-datatable-column>
-
-                            <ngx-datatable-column prop="descripcion" name="DESCRIPCIÓN" [width]="380" [cellClass]="'description-cell'">
-                              <ng-template let-descripcion="value" ngx-datatable-cell-template>
-                                <div class="d-flex align-items-center w-100 min-w-0" style="flex: 1; min-width: 0;">
-                                  <span class="font-weight-bold text-slate text-truncate d-block w-100 font-small-2"
-                                        style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
-                                        [title]="(descripcion || 'SIN DESCRIPCIÓN') | uppercase">
-                                    {{ descripcion ? ((descripcion.length > 75 ? (descripcion.slice(0, 75) + '...') : descripcion) | uppercase) : 'SIN DESCRIPCIÓN' }}
-                                  </span>
-                                </div>
-                              </ng-template>
-                            </ngx-datatable-column>
-
-                            <ngx-datatable-column name="ACCIONES" [width]="100" [sortable]="false" [canAutoResize]="false"
-                              [cellClass]="'d-flex align-items-center justify-content-center'">
-                              <ng-template ngx-datatable-cell-template let-row="row">
-                                <div class="table-actions-cell">
-                                  <button type="button" class="btn btn-formal-icon btn-action-slate" (click)="editarRol(row)" ngbTooltip="Editar Perfil">
-                                    <span [data-feather]="'edit'" [inner]="true" [size]="'15'"></span>
-                                  </button>
-                                  <button type="button" class="btn btn-formal-icon btn-action-danger" (click)="eliminarRol(row)" ngbTooltip="Eliminar Perfil">
-                                    <span [data-feather]="'trash-2'" [inner]="true" [size]="'15'"></span>
-                                  </button>
-                                </div>
-                              </ng-template>
-                            </ngx-datatable-column>
-                          </ngx-datatable>
-                        }
-                      } @else {
-                        <!-- Vista Alternativa Tarjetas Ordenadas en Grid -->
-                        <div class="p-2 profile-cards-stage">
-                          <div class="profile-apps-grid">
-                            @for (row of filteredAppCases; track row.id || row.nombre) {
-                              <div class="profile-modern-card case-level-card">
-                                <div class="card-top-row">
-                                  <div class="d-flex align-items-center min-w-0">
-                                    <div class="profile-card-avatar" [class.inactive]="!isPerfilActivo(row)">
-                                      <span>{{ (row.nombre || 'PF') | initials }}</span>
-                                    </div>
-                                    <div class="min-w-0 ml-1">
-                                      <h6 class="profile-card-title text-truncate mb-0" [title]="row.nombre">{{ row.nombre }}</h6>
-                                      <span class="profile-card-sub">{{ row.llave || selectedAppGroup.nombre }}</span>
-                                    </div>
-                                  </div>
-                                  @if (isPerfilActivo(row)) {
-                                    <span class="mini-status-pill pill-active">● Activo</span>
-                                  } @else {
-                                    <span class="mini-status-pill pill-inactive">● Inactivo</span>
-                                  }
-                                </div>
-
-                                <p class="profile-card-desc" [title]="(row.descripcion || 'SIN DESCRIPCIÓN') | uppercase">
-                                  {{ row.descripcion ? ((row.descripcion.length > 96 ? (row.descripcion.slice(0, 96) + '...') : row.descripcion) | uppercase) : 'SIN DESCRIPCIÓN CONFIGURADA' }}
-                                </p>
-
-                                <div class="profile-card-footer">
-                                  <span class="badge-pastel-mono">{{ row.version ? ('v' + row.version) : 'ROL' }}</span>
-                                  <div class="d-flex align-items-center" style="gap: 6px;">
-                                    <button type="button" class="btn-card-edit" (click)="editarRol(row)" ngbTooltip="Editar Perfil">
-                                      <span [data-feather]="'edit-2'" [inner]="true" [size]="'13'"></span>
-                                      <span>Editar</span>
-                                    </button>
-                                    <button type="button" class="btn-card-delete" (click)="eliminarRol(row)" ngbTooltip="Eliminar Perfil">
-                                      <span [data-feather]="'trash-2'" [inner]="true" [size]="'13'"></span>
-                                    </button>
-                                  </div>
-                                </div>
-                              </div>
-                            }
-                          </div>
-                        </div>
-                      }
-                    }
-
+            <div class="hero-quick-jump">
+              <label class="prof-field-label">
+                <i class="fa fa-bolt"></i> Saltar a Aplicación
+              </label>
+              <ng-select
+                class="prof-ng-select"
+                [items]="appGroups"
+                bindLabel="nombre"
+                bindValue="key"
+                [(ngModel)]="quickJumpAppKey"
+                (ngModelChange)="onQuickJumpApp($event)"
+                [clearable]="true"
+                appendTo="body"
+                placeholder="Busca y abre los perfiles de cualquier aplicación...">
+                <ng-template ng-option-tmp let-item="item">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="font-weight-600">{{ item.nombre }}</span>
+                    <span class="badge-mini-count">{{ item.total }} perfiles</span>
                   </div>
                 </ng-template>
-              </li>
+              </ng-select>
+            </div>
+          </div>
+        </section>
 
-              <!-- ========================================================= -->
-              <!-- PESTAÑA 2: REGISTRAR / MODIFICAR PERFIL                    -->
-              <!-- ========================================================= -->
-              <li [ngbNavItem]="2">
-                <a ngbNavLink class="d-flex align-items-center" (click)="nuevoPerfil()">
-                  <span [data-feather]="'user-plus'" [size]="14" class="mr-1"></span>
-                  <span>{{ registrar }}</span>
-                </a>
-                <ng-template ngbNavContent>
-                  <div class="p-3">
-                    <div class="row g-2 mb-2">
-                      @if (blApp) {
-                        <div class="col-md-6 form-group">
-                          <label class="form-label-formal">Seleccionar Aplicación</label>
-                          <ng-select [items]="lstAplicaciones" [formControl]="perfilAplicacionCtrl" bindLabel="nombre" bindValue="id"
-                            placeholder="Seleccione una Aplicación" class="custom-select-formal"></ng-select>
-                        </div>
+        <!-- ================================================================= -->
+        <!-- NIVEL 1: TARJETAS DE APLICACIONES                                 -->
+        <!-- ================================================================= -->
+        @if (profileViewStep === 'apps') {
+          <div class="prof-toolbar-card">
+            <div class="prof-search-box">
+              <i class="fa fa-search"></i>
+              <input
+                [formControl]="appSearchCtrl"
+                type="text"
+                class="form-control form-control-sm"
+                placeholder="Buscar aplicación o nombre de caso/perfil..."
+                (keyup)="applyAppGroupFilters()"
+                (search)="applyAppGroupFilters()" />
+              @if (appSearchCtrl.value) {
+                <button type="button" class="clear-search-btn" (click)="clearAppSearch()">
+                  <i class="fa fa-times"></i>
+                </button>
+              }
+            </div>
+
+            <div class="filter-pills-group">
+              <button type="button" class="filter-pill" [class.active]="selectedStatusFilter === 'all'" (click)="setStatusFilter('all')">
+                Todas ({{ appGroups.length }})
+              </button>
+              <button type="button" class="filter-pill" [class.active]="selectedStatusFilter === 'activos'" (click)="setStatusFilter('activos')">
+                Con Activos
+              </button>
+              <button type="button" class="filter-pill" [class.active]="selectedStatusFilter === 'inactivos'" (click)="setStatusFilter('inactivos')">
+                Con Inactivos
+              </button>
+            </div>
+          </div>
+
+          @if (isLoading) {
+            <div class="prof-state-card">
+              <div class="spinner-border text-primary mb-2" style="width: 2.6rem; height: 2.6rem;" role="status"></div>
+              <h6 class="font-weight-bold mb-0">Cargando aplicaciones y perfiles...</h6>
+            </div>
+          } @else if (filteredAppGroups.length === 0) {
+            <div class="prof-state-card">
+              <div class="empty-orb mb-2"><i class="fa fa-layers"></i></div>
+              <h5 class="font-weight-bold mb-50">No se encontraron aplicaciones</h5>
+              <p class="text-muted small mb-2">Ajusta el filtro de búsqueda o crea un nuevo perfil.</p>
+              <button type="button" class="btn-prof btn-prof-soft" (click)="verTodos()">Mostrar todas</button>
+            </div>
+          } @else {
+            <div class="profile-apps-grid-modern">
+              @for (group of filteredAppGroups; track group.key) {
+                <article class="app-group-card" (click)="openAppCases(group)">
+                  <div class="card-top">
+                    <div class="app-initials-orb">{{ obtenerInicialesCortas(group.nombre, 'AP') }}</div>
+                    <div class="app-identity">
+                      <h6 class="app-name" [title]="group.nombre">{{ group.nombre }}</h6>
+                      <span class="app-sub">v{{ group.version }} · {{ group.total }} {{ group.total === 1 ? 'perfil' : 'perfiles' }}</span>
+                    </div>
+                    <span class="count-circle">{{ group.total }}</span>
+                  </div>
+
+                  <p class="app-desc" [title]="group.descripcion">{{ group.descripcion }}</p>
+
+                  <div class="cases-preview-strip">
+                    @if (group.perfiles.length === 0) {
+                      <span class="preview-empty">Sin perfiles registrados aún</span>
+                    } @else {
+                      @for (c of group.perfiles.slice(0, 3); track c.id || c.nombre) {
+                        <span class="preview-pill" [title]="c.nombre">
+                          <span class="p-dot" [class.on]="isPerfilActivo(c)"></span>
+                          <span class="preview-pill-text">{{ c.nombre }}</span>
+                        </span>
                       }
-
-                      @if (!blApp) {
-                        <div class="col-md-6 form-group">
-                          <label class="form-label-formal">Aplicación</label>
-                          <div class="input-group-pastel">
-                            <div class="input-group-prepend">
-                              <span class="input-group-text"><span [data-feather]="'box'" [size]="14"></span></span>
-                            </div>
-                            <input [formControl]="xaplicacionCtrl" type="text" placeholder="Aplicación" class="form-control">
-                          </div>
-                        </div>
+                      @if (group.perfiles.length > 3) {
+                        <span class="preview-more">+{{ group.perfiles.length - 3 }} más</span>
                       }
+                    }
+                  </div>
 
-                      @if (blApp) {
-                        <div class="col-md-6 form-group">
-                          <label class="form-label-formal">Seleccionar Rol</label>
-                          <ng-select [items]="dataRol" [formControl]="rolCtrl" bindLabel="name" bindValue="id"
-                            placeholder="Seleccione un Rol" class="custom-select-formal"></ng-select>
-                        </div>
+                  <div class="card-bottom">
+                    <div class="status-badges">
+                      @if (group.activos > 0) {
+                        <span class="st-pill st-mint">{{ group.activos }} {{ group.activos === 1 ? 'Activo' : 'Activos' }}</span>
                       }
-
-                      @if (!blApp) {
-                        <div class="col-md-6 form-group">
-                          <label class="form-label-formal">Rol</label>
-                          <div class="input-group-pastel">
-                            <div class="input-group-prepend">
-                              <span class="input-group-text"><span [data-feather]="'shield'" [size]="14"></span></span>
-                            </div>
-                            <input [formControl]="xrolCtrl" type="text" placeholder="Rol" class="form-control">
-                          </div>
-                        </div>
+                      @if (group.inactivos > 0) {
+                        <span class="st-pill st-amber">{{ group.inactivos }} {{ group.inactivos === 1 ? 'Inactivo' : 'Inactivos' }}</span>
                       }
+                    </div>
+                    <div class="card-quick-actions">
+                      <button
+                        type="button"
+                        class="card-add-btn"
+                        (click)="nuevoPerfilParaApp(group, $event)"
+                        title="Crear perfil en {{ group.nombre }}">
+                        <i class="fa fa-plus"></i>
+                      </button>
+                      <span class="enter-link">
+                        Explorar <i class="fa fa-arrow-right"></i>
+                      </span>
+                    </div>
+                  </div>
+                </article>
+              }
+            </div>
+          }
+        }
 
-                      <div class="col-md-6 form-group">
-                        <label class="form-label-formal">Nombre del Perfil</label>
-                        <div class="input-group-pastel">
-                          <div class="input-group-prepend">
-                            <span class="input-group-text"><span [data-feather]="'user-check'" [size]="14"></span></span>
-                          </div>
-                          <input [formControl]="perfilNombreCtrl" type="text" placeholder="Ej: Administrador de Ventas" class="form-control">
-                        </div>
+        <!-- ================================================================= -->
+        <!-- NIVEL 2: PERFILES / CASOS DE LA APLICACIÓN SELECCIONADA           -->
+        <!-- ================================================================= -->
+        @if (profileViewStep === 'cases' && selectedAppGroup) {
+          <div class="prof-toolbar-card">
+            <div class="prof-search-box">
+              <i class="fa fa-search"></i>
+              <input
+                [formControl]="searchValueCtrl"
+                type="text"
+                class="form-control form-control-sm"
+                placeholder="Buscar perfil o llave en {{ selectedAppGroup.nombre }}..."
+                (keyup)="filterUpdate($event)"
+                (search)="filterUpdate($event)" />
+              @if (searchValueCtrl.value) {
+                <button type="button" class="clear-search-btn" (click)="clearSearch()">
+                  <i class="fa fa-times"></i>
+                </button>
+              }
+            </div>
+
+            <div class="d-flex align-items-center flex-wrap" style="gap: 0.55rem;">
+              <div class="filter-pills-group">
+                <button type="button" class="filter-pill" [class.active]="selectedStatusFilter === 'all'" (click)="setStatusFilter('all')">
+                  Todos ({{ selectedAppGroup.total }})
+                </button>
+                <button type="button" class="filter-pill" [class.active]="selectedStatusFilter === 'activos'" (click)="setStatusFilter('activos')">
+                  Activos ({{ selectedAppGroup.activos }})
+                </button>
+                <button type="button" class="filter-pill" [class.active]="selectedStatusFilter === 'inactivos'" (click)="setStatusFilter('inactivos')">
+                  Inactivos ({{ selectedAppGroup.inactivos }})
+                </button>
+              </div>
+
+              <div class="view-segmented">
+                <button type="button" class="seg-btn" [class.active]="casesDisplayMode === 'table'" (click)="setCasesDisplayMode('table')">
+                  <i class="fa fa-list"></i> Lista
+                </button>
+                <button type="button" class="seg-btn" [class.active]="casesDisplayMode === 'cards'" (click)="setCasesDisplayMode('cards')">
+                  <i class="fa fa-th-large"></i> Tarjetas
+                </button>
+              </div>
+            </div>
+          </div>
+
+          @if (lstPerfil.length === 0) {
+            <div class="prof-state-card">
+              <div class="empty-orb mb-2"><i class="fa fa-user-plus"></i></div>
+              <h5 class="font-weight-bold mb-50">Sin perfiles en {{ selectedAppGroup.nombre }}</h5>
+              <p class="text-muted small mb-2">Crea el primer perfil de autorización para esta aplicación.</p>
+              <button type="button" class="btn-prof btn-prof-primary" (click)="nuevoPerfilParaApp(selectedAppGroup)">
+                <i class="fa fa-plus"></i> Crear Perfil
+              </button>
+            </div>
+          } @else if (casesDisplayMode === 'table') {
+            <div class="prof-table-card">
+              <ngx-datatable
+                [rows]="lstPerfil"
+                [rowHeight]="70"
+                class="bootstrap core-bootstrap prof-modern-datatable shadow-none"
+                [columnMode]="ColumnMode.force"
+                [headerHeight]="46"
+                [footerHeight]="48"
+                [scrollbarH]="true"
+                [limit]="basicSelectedOptionCtrl.value"
+                [count]="lstPerfil.length"
+                [class.loading]="isLoading"
+                [loadingIndicator]="isLoading">
+
+                <ngx-datatable-column name="PERFIL / CASO" prop="nombre" [width]="320">
+                  <ng-template let-row="row" ngx-datatable-cell-template>
+                    <div class="tbl-profile-cell">
+                      <div class="app-initials-orb sm" [class.inactive]="!isPerfilActivo(row)">
+                        {{ obtenerInicialesCortas(row.nombre, 'PF') }}
                       </div>
-
-                      <div class="col-md-6 form-group">
-                        <label class="form-label-formal">Descripción del Perfil</label>
-                        <div class="input-group-pastel">
-                          <div class="input-group-prepend">
-                            <span class="input-group-text"><span [data-feather]="'file-text'" [size]="14"></span></span>
-                          </div>
-                          <input [formControl]="perfilDescripcionCtrl" type="text" placeholder="Breve descripción de responsabilidades" class="form-control">
+                      <div class="tbl-profile-meta">
+                        <div class="tbl-profile-name" [title]="row.nombre">{{ row.nombre }}</div>
+                        <div class="tbl-profile-badges">
+                          <code class="key-pill">{{ row.llave || 'ROL' }}</code>
+                          <span class="st-pill" [ngClass]="isPerfilActivo(row) ? 'st-mint' : 'st-amber'">
+                            {{ isPerfilActivo(row) ? 'Activo' : 'Inactivo' }}
+                          </span>
                         </div>
                       </div>
                     </div>
+                  </ng-template>
+                </ngx-datatable-column>
 
-                    <!-- Árbol de Permisos Granulares y Check List -->
-                    @if (dataRolDetalles.length > 0) {
-                      <div class="mt-2 mb-3">
-                        <ngx-datatable #tablePermissions [rows]="dataRolDetalles"
-                          [rowHeight]="58" class="bootstrap core-bootstrap formal-enterprise-table permissions-tree-table" [limit]="basicSelectedOption"
-                          [columnMode]="ColumnMode.force" [selectionType]="SelectionType.checkbox"
-                          [headerHeight]="48" [footerHeight]="50" [scrollbarH]="false"
-                          (select)="onSelect($event)">
-                          <ngx-datatable-row-detail [rowHeight]="'auto'" #rowDetail>
-                            <ng-template let-row="row" let-rowIndex="rowIndex" ngx-datatable-row-detail-template>
-                              <div class="p-2 border-top" style="background-color: #fbfbfe;">
-                                <!-- Nivel 2: Sub-Menús -->
-                                @for (subMenu of row.children; track subMenu; let i = $index) {
-                                  <div class="py-1" style="margin-left: 20px;">
-                                    <div class="submenu-item-row">
-                                      <!-- Botón para expandir Privilegios (+ / -) a la izquierda -->
-                                      @if (subMenu.children && subMenu.children.length > 0) {
-                                        <button class="btn-tree-toggle mr-2"
-                                          type="button"
-                                          (click)="subMenu.isExpanded = !subMenu.isExpanded"
-                                          [title]="subMenu.isExpanded ? 'Contraer privilegios' : 'Expandir privilegios'">
-                                          @if (!subMenu.isExpanded) {
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                              <line x1="12" y1="5" x2="12" y2="19"></line>
-                                              <line x1="5" y1="12" x2="19" y2="12"></line>
-                                            </svg>
-                                          } @else {
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                              <line x1="5" y1="12" x2="19" y2="12"></line>
-                                            </svg>
-                                          }
-                                        </button>
-                                      } @else {
-                                        <div class="btn-tree-spacer mr-2"></div>
-                                      }
+                <ngx-datatable-column prop="descripcion" name="DESCRIPCIÓN" [width]="380">
+                  <ng-template let-descripcion="value" ngx-datatable-cell-template>
+                    <span class="tbl-desc-text" [title]="descripcion || 'Sin descripción'">
+                      {{ descripcion ? (descripcion.length > 82 ? (descripcion.slice(0, 82) + '...') : descripcion) : 'Sin descripción registrada' }}
+                    </span>
+                  </ng-template>
+                </ngx-datatable-column>
 
-                                      <!-- Checkbox del Sub-Menú -->
-                                      <label class="tree-checkbox-wrap" [for]="'sm_' + row.modulo + '_' + i">
-                                        <input type="checkbox" class="tree-check-input"
-                                          [checked]="subMenu.estatus === 1"
-                                          [indeterminate]="hasSelectedPrivileges(subMenu) && subMenu.estatus !== 1"
-                                          (change)="onSubMenuCheckboxChange(subMenu, $event)"
-                                          [id]="'sm_' + row.modulo + '_' + i" />
-                                        <span class="tree-check-custom"></span>
-                                        <span class="tree-check-text font-weight-bolder text-slate-800">
-                                          {{ subMenu.accion }}
-                                          @if (subMenu.children?.length) {
-                                            <span class="badge-count">({{ subMenu.children.length }})</span>
-                                          }
-                                        </span>
-                                      </label>
-                                    </div>
+                <ngx-datatable-column name="ACCIONES" [width]="140" [sortable]="false" [canAutoResize]="false" cellClass="tbl-actions-col" headerClass="tbl-actions-header">
+                  <ng-template ngx-datatable-cell-template let-row="row">
+                    <div class="tbl-actions-group">
+                      <button type="button" class="tbl-action-btn action-edit" (click)="editarRol(row)" title="Editar Perfil">
+                        <i class="fa fa-pencil"></i>
+                      </button>
+                      <button type="button" class="tbl-action-btn action-delete" (click)="eliminarRol(row)" title="Eliminar Perfil">
+                        <i class="fa fa-trash-o"></i>
+                      </button>
+                    </div>
+                  </ng-template>
+                </ngx-datatable-column>
+              </ngx-datatable>
+            </div>
+          } @else {
+            <div class="profile-apps-grid-modern">
+              @for (row of filteredAppCases; track row.id || row.nombre) {
+                <article class="case-card">
+                  <div class="card-top">
+                    <div class="app-initials-orb" [class.inactive]="!isPerfilActivo(row)">
+                      {{ obtenerInicialesCortas(row.nombre, 'PF') }}
+                    </div>
+                    <div class="app-identity">
+                      <h6 class="app-name" [title]="row.nombre">{{ row.nombre }}</h6>
+                      <code class="key-pill">{{ row.llave || selectedAppGroup.nombre }}</code>
+                    </div>
+                    <span class="st-pill" [ngClass]="isPerfilActivo(row) ? 'st-mint' : 'st-amber'">
+                      {{ isPerfilActivo(row) ? 'Activo' : 'Inactivo' }}
+                    </span>
+                  </div>
 
-                                    <!-- Nivel 3: Privilegios (si está expandido) -->
-                                    <div class="privileges-container" [class.show]="subMenu.isExpanded">
-                                      <div class="privileges-grid">
-                                        @for (privilegio of subMenu.children; track privilegio; let j = $index) {
-                                          <label class="tree-checkbox-wrap privilege-item" [for]="'priv_' + row.modulo + '_' + i + '_' + j">
-                                            <input type="checkbox" class="tree-check-input"
-                                              [checked]="privilegio.estatus === 1"
-                                              (change)="onPrivilegeCheckboxChange(privilegio, subMenu, $event)"
-                                              [id]="'priv_' + row.modulo + '_' + i + '_' + j" />
-                                            <span class="tree-check-custom"></span>
-                                            <span class="tree-check-text">{{ privilegio.accion }}</span>
-                                          </label>
-                                        }
-                                      </div>
-                                    </div>
-                                  </div>
-                                }
-                              </div>
-                            </ng-template>
-                          </ngx-datatable-row-detail>
+                  <p class="app-desc" [title]="row.descripcion || 'Sin descripción'">
+                    {{ row.descripcion ? (row.descripcion.length > 105 ? (row.descripcion.slice(0, 105) + '...') : row.descripcion) : 'Sin descripción configurada para este perfil' }}
+                  </p>
 
-                          <!-- Columna 1: Checkbox Maestro / Padre -->
-                          <ngx-datatable-column [width]="60" [sortable]="false" [canAutoResize]="false"
-                            [draggable]="false" [resizeable]="false"
-                            headerClass="table-check-col"
-                            cellClass="table-check-col">
-                            <ng-template ngx-datatable-header-template let-selectFn="selectFn">
-                              <div class="table-check-cell">
-                                <label class="tree-checkbox-wrap" title="Seleccionar todos los módulos">
-                                  <input type="checkbox" class="tree-check-input"
-                                    [checked]="isMasterChecked()"
-                                    [indeterminate]="isMasterIndeterminate()"
-                                    id="headerChkbxRef" (change)="onMasterCheckboxChange($event)" />
-                                  <span class="tree-check-custom"></span>
-                                </label>
-                              </div>
-                            </ng-template>
-                            <ng-template ngx-datatable-cell-template let-row="row" let-rowIndex="rowIndex">
-                              <div class="table-check-cell">
-                                <label class="tree-checkbox-wrap" [title]="'Seleccionar módulo ' + row.modulo">
-                                  <input type="checkbox" class="tree-check-input"
-                                    [checked]="row.estatus === 1"
-                                    [indeterminate]="hasSelectedChildren(row) && row.estatus !== 1"
-                                    (change)="onParentCheckboxChange(row, $event)"
-                                    id="rowChkbxRef{{ rowIndex }}" />
-                                  <span class="tree-check-custom"></span>
-                                </label>
-                              </div>
-                            </ng-template>
-                          </ngx-datatable-column>
-
-                          <!-- Columna 2: Módulo (con botón +/- alineado antes del icono) -->
-                          <ngx-datatable-column name="MÓDULO" [width]="280" prop="modulo">
-                            <ng-template ngx-datatable-header-template>
-                              <div class="d-flex align-items-center">
-                                <span [data-feather]="'grid'" [size]="16" style="color: #7367f0;"></span>
-                                <span class="ml-1 font-weight-bolder text-uppercase">Módulo</span>
-                              </div>
-                            </ng-template>
-                            <ng-template let-row="row" let-value="value" ngx-datatable-cell-template>
-                              <div class="d-flex align-items-center">
-                                @if (row.children && row.children.length > 0) {
-                                  <button class="btn-tree-toggle mr-2" type="button"
-                                    (click)="tablePermissions.rowDetail.toggleExpandRow(row); row.isExpanded = !row.isExpanded"
-                                    [title]="row.isExpanded ? 'Contraer módulo' : 'Expandir módulo'">
-                                    @if (!row.isExpanded) {
-                                      <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <line x1="12" y1="5" x2="12" y2="19"></line>
-                                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                                      </svg>
-                                    } @else {
-                                      <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                                      </svg>
-                                    }
-                                  </button>
-                                } @else {
-                                  <div class="btn-tree-spacer mr-2"></div>
-                                }
-                                <span [data-feather]="'grid'" [size]="18" class="text-primary mr-1 flex-shrink-0"></span>
-                                <span class="font-weight-bold text-slate-800">{{ row.modulo }}</span>
-                              </div>
-                            </ng-template>
-                          </ngx-datatable-column>
-
-                          <!-- Columna 3: Menú -->
-                          <ngx-datatable-column name="MENÚ" [width]="200" prop="menu">
-                            <ng-template ngx-datatable-header-template>
-                              <div class="d-flex align-items-center">
-                                <span [data-feather]="'menu'" [size]="16" style="color: #6ba88e;"></span>
-                                <span class="ml-1 font-weight-bolder text-uppercase">Menú</span>
-                              </div>
-                            </ng-template>
-                            <ng-template let-menu="value" ngx-datatable-cell-template>
-                              <span class="font-weight-normal text-info">{{ menu }}</span>
-                            </ng-template>
-                          </ngx-datatable-column>
-
-                          <!-- Columna 4: General -->
-                          <ngx-datatable-column name="GENERAL" [width]="100" prop="accion">
-                            <ng-template ngx-datatable-header-template>
-                              <div class="d-flex align-items-center">
-                                <span [data-feather]="'zap'" [size]="16" style="color: #d4a574;"></span>
-                                <span class="ml-1 font-weight-bolder text-uppercase">Acción</span>
-                              </div>
-                            </ng-template>
-                            <ng-template let-accion="value" ngx-datatable-cell-template>
-                              <div>
-                                @if (accion === '-') {
-                                  <span class="badge badge-pill badge-light-secondary">Grupo de Permisos</span>
-                                }
-                                @if (accion !== '-') {
-                                  <span class="font-weight-bold text-secondary">{{ accion }}</span>
-                                }
-                              </div>
-                            </ng-template>
-                          </ngx-datatable-column>
-                        </ngx-datatable>
-                      </div>
-                    }
-
-                    <!-- Botones de Acción del Formulario (Fluidos, 44px, 14px curvas, SIN ICONOS) -->
-                    <div class="form-actions-bar">
-                      <div class="action-group-primary">
-                        @if (Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && blApp) {
-                          <button type="button" class="btn btn-swal-purple" (click)="guardarPerfiles()">
-                            Guardar Perfil
-                          </button>
-                        }
-                        @if (Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && !blApp) {
-                          <button type="button" class="btn btn-swal-purple" (click)="guardarPerfiles()" [disabled]="!hasProfileChanged()">
-                            Modificar Perfil
-                          </button>
-                        }
-                      </div>
-
-                      <div class="action-group-secondary">
-                        @if (!blApp) {
-                          <button type="button" class="btn btn-swal-neutral" (click)="exportarPDF()">
-                            Generar PDF
-                          </button>
-                        }
-                        <button type="button" class="btn btn-swal-neutral" (click)="Cancelar()">
-                          Cancelar
-                        </button>
-                      </div>
+                  <div class="card-bottom">
+                    <span class="version-pill">{{ row.version ? ('v' + row.version) : 'ROL' }}</span>
+                    <div class="card-quick-actions">
+                      <button type="button" class="btn-prof btn-prof-primary btn-sm-pill" (click)="editarRol(row)">
+                        <i class="fa fa-pencil"></i>
+                        <span>Editar</span>
+                      </button>
+                      <button type="button" class="tbl-action-btn action-delete" (click)="eliminarRol(row)" title="Eliminar Perfil">
+                        <i class="fa fa-trash-o"></i>
+                      </button>
                     </div>
                   </div>
-                </ng-template>
-              </li>
-            </ul>
+                </article>
+              }
+            </div>
+          }
+        }
+      </div>
+    }
+
+    <!-- ===================================================================== -->
+    <!-- SECCIÓN 2: EDITOR DE PERFIL Y CONSTRUCTOR DE PERMISOS GRANULARES      -->
+    <!-- ===================================================================== -->
+    @if (active === 2) {
+      <div class="profile-section-shell animate-fade-in">
+        <!-- Hero del Editor -->
+        <section class="profile-hero-banner editor-hero">
+          <div class="hero-top-row">
+            <div class="hero-brand">
+              <div class="hero-badge-icon badge-editor">
+                <i class="fa" [ngClass]="isEditing ? 'fa-pencil-square-o' : 'fa-user-plus'"></i>
+              </div>
+              <div>
+                <div class="hero-title-line">
+                  <h4 class="hero-title mb-0">{{ registrar }}</h4>
+                  @if (Perfil.nombre) {
+                    <span class="version-pill">{{ Perfil.nombre }}</span>
+                  }
+                </div>
+                <p class="hero-subtitle mb-0">
+                  Configura los datos del perfil y selecciona de forma granular sus módulos, submenús y privilegios
+                </p>
+              </div>
+            </div>
+
+            <div class="hero-actions">
+              @if (dataRolDetalles.length > 0) {
+                <button type="button" class="btn-prof btn-prof-soft" (click)="abrirModalResumenPerfil(modalResumenPerfil)">
+                  <i class="fa fa-eye"></i>
+                  <span>Resumen</span>
+                </button>
+              }
+              @if (!blApp) {
+                <button type="button" class="btn-prof btn-prof-mint" (click)="exportarPDF()">
+                  <i class="fa fa-file-pdf-o"></i>
+                  <span>Generar PDF</span>
+                </button>
+              }
+              <button type="button" class="btn-prof btn-prof-soft" (click)="Cancelar()">
+                <i class="fa fa-times"></i>
+                <span>Cancelar</span>
+              </button>
+
+              @if (Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && blApp) {
+                <button type="button" class="btn-prof btn-prof-primary" (click)="guardarPerfiles()">
+                  <i class="fa fa-save"></i>
+                  <span>Guardar Perfil</span>
+                </button>
+              }
+              @if (Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && !blApp) {
+                <button type="button" class="btn-prof btn-prof-primary" (click)="guardarPerfiles()" [disabled]="!hasProfileChanged()">
+                  <i class="fa fa-save"></i>
+                  <span>Modificar Perfil</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          <!-- KPIs en Vivo de Permisos Seleccionados -->
+          @if (dataRolDetalles.length > 0) {
+            <div class="editor-kpi-strip">
+              <div class="kpi-chip">
+                <span class="kpi-label">Módulos Activos</span>
+                <strong class="kpi-value">{{ resumenPermisosActivos.modulos }} / {{ resumenPermisosActivos.totalModulos }}</strong>
+              </div>
+              <div class="kpi-chip">
+                <span class="kpi-label">Submenús Activos</span>
+                <strong class="kpi-value">{{ resumenPermisosActivos.submenus }}</strong>
+              </div>
+              <div class="kpi-chip kpi-mint">
+                <span class="kpi-label">Privilegios Activos</span>
+                <strong class="kpi-value">{{ resumenPermisosActivos.privilegios }}</strong>
+              </div>
+              <div class="kpi-chip">
+                <span class="kpi-label">Modo</span>
+                <strong class="kpi-value">{{ blApp ? 'Creación' : 'Edición' }}</strong>
+              </div>
+            </div>
+          }
+        </section>
+
+        <!-- Tarjeta de Datos y Selecciones Elegantes -->
+        <div class="prof-form-card">
+          <div class="row">
+            <!-- Selección / Visualización de Aplicación -->
+            <div class="col-md-6 mb-2">
+              <label class="prof-field-label">
+                <i class="fa fa-cube"></i> {{ blApp ? 'Seleccionar Aplicación *' : 'Aplicación Asignada' }}
+              </label>
+              @if (blApp) {
+                <ng-select
+                  class="prof-ng-select"
+                  [items]="lstAplicaciones"
+                  [formControl]="perfilAplicacionCtrl"
+                  bindLabel="nombre"
+                  bindValue="id"
+                  appendTo="body"
+                  placeholder="Elige la aplicación destino...">
+                  <ng-template ng-option-tmp let-item="item">
+                    <div class="d-flex justify-content-between align-items-center">
+                      <span class="font-weight-600">{{ item.nombre }}</span>
+                      @if (item.version) {
+                        <span class="badge-mini-count">v{{ item.version }}</span>
+                      }
+                    </div>
+                  </ng-template>
+                </ng-select>
+              } @else {
+                <input [formControl]="xaplicacionCtrl" type="text" class="form-control prof-input readonly-input" />
+              }
+            </div>
+
+            <!-- Selección / Visualización de Rol -->
+            <div class="col-md-6 mb-2">
+              <label class="prof-field-label">
+                <i class="fa fa-shield"></i> {{ blApp ? 'Seleccionar Rol Base *' : 'Rol Base Asignado' }}
+              </label>
+              @if (blApp) {
+                <ng-select
+                  class="prof-ng-select"
+                  [items]="dataRol"
+                  [formControl]="rolCtrl"
+                  bindLabel="name"
+                  bindValue="id"
+                  appendTo="body"
+                  placeholder="Elige el rol de la aplicación...">
+                </ng-select>
+              } @else {
+                <input [formControl]="xrolCtrl" type="text" class="form-control prof-input readonly-input" />
+              }
+            </div>
+
+            <!-- Nombre del Perfil -->
+            <div class="col-md-6 mb-2 mb-md-0">
+              <label class="prof-field-label">
+                <i class="fa fa-user-check"></i> Nombre del Perfil *
+              </label>
+              <input
+                [formControl]="perfilNombreCtrl"
+                type="text"
+                class="form-control prof-input"
+                placeholder="Ej: Administrador de Seguridad" />
+            </div>
+
+            <!-- Descripción del Perfil -->
+            <div class="col-md-6">
+              <label class="prof-field-label">
+                <i class="fa fa-file-text-o"></i> Descripción del Perfil *
+              </label>
+              <input
+                [formControl]="perfilDescripcionCtrl"
+                type="text"
+                class="form-control prof-input"
+                placeholder="Breve descripción de alcance y responsabilidades" />
+            </div>
           </div>
         </div>
 
-        <!-- Renderizado de la pestaña activa -->
-        <div [ngbNavOutlet]="navWithIcons" class="mt-0"></div>
+        <!-- ÁRBOL VISUAL DE PERMISOS GRANULARES (3 NIVELES SIN APLASTAMIENTO) -->
+        @if (dataRolDetalles.length > 0) {
+          <div class="permissions-builder-card">
+            <div class="perm-builder-header">
+              <div class="perm-header-left">
+                <label class="modern-check-wrap master-check" title="Seleccionar todos los módulos">
+                  <input
+                    type="checkbox"
+                    class="modern-check-input"
+                    [checked]="isMasterChecked()"
+                    [indeterminate]="isMasterIndeterminate()"
+                    id="headerChkbxRef"
+                    (change)="onMasterCheckboxChange($event)" />
+                  <span class="modern-check-box"></span>
+                  <span class="master-label">Matriz de Permisos ({{ dataRolDetalles.length }} módulos)</span>
+                </label>
+              </div>
 
+              <div class="perm-header-right">
+                <div class="perm-search-box">
+                  <i class="fa fa-search"></i>
+                  <input
+                    type="text"
+                    class="form-control form-control-sm"
+                    [(ngModel)]="filtroPermisosTexto"
+                    placeholder="Filtrar módulo, submenú o permiso..." />
+                </div>
+
+                <button type="button" class="mini-btn" (click)="expandirContraerPermisos(true)" title="Expandir todo">
+                  <i class="fa fa-plus-square-o"></i>
+                </button>
+                <button type="button" class="mini-btn" (click)="expandirContraerPermisos(false)" title="Contraer todo">
+                  <i class="fa fa-minus-square-o"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="perm-builder-scroll">
+              @for (row of dataRolDetalles; track row.modulo + '-' + $index; let rowIndex = $index) {
+                @if (coincideFiltroPermiso(row)) {
+                  <div class="perm-module-card" [class.has-active]="row.estatus === 1 || hasSelectedChildren(row)">
+                    <!-- NIVEL 1: MÓDULO PADRE -->
+                    <div class="perm-module-header">
+                      <div class="perm-left">
+                        @if (row.children && row.children.length > 0) {
+                          <button
+                            type="button"
+                            class="expand-btn"
+                            (click)="row.isExpanded = !row.isExpanded"
+                            [title]="row.isExpanded ? 'Contraer' : 'Expandir'">
+                            <i class="fa" [ngClass]="row.isExpanded ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
+                          </button>
+                        } @else {
+                          <span class="expand-spacer"></span>
+                        }
+
+                        <label class="modern-check-wrap" [for]="'rowChkbxRef' + rowIndex">
+                          <input
+                            type="checkbox"
+                            class="modern-check-input"
+                            [checked]="row.estatus === 1"
+                            [indeterminate]="hasSelectedChildren(row) && row.estatus !== 1"
+                            (change)="onParentCheckboxChange(row, $event)"
+                            [id]="'rowChkbxRef' + rowIndex" />
+                          <span class="modern-check-box"></span>
+                        </label>
+
+                        <div class="perm-mod-info" (click)="row.children?.length ? (row.isExpanded = !row.isExpanded) : null">
+                          <div class="perm-mod-title-row">
+                            <strong class="perm-mod-name">{{ row.modulo }}</strong>
+                            @if (row.menu && row.menu !== row.modulo) {
+                              <span class="menu-tag">{{ row.menu }}</span>
+                            }
+                            @if (row.accion && row.accion !== '-') {
+                              <span class="action-tag">{{ row.accion }}</span>
+                            }
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="perm-right">
+                        @if (row.children && row.children.length > 0) {
+                          <span class="sub-progress-pill" [class.all-on]="contarSubmenusActivos(row) === row.children.length">
+                            {{ contarSubmenusActivos(row) }} / {{ row.children.length }} submenús
+                          </span>
+                        } @else {
+                          <span class="sub-progress-pill" [class.all-on]="row.estatus === 1">
+                            {{ row.estatus === 1 ? 'Permitido' : 'Sin acceso' }}
+                          </span>
+                        }
+                      </div>
+                    </div>
+
+                    <!-- NIVEL 2: SUBMENÚS -->
+                    @if (row.isExpanded && row.children && row.children.length > 0) {
+                      <div class="perm-submenus-wrap">
+                        @for (subMenu of row.children; track subMenu.accion + '-' + $index; let i = $index) {
+                          <div class="perm-submenu-card">
+                            <div class="perm-submenu-header">
+                              <div class="perm-left">
+                                @if (subMenu.children && subMenu.children.length > 0) {
+                                  <button
+                                    type="button"
+                                    class="expand-btn sm"
+                                    (click)="subMenu.isExpanded = !subMenu.isExpanded">
+                                    <i class="fa" [ngClass]="subMenu.isExpanded ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
+                                  </button>
+                                } @else {
+                                  <span class="expand-spacer sm"></span>
+                                }
+
+                                <label class="modern-check-wrap" [for]="'sm_' + row.modulo + '_' + i">
+                                  <input
+                                    type="checkbox"
+                                    class="modern-check-input"
+                                    [checked]="subMenu.estatus === 1"
+                                    [indeterminate]="hasSelectedPrivileges(subMenu) && subMenu.estatus !== 1"
+                                    (change)="onSubMenuCheckboxChange(subMenu, $event)"
+                                    [id]="'sm_' + row.modulo + '_' + i" />
+                                  <span class="modern-check-box"></span>
+                                  <span class="sub-name">{{ subMenu.accion }}</span>
+                                </label>
+                              </div>
+
+                              @if (subMenu.children && subMenu.children.length > 0) {
+                                <button
+                                  type="button"
+                                  class="priv-toggle-pill"
+                                  (click)="subMenu.isExpanded = !subMenu.isExpanded">
+                                  <i class="fa fa-key"></i>
+                                  <span>{{ subMenu.children.length }} privilegios</span>
+                                </button>
+                              }
+                            </div>
+
+                            <!-- NIVEL 3: PRIVILEGIOS COMO CHIPS INTERACTIVOS -->
+                            @if (subMenu.isExpanded && subMenu.children && subMenu.children.length > 0) {
+                              <div class="perm-privileges-grid">
+                                @for (privilegio of subMenu.children; track privilegio.accion + '-' + $index; let j = $index) {
+                                  <label
+                                    class="priv-chip-toggle"
+                                    [class.checked]="privilegio.estatus === 1"
+                                    [for]="'priv_' + row.modulo + '_' + i + '_' + j">
+                                    <input
+                                      type="checkbox"
+                                      class="d-none"
+                                      [checked]="privilegio.estatus === 1"
+                                      (change)="onPrivilegeCheckboxChange(privilegio, subMenu, $event)"
+                                      [id]="'priv_' + row.modulo + '_' + i + '_' + j" />
+                                    <i class="fa" [ngClass]="privilegio.estatus === 1 ? 'fa-check-circle' : 'fa-circle-o'"></i>
+                                    <span>{{ privilegio.accion }}</span>
+                                  </label>
+                                }
+                              </div>
+                            }
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              }
+            </div>
+            <div class="editor-footer-bar">
+              <div class="footer-summary-hint">
+                <i class="fa fa-shield"></i>
+                <span>
+                  {{ resumenPermisosActivos.modulos }} módulos · {{ resumenPermisosActivos.submenus }} submenús · {{ resumenPermisosActivos.privilegios }} privilegios seleccionados
+                </span>
+              </div>
+              <div class="footer-buttons-group">
+                <button type="button" class="btn-prof btn-prof-soft" (click)="Cancelar()">
+                  <i class="fa fa-times"></i>
+                  <span>Cancelar</span>
+                </button>
+                @if (!blApp) {
+                  <button type="button" class="btn-prof btn-prof-mint" (click)="exportarPDF()">
+                    <i class="fa fa-file-pdf-o"></i>
+                    <span>Generar PDF</span>
+                  </button>
+                }
+                @if (Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && blApp) {
+                  <button type="button" class="btn-prof btn-prof-primary" (click)="guardarPerfiles()">
+                    <i class="fa fa-save"></i>
+                    <span>Guardar Perfil</span>
+                  </button>
+                }
+                @if (Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && !blApp) {
+                  <button type="button" class="btn-prof btn-prof-primary" (click)="guardarPerfiles()" [disabled]="!hasProfileChanged()">
+                    <i class="fa fa-save"></i>
+                    <span>Modificar Perfil</span>
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+        } @else {
+          <div class="prof-state-card">
+            <div class="empty-orb mb-2"><i class="fa fa-sliders"></i></div>
+            <h5 class="font-weight-bold mb-50">Selecciona Aplicación y Rol Base</h5>
+            <p class="text-muted small mb-0">
+              Al elegir una aplicación y su rol, aquí aparecerá el árbol interactivo de módulos, submenús y privilegios.
+            </p>
+          </div>
+        }
       </div>
-    </section>
-
+    }
   </div>
 </div>
+
+<!-- ========================================================================= -->
+<!-- MODAL ELEGANTE: RESUMEN DE PERMISOS DEL PERFIL                            -->
+<!-- ========================================================================= -->
+<ng-template #modalResumenPerfil let-modal>
+  <div class="prof-modal-header">
+    <div class="modal-title-group">
+      <div class="modal-orb">
+        <i class="fa fa-shield"></i>
+      </div>
+      <div>
+        <h5 class="modal-title mb-0">Resumen de Autorización · {{ Perfil.nombre || 'Perfil en edición' }}</h5>
+        <small class="text-muted">
+          {{ resumenPermisosActivos.modulos }} módulos · {{ resumenPermisosActivos.submenus }} submenús · {{ resumenPermisosActivos.privilegios }} privilegios activos
+        </small>
+      </div>
+    </div>
+    <button type="button" class="close-modal-btn" (click)="modal.dismiss()" aria-label="Cerrar">
+      <i class="fa fa-times"></i>
+    </button>
+  </div>
+
+  <div class="prof-modal-body">
+    <div class="summary-scroll-list">
+      @for (row of dataRolDetalles; track row.modulo + '-' + $index) {
+        @if (row.estatus === 1 || hasSelectedChildren(row)) {
+          <div class="summary-module-item">
+            <div class="sum-mod-title">
+              <i class="fa fa-check-circle text-success"></i>
+              <strong>{{ row.modulo }}</strong>
+            </div>
+            @if (row.children && row.children.length > 0) {
+              <div class="sum-subs-wrap">
+                @for (sm of row.children; track sm.accion + '-' + $index) {
+                  @if (sm.estatus === 1 || hasSelectedPrivileges(sm)) {
+                    <div class="sum-sub-row">
+                      <span class="sum-sub-name">{{ sm.accion }}</span>
+                      <div class="sum-priv-chips">
+                        @for (p of sm.children || []; track p.accion + '-' + $index) {
+                          @if (p.estatus === 1) {
+                            <span class="sum-priv-chip">{{ p.accion }}</span>
+                          }
+                        }
+                      </div>
+                    </div>
+                  }
+                }
+              </div>
+            }
+          </div>
+        }
+      }
+    </div>
+  </div>
+
+  <div class="prof-modal-footer">
+    @if (!blApp) {
+      <button type="button" class="btn-prof btn-prof-mint" (click)="exportarPDF()">
+        <i class="fa fa-file-pdf-o"></i> Exportar PDF
+      </button>
+    }
+    <button type="button" class="btn-prof btn-prof-primary" (click)="modal.close()">
+      Entendido
+    </button>
+  </div>
+</ng-template>

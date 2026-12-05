@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, ViewChild, ViewEncapsulation, signal } from "@angular/core"
+import { ChangeDetectorRef, Component, NgZone, OnInit, TemplateRef, ViewChild, ViewEncapsulation, signal } from "@angular/core"
 import { CommonModule } from "@angular/common"
 import { FormControl, FormsModule, ReactiveFormsModule } from "@angular/forms"
 import { NgbModal, NgbModalConfig, NgbModule } from "@ng-bootstrap/ng-bootstrap"
@@ -468,7 +468,16 @@ export class ProfileComponent implements OnInit {
 
 
 
-  active: any = 1
+  private _active = signal<number>(1);
+  get active(): number {
+    return this._active();
+  }
+  set active(val: number) {
+    this._active.set(Number(val) || 1);
+  }
+
+  public filtroPermisosTexto: string = '';
+  public quickJumpAppKey: string | null = null;
 
   // Lógica de transformación
   public dataPlana: any[] = [];
@@ -483,6 +492,8 @@ export class ProfileComponent implements OnInit {
     private apiService: ApiService,
     private utilservice: UtilService,
     private cdr: ChangeDetectorRef,
+    private ngZone: NgZone,
+    private modalService: NgbModal,
   ) { }
 
   ngOnInit(): void {
@@ -1212,41 +1223,43 @@ export class ProfileComponent implements OnInit {
       showCancelButton: true,
       confirmButtonText: "Sí, Editar",
       cancelButtonText: "Cancelar",
+      confirmButtonColor: "#6e5fa8",
+      cancelButtonColor: "#8c85a6",
       reverseButtons: true,
-      customClass: {
-        confirmButton: 'btn btn-primary',
-        cancelButton: 'btn btn-outline-secondary mr-1'
-      }
     }).then((result) => {
       if (result.isConfirmed) {
-        try {
-          this.isEditing = true;
-          this.blApp = false;
-          this.desactivo = 'disabled';
-          this.registrar = "Modificar perfil";
+        this.ngZone.run(() => {
+          try {
+            this.isEditing = true;
+            this.blApp = false;
+            this.desactivo = 'disabled';
+            this.registrar = "Modificar perfil";
+            this.filtroPermisosTexto = '';
 
-          this.selRol(row.aplicacion, row);
+            this.selRol(row.aplicacion, row);
 
-          this.perfilNombreCtrl.setValue(row.nombre, { emitEvent: false });
-          this.perfilDescripcionCtrl.setValue(row.descripcion, { emitEvent: false });
-          this.perfilAplicacionCtrl.setValue(this.aplicacion?.id || row.aplicacion, { emitEvent: false });
+            this.perfilNombreCtrl.setValue(row.nombre, { emitEvent: false });
+            this.perfilDescripcionCtrl.setValue(row.descripcion, { emitEvent: false });
+            this.perfilAplicacionCtrl.setValue(this.aplicacion?.id || row.aplicacion, { emitEvent: false });
 
-          this.Perfil.id = row.id;
-          this.Perfil.nombre = row.nombre;
-          this.Perfil.descripcion = row.descripcion;
-          this.Perfil.estatus = row.estatus;
-          this.Perfil.aplicacion = row.aplicacion;
+            this.Perfil.id = row.id;
+            this.Perfil.nombre = row.nombre;
+            this.Perfil.descripcion = row.descripcion;
+            this.Perfil.estatus = row.estatus;
+            this.Perfil.aplicacion = row.aplicacion;
 
-          this.selRolDetalle(row);
-        } catch (err) {
-          console.error('Error al editar rol:', err);
-        } finally {
-          this.active = 2;
-          if (this.navWithIcons) {
-            this.navWithIcons.select(2);
+            this.selRolDetalle(row);
+          } catch (err) {
+            console.error('Error al editar rol:', err);
+          } finally {
+            this.active = 2;
+            if (this.navWithIcons) {
+              this.navWithIcons.select(2);
+            }
+            this.cdr.markForCheck();
+            this.cdr.detectChanges();
           }
-          this.cdr.detectChanges();
-        }
+        });
       }
     });
   }
@@ -1260,16 +1273,105 @@ export class ProfileComponent implements OnInit {
       showCancelButton: true,
       confirmButtonText: "Sí, Eliminar",
       cancelButtonText: "Cancelar",
+      confirmButtonColor: "#c4546b",
+      cancelButtonColor: "#8c85a6",
       reverseButtons: true,
-      customClass: {
-        confirmButton: 'btn btn-primary',
-        cancelButton: 'btn btn-outline-danger mr-1'
-      }
     }).then((result) => {
       if (result.isConfirmed) {
-        this.ok(row);
+        this.ngZone.run(() => {
+          this.ok(row);
+        });
       }
     });
+  }
+
+  onQuickJumpApp(key: string | null): void {
+    if (!key) return;
+    const found = (this.appGroups || []).find((g) => g.key === key);
+    if (found) {
+      this.openAppCases(found);
+      this.quickJumpAppKey = null;
+    }
+  }
+
+  expandirContraerPermisos(expandir: boolean): void {
+    for (const row of this.dataRolDetalles || []) {
+      row.isExpanded = expandir && (row.children?.length || 0) > 0;
+      for (const sm of row.children || []) {
+        sm.isExpanded = expandir && (sm.children?.length || 0) > 0;
+      }
+    }
+    this.cdr.detectChanges();
+  }
+
+  coincideFiltroPermiso(row: PermisoPadre): boolean {
+    const q = (this.filtroPermisosTexto || '').trim().toLowerCase();
+    if (!q) return true;
+    if (
+      (row.modulo || '').toLowerCase().includes(q) ||
+      (row.menu || '').toLowerCase().includes(q) ||
+      (row.accion || '').toLowerCase().includes(q)
+    ) {
+      return true;
+    }
+    return (row.children || []).some(
+      (sm) =>
+        (sm.accion || '').toLowerCase().includes(q) ||
+        (sm.nombre || '').toLowerCase().includes(q) ||
+        (sm.children || []).some(
+          (p) =>
+            (p.accion || '').toLowerCase().includes(q) ||
+            (p.metodo || '').toLowerCase().includes(q)
+        )
+    );
+  }
+
+  contarSubmenusActivos(row: PermisoPadre): number {
+    return (row.children || []).filter((sm) => sm.estatus === 1 || this.hasSelectedPrivileges(sm)).length;
+  }
+
+  get resumenPermisosActivos(): { modulos: number; submenus: number; privilegios: number; totalModulos: number } {
+    let modulos = 0;
+    let submenus = 0;
+    let privilegios = 0;
+    for (const row of this.dataRolDetalles || []) {
+      const hasSub = this.hasSelectedChildren(row);
+      if (row.estatus === 1 || hasSub) modulos++;
+      for (const sm of row.children || []) {
+        const hasPriv = this.hasSelectedPrivileges(sm);
+        if (sm.estatus === 1 || hasPriv) submenus++;
+        for (const p of sm.children || []) {
+          if (p.estatus === 1) privilegios++;
+        }
+      }
+    }
+    return {
+      modulos,
+      submenus,
+      privilegios,
+      totalModulos: (this.dataRolDetalles || []).length,
+    };
+  }
+
+  abrirModalResumenPerfil(tpl: TemplateRef<any>): void {
+    this.modalService.open(tpl, {
+      centered: true,
+      size: 'lg',
+      backdrop: 'static',
+      windowClass: 'profile-modal-window',
+    });
+  }
+
+  obtenerInicialesCortas(texto: string | null | undefined, fallback = 'PF'): string {
+    const clean = String(texto || '')
+      .replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\s]/g, ' ')
+      .trim();
+    if (!clean) return fallback;
+    const words = clean.split(/\s+/).filter(Boolean);
+    if (words.length >= 2) {
+      return (words[0][0] + words[1][0]).toUpperCase();
+    }
+    return words[0].slice(0, 2).toUpperCase();
   }
 
 

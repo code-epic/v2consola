@@ -38,6 +38,7 @@ import {
   UserService,
   Usuario,
 } from "@services/seguridad/user.service";
+import { Router } from "@angular/router";
 import { Sha256Service } from "@services/util/sha256";
 import { UtilService } from "@services/util/util.service";
 import {
@@ -464,6 +465,7 @@ export class UserComponent implements OnInit, OnDestroy {
   public lstReglasApp: any[] = [];
 
   constructor(
+    private router: Router,
     private apiService: ApiService,
     private utilservice: UtilService,
     private userService: UserService,
@@ -476,11 +478,15 @@ export class UserComponent implements OnInit, OnDestroy {
     this.CargarListaEndPoint();
   }
 
+  volverALista(): void {
+    this.router.navigate(['/security/user-list']);
+  }
+
   async ngOnInit() {
     this.isBDV = this.apiService.ConsultaSistemaBDV();
 
     this.contentHeader = {
-      headerTitle: "Aplicaciones",
+      headerTitle: "Gestión de Usuarios",
       actionButton: true,
       breadcrumb: {
         type: "",

@@ -1,833 +1,958 @@
-<div class="content-wrapper container-xxl p-0">
+<div class="content-wrapper container-xxl p-0 app-menu-studio-container">
   <div class="content-body">
     <!-- Encabezado de contenido -->
     <app-content-header [contentHeader]="contentHeader"></app-content-header>
 
-    <!-- Sección Principal -->
-    <section class="invoice-list-wrapper">
-      <div class="card shadow-sm border-0">
-        <div class="col-md-12 py-3">
-          
-          <!-- Pestañas de Navegación Estilo Pasteles (Inspirado en Security Profile) -->
-          <ul ngbNav [(activeId)]="active" #navWithIcons="ngbNav" (activeIdChange)="selTab($event)"
-            class="nav-pills justify-content-center border-bottom pb-2">
-            
-            <!-- Tab 1: Listado de Esquemas -->
-            <li [ngbNavItem]="1">
-              <a ngbNavLink class="d-flex align-items-center py-1 px-3">
-                <span [data-feather]="'list'" [inner]="true" class="mr-1"></span>
-                <span class="font-weight-bold">Listado de Esquemas</span>
-              </a>
-              <ng-template ngbNavContent>
-                <div class="col-md-12 mt-2">
-                  <!-- Barra Superior de Controles y Búsqueda -->
-                  <div class="d-flex justify-content-between align-items-center flex-wrap mb-2">
-                    <div class="d-flex align-items-center mb-1 mb-md-0">
-                      <span class="mr-50 text-muted small">Mostrar</span>
-                      <select class="form-control form-control-sm select-soft" [formControl]="basicSelectedOptionCtrl"
-                        style="width: 80px;">
-                        <option [value]="10">10</option>
-                        <option [value]="25">25</option>
-                        <option [value]="50">50</option>
-                        <option [value]="100">100</option>
-                      </select>
-                      <span class="ml-50 text-muted small mr-2">esquemas</span>
+    <!-- ===================================================================== -->
+    <!-- MENÚ ADAPTABLE DE SECCIONES (ESTILO SANDRA PASTEL MATTE)              -->
+    <!-- ===================================================================== -->
+    <nav class="studio-adaptive-menu mb-2" aria-label="Secciones de Definir Menú">
+      <button
+        type="button"
+        class="studio-menu-tab"
+        [class.active]="active === 1"
+        (click)="selTab(1)">
+        <div class="tab-icon-orb orb-catalog">
+          <span [data-feather]="'list'" [size]="18" [inner]="true"></span>
+        </div>
+        <div class="tab-copy">
+          <span class="tab-title">Listado de Esquemas</span>
+          <span class="tab-subtitle">Catálogo de aplicaciones y estructuras SYS_SCHEMA</span>
+        </div>
+        <span class="tab-pill-badge">{{ tempEsquemas.length }} apps</span>
+      </button>
 
-                      <!-- Botón Nuevo Esquema (Pastel Verde Salvia Mate) -->
-                      <button type="button" class="btn btn-pastel-nuevo-esquema mr-1" (click)="nuevoEsquema()">
-                        Nuevo Esquema
-                      </button>
+      <button
+        type="button"
+        class="studio-menu-tab"
+        [class.active]="active === 2"
+        (click)="selTab(2)">
+        <div class="tab-icon-orb orb-designer">
+          <span [data-feather]="'sliders'" [size]="18" [inner]="true"></span>
+        </div>
+        <div class="tab-copy">
+          <span class="tab-title">Diseñador de Menús</span>
+          <span class="tab-subtitle">Simulador en vivo, árbol jerárquico y privilegios</span>
+        </div>
+        <span class="tab-pill-badge pill-mint">
+          {{ aplicacion.id ? aplicacion.id : 'Nuevo' }}
+        </span>
+      </button>
 
-                      <!-- Botón Refrescar (Pastel Azul Cielo Mate) -->
-                      <button type="button" class="btn btn-pastel-refrescar" (click)="obtenerListaEsquemas()"
-                        title="Refrescar lista de esquemas">
-                        Refrescar
-                      </button>
-                    </div>
+      <button
+        type="button"
+        class="studio-menu-tab"
+        [class.active]="active === 3"
+        (click)="selTab(3)">
+        <div class="tab-icon-orb orb-json">
+          <span [data-feather]="'code'" [size]="18" [inner]="true"></span>
+        </div>
+        <div class="tab-copy">
+          <span class="tab-title">Editor / Visor JSON</span>
+          <span class="tab-subtitle">Inspección y edición atómica del documento MongoDB</span>
+        </div>
+        <span class="tab-pill-badge" [class.pill-mint]="jsonValido" [class.pill-rose]="!jsonValido">
+          {{ jsonValido ? jsonLineCount + ' líneas' : 'Error JSON' }}
+        </span>
+      </button>
+    </nav>
 
-                    <div class="d-flex align-items-center mb-1 mb-md-0" style="min-width: 320px;">
-                      <div class="premium-search-box w-100">
-                        <span class="mr-1 text-muted" [data-feather]="'search'" [size]="16" [inner]="true"></span>
-                        <input type="text" class="form-control form-control-sm border-0 bg-transparent"
-                          placeholder="Buscar por ID, nombre, comentario..."
-                          [formControl]="searchFilterCtrl">
-                      </div>
+    <!-- ===================================================================== -->
+    <!-- SECCIÓN 1: CATÁLOGO DE ESQUEMAS                                       -->
+    <!-- ===================================================================== -->
+    @if (active === 1) {
+      <div class="studio-section-shell animate-fade-in">
+        <!-- Monitor Hero del Catálogo -->
+        <section class="studio-hero-banner">
+          <div class="hero-top-row">
+            <div class="hero-brand">
+              <div class="hero-badge-icon">
+                <span [data-feather]="'layers'" [size]="22" [inner]="true"></span>
+              </div>
+              <div>
+                <div class="hero-title-line">
+                  <h4 class="hero-title mb-0">Catálogo de Esquemas de Menú</h4>
+                  <span class="live-pill">
+                    <span class="pulse-dot"></span>
+                    SYS_SCHEMA Activo
+                  </span>
+                </div>
+                <p class="hero-subtitle mb-0">
+                  Administra las estructuras de navegación, módulos, submenús y matriz de permisos de tus aplicaciones
+                </p>
+              </div>
+            </div>
+
+            <div class="hero-actions">
+              <button
+                type="button"
+                class="btn-studio btn-studio-soft"
+                (click)="obtenerListaEsquemas()"
+                [disabled]="isLoading">
+                <i class="fa fa-refresh" [class.fa-spin]="isLoading"></i>
+                <span>Refrescar</span>
+              </button>
+              <button
+                type="button"
+                class="btn-studio btn-studio-primary"
+                (click)="nuevoEsquema()">
+                <i class="fa fa-plus"></i>
+                <span>Nuevo Esquema</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- KPIs Integrados + Autocompletador Rápido -->
+          <div class="hero-metrics-search-grid">
+            <div class="hero-kpi-strip">
+              <div class="kpi-chip">
+                <span class="kpi-label">Esquemas</span>
+                <strong class="kpi-value">{{ tempEsquemas.length }}</strong>
+              </div>
+              <div class="kpi-chip">
+                <span class="kpi-label">Módulos</span>
+                <strong class="kpi-value">{{ totalModulosCatalogo }}</strong>
+              </div>
+              <div class="kpi-chip">
+                <span class="kpi-label">Submenús</span>
+                <strong class="kpi-value">{{ totalSubmenusCatalogo }}</strong>
+              </div>
+              <div class="kpi-chip kpi-chip-accent">
+                <span class="kpi-label">Filtrados</span>
+                <strong class="kpi-value">{{ lstEsquemas.length }}</strong>
+              </div>
+            </div>
+
+            <div class="hero-quick-jump">
+              <label class="hero-field-label">
+                <i class="fa fa-bolt"></i> Acceso Rápido al Diseñador
+              </label>
+              <ng-select
+                class="studio-ng-select"
+                [items]="tempEsquemas"
+                bindLabel="name"
+                bindValue="id"
+                [(ngModel)]="quickSearchSchemaId"
+                (ngModelChange)="onQuickSearchSchema($event)"
+                [clearable]="true"
+                appendTo="body"
+                placeholder="Saltar directo a editar un esquema por nombre o ID...">
+              </ng-select>
+            </div>
+          </div>
+        </section>
+
+        <!-- Barra de Filtros y Selector Vista Tarjetas / Tabla -->
+        <div class="catalog-toolbar-card">
+          <div class="toolbar-left">
+            <div class="studio-search-input">
+              <i class="fa fa-search"></i>
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                placeholder="Filtrar por ID, nombre, comentario o autor..."
+                [formControl]="searchFilterCtrl" />
+            </div>
+
+            <div class="page-size-group">
+              <span class="text-muted small">Mostrar</span>
+              <select
+                class="form-control form-control-sm studio-select-sm"
+                [formControl]="basicSelectedOptionCtrl"
+                (change)="pageCatalogo = 1">
+                <option [value]="10">10</option>
+                <option [value]="25">25</option>
+                <option [value]="50">50</option>
+                <option [value]="100">100</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="toolbar-right">
+            <div class="view-toggle-segmented">
+              <button
+                type="button"
+                class="seg-btn"
+                [class.active]="vistaCatalogo === 'tarjetas'"
+                (click)="vistaCatalogo = 'tarjetas'">
+                <i class="fa fa-th-large"></i> Tarjetas
+              </button>
+              <button
+                type="button"
+                class="seg-btn"
+                [class.active]="vistaCatalogo === 'tabla'"
+                (click)="vistaCatalogo = 'tabla'">
+                <i class="fa fa-table"></i> Tabla
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Estado de Carga -->
+        @if (isLoading && lstEsquemas.length === 0) {
+          <div class="studio-state-card">
+            <div class="spinner-border text-primary mb-2" style="width: 2.8rem; height: 2.8rem;" role="status"></div>
+            <h5 class="font-weight-bold mb-50">Cargando esquemas de aplicaciones</h5>
+            <p class="text-muted small mb-0">Consultando colección SYS_SCHEMA...</p>
+          </div>
+        } @else if (lstEsquemas.length === 0) {
+          <div class="studio-state-card">
+            <div class="empty-orb mb-2">
+              <i class="fa fa-folder-open-o"></i>
+            </div>
+            <h5 class="font-weight-bold mb-50">No se encontraron esquemas</h5>
+            <p class="text-muted small mb-2">Ajusta el filtro de búsqueda o crea un nuevo esquema de menú.</p>
+            <button type="button" class="btn-studio btn-studio-primary" (click)="nuevoEsquema()">
+              <i class="fa fa-plus"></i> Crear Nuevo Esquema
+            </button>
+          </div>
+        } @else if (vistaCatalogo === 'tarjetas') {
+          <!-- VISTA TARJETAS PASTEL MATTE -->
+          <div class="schemas-cards-grid">
+            @for (row of esquemasPaginados; track row.id || $index) {
+              <article class="schema-card">
+                <div class="schema-card-top">
+                  <div class="schema-avatar">
+                    <span [data-feather]="'box'" [size]="19" [inner]="true"></span>
+                  </div>
+                  <div class="schema-identity">
+                    <h6 class="schema-name" [title]="row.nombre || row.name || 'Sin Nombre'">
+                      {{ row.nombre || row.name || 'Sin Nombre' }}
+                    </h6>
+                    <div class="schema-id-row">
+                      <code class="schema-id" [title]="row.id">{{ row.id }}</code>
+                      @if (row.version) {
+                        <span class="version-pill">v{{ row.version }}</span>
+                      }
                     </div>
                   </div>
+                </div>
 
-                  <!-- Indicador de Carga Inicial -->
-                  @if (isLoading && lstEsquemas.length === 0) {
-                    <div class="d-flex justify-content-center align-items-center py-5">
-                      <div class="text-center">
-                        <div class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem;" role="status">
-                          <span class="sr-only">Cargando...</span>
+                <div class="schema-meta-body">
+                  <div class="meta-line" [title]="row.url || 'No especificada'">
+                    <i class="fa fa-globe"></i>
+                    <span>{{ row.url || 'URL base no especificada' }}</span>
+                  </div>
+                  <div class="meta-line" [title]="row.comentario || 'Sin comentario'">
+                    <i class="fa fa-comment-o"></i>
+                    <span>{{ row.comentario || 'Sin descripción adicional' }}</span>
+                  </div>
+                  <div class="meta-line">
+                    <i class="fa fa-user-o"></i>
+                    <span>{{ row.autor || 'Code-Epic Technologies' }}</span>
+                  </div>
+                </div>
+
+                <div class="schema-stats-row">
+                  <span class="stat-badge stat-lavender">
+                    <i class="fa fa-folder-o"></i> {{ row.Rol?.Menu?.length || 0 }} Módulos
+                  </span>
+                  <span class="stat-badge stat-mint">
+                    <i class="fa fa-sitemap"></i> {{ contarSubmenusEsquema(row) }} Submenús
+                  </span>
+                </div>
+
+                <div class="schema-card-footer">
+                  <button
+                    type="button"
+                    class="btn-studio btn-studio-primary btn-sm flex-grow-1"
+                    (click)="confirmarEditarEsquema(row)">
+                    <i class="fa fa-pencil"></i> Diseñar
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-studio btn-studio-mint btn-sm"
+                    (click)="exportarPDF(row)"
+                    title="Exportar documentación PDF">
+                    <i class="fa fa-file-pdf-o"></i>
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-studio btn-studio-soft btn-sm"
+                    (click)="seleccionarEsquema(row); selTab(3)"
+                    title="Abrir en Editor JSON">
+                    <i class="fa fa-code"></i>
+                  </button>
+                </div>
+              </article>
+            }
+          </div>
+
+          @if (lstEsquemas.length > (basicSelectedOptionCtrl.value || 10)) {
+            <div class="studio-pagination-bar">
+              <span class="pagination-info">
+                Mostrando {{ (pageCatalogo - 1) * (basicSelectedOptionCtrl.value || 10) + 1 }}–{{
+                  pageCatalogo * (basicSelectedOptionCtrl.value || 10) > lstEsquemas.length
+                    ? lstEsquemas.length
+                    : pageCatalogo * (basicSelectedOptionCtrl.value || 10)
+                }} de {{ lstEsquemas.length }} esquemas
+              </span>
+              <ngb-pagination
+                [(page)]="pageCatalogo"
+                [pageSize]="basicSelectedOptionCtrl.value || 10"
+                [collectionSize]="lstEsquemas.length"
+                [maxSize]="5"
+                [rotate]="true"
+                [boundaryLinks]="true"
+                size="sm">
+              </ngb-pagination>
+            </div>
+          }
+        } @else {
+          <!-- VISTA TABLA NGX-DATATABLE -->
+          <div class="studio-table-card">
+            <ngx-datatable
+              [rows]="lstEsquemas"
+              [rowHeight]="62"
+              class="bootstrap core-bootstrap shadow-none"
+              [columnMode]="ColumnMode.force"
+              [headerHeight]="45"
+              [footerHeight]="50"
+              [scrollbarH]="true"
+              [limit]="basicSelectedOptionCtrl.value"
+              [count]="lstEsquemas.length"
+              [class.loading]="isLoading"
+              [loadingIndicator]="isLoading">
+
+              <ngx-datatable-column name="APLICACIÓN / ID" prop="id" [width]="240">
+                <ng-template let-row="row" ngx-datatable-cell-template>
+                  <div class="d-flex align-items-center cell-truncate" style="max-width: 230px;">
+                    <div class="schema-avatar-sm mr-1 flex-shrink-0">
+                      <span [data-feather]="'box'" [size]="15" [inner]="true"></span>
+                    </div>
+                    <div class="cell-truncate">
+                      <span class="font-weight-bold d-block text-dark cell-truncate" [title]="row.nombre || row.name">
+                        {{ row.nombre || row.name || 'Sin Nombre' }}
+                      </span>
+                      <small class="text-muted font-monospace cell-truncate d-block">
+                        {{ row.id }} @if (row.version) { · v{{ row.version }} }
+                      </small>
+                    </div>
+                  </div>
+                </ng-template>
+              </ngx-datatable-column>
+
+              <ngx-datatable-column name="URL BASE" prop="url" [width]="200">
+                <ng-template let-row="row" ngx-datatable-cell-template>
+                  <span class="text-muted small cell-truncate d-block" [title]="row.url || 'N/A'">
+                    {{ row.url || 'N/A' }}
+                  </span>
+                </ng-template>
+              </ngx-datatable-column>
+
+              <ngx-datatable-column name="ESTRUCTURA" [width]="190">
+                <ng-template let-row="row" ngx-datatable-cell-template>
+                  <span class="stat-badge stat-lavender mr-50">{{ row.Rol?.Menu?.length || 0 }} Mód.</span>
+                  <span class="stat-badge stat-mint">{{ contarSubmenusEsquema(row) }} Sub.</span>
+                </ng-template>
+              </ngx-datatable-column>
+
+              <ngx-datatable-column name="AUTOR / COMENTARIO" prop="comentario" [width]="220">
+                <ng-template let-row="row" ngx-datatable-cell-template>
+                  <div class="cell-truncate" style="max-width: 210px;">
+                    <span class="d-block cell-truncate small">{{ row.comentario || 'Sin comentario' }}</span>
+                    <small class="text-muted cell-truncate d-block">{{ row.autor || 'Code-Epic Technologies' }}</small>
+                  </div>
+                </ng-template>
+              </ngx-datatable-column>
+
+              <ngx-datatable-column name="ACCIONES" [width]="160" [sortable]="false">
+                <ng-template let-row="row" ngx-datatable-cell-template>
+                  <div class="d-flex align-items-center justify-content-center" style="gap: 0.35rem;">
+                    <button type="button" class="btn-studio btn-studio-primary btn-xs" (click)="confirmarEditarEsquema(row)" title="Editar">
+                      <i class="fa fa-pencil"></i>
+                    </button>
+                    <button type="button" class="btn-studio btn-studio-mint btn-xs" (click)="exportarPDF(row)" title="PDF">
+                      <i class="fa fa-file-pdf-o"></i>
+                    </button>
+                    <button type="button" class="btn-studio btn-studio-soft btn-xs" (click)="seleccionarEsquema(row); selTab(3)" title="JSON">
+                      <i class="fa fa-code"></i>
+                    </button>
+                  </div>
+                </ng-template>
+              </ngx-datatable-column>
+            </ngx-datatable>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- ===================================================================== -->
+    <!-- SECCIÓN 2: DISEÑADOR INMERSIVO DE MENÚS (SIMULADOR + CONSTRUCTOR)     -->
+    <!-- ===================================================================== -->
+    @if (active === 2) {
+      <div class="studio-section-shell animate-fade-in">
+        <!-- Cabecera / Monitor del Esquema en Edición -->
+        <section class="studio-hero-banner designer-hero">
+          <div class="hero-top-row">
+            <div class="hero-brand">
+              <div class="hero-badge-icon badge-designer">
+                <span [data-feather]="'box'" [size]="22" [inner]="true"></span>
+              </div>
+              <div>
+                <div class="hero-title-line">
+                  <h4 class="hero-title mb-0">
+                    {{ aplicacion.nombre ? aplicacion.nombre : 'Nuevo Esquema de Aplicación' }}
+                  </h4>
+                  <code class="schema-id-pill">{{ aplicacion.id || 'ID pendiente' }}</code>
+                  <span class="version-pill">v{{ aplicacion.version || '1.0.0' }}</span>
+                </div>
+                <p class="hero-subtitle mb-0">
+                  {{ aplicacion.Rol.descripcion || 'Rol del sistema' }} · {{ aplicacion.autor || 'Code-Epic Technologies' }}
+                </p>
+              </div>
+            </div>
+
+            <div class="hero-actions">
+              <button
+                type="button"
+                class="btn-studio btn-studio-soft"
+                (click)="mostrarMetadatosApp = !mostrarMetadatosApp">
+                <i class="fa" [ngClass]="mostrarMetadatosApp ? 'fa-chevron-up' : 'fa-sliders'"></i>
+                <span>{{ mostrarMetadatosApp ? 'Ocultar Datos' : 'Datos de App' }}</span>
+              </button>
+              <button
+                type="button"
+                class="btn-studio btn-studio-mint"
+                (click)="exportarPDF()">
+                <i class="fa fa-file-pdf-o"></i>
+                <span>Generar PDF</span>
+              </button>
+              <button
+                type="button"
+                class="btn-studio btn-studio-danger"
+                (click)="limpiarFormulario()">
+                <i class="fa fa-eraser"></i>
+                <span>Limpiar</span>
+              </button>
+              <button
+                type="button"
+                class="btn-studio btn-studio-primary"
+                (click)="ok(2)"
+                [disabled]="isLoading">
+                <i class="fa" [ngClass]="isLoading ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                <span>Guardar Esquema</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- KPIs en Vivo del Esquema Actual -->
+          <div class="designer-kpi-row">
+            <div class="kpi-chip">
+              <span class="kpi-label">Módulos (Nivel 1)</span>
+              <strong class="kpi-value">{{ aplicacion.Rol.Menu?.length || 0 }}</strong>
+            </div>
+            <div class="kpi-chip">
+              <span class="kpi-label">Submenús (Nivel 2)</span>
+              <strong class="kpi-value">{{ totalSubmenusActuales }}</strong>
+            </div>
+            <div class="kpi-chip">
+              <span class="kpi-label">Acciones / Permisos (Nivel 3)</span>
+              <strong class="kpi-value">{{ totalAccionesActuales }}</strong>
+            </div>
+            <div class="kpi-chip kpi-chip-accent">
+              <span class="kpi-label">Endpoint Base</span>
+              <strong class="kpi-value text-truncate" [title]="aplicacion.url || 'No definido'">
+                {{ aplicacion.url || 'No definido' }}
+              </strong>
+            </div>
+          </div>
+
+          <!-- Metadatos Colapsables de la Aplicación -->
+          @if (mostrarMetadatosApp) {
+            <div class="app-metadata-panel">
+              <div class="row">
+                <div class="form-group col-md-3 mb-1">
+                  <label class="studio-field-label">ID Único (Clave) *</label>
+                  <input type="text" class="form-control form-control-sm studio-input font-monospace" [(ngModel)]="aplicacion.id" placeholder="Ej: App.Consola" />
+                </div>
+                <div class="form-group col-md-3 mb-1">
+                  <label class="studio-field-label">Nombre Comercial *</label>
+                  <input type="text" class="form-control form-control-sm studio-input" [(ngModel)]="aplicacion.nombre" placeholder="Ej: Aplicacion (Consola)" />
+                </div>
+                <div class="form-group col-md-4 mb-1">
+                  <label class="studio-field-label">URL Base</label>
+                  <input type="text" class="form-control form-control-sm studio-input font-monospace" [(ngModel)]="aplicacion.url" placeholder="Ej: http://localhost/consola" />
+                </div>
+                <div class="form-group col-md-2 mb-1">
+                  <label class="studio-field-label">Versión</label>
+                  <input type="text" class="form-control form-control-sm studio-input" [(ngModel)]="aplicacion.version" placeholder="Ej: 2.0.0" />
+                </div>
+                <div class="form-group col-md-4 mb-0">
+                  <label class="studio-field-label">Autor / Fabricante</label>
+                  <input type="text" class="form-control form-control-sm studio-input" [(ngModel)]="aplicacion.autor" placeholder="Code-Epic Technologies" />
+                </div>
+                <div class="form-group col-md-4 mb-0">
+                  <label class="studio-field-label">Rol del Sistema</label>
+                  <input type="text" class="form-control form-control-sm studio-input" [(ngModel)]="aplicacion.Rol.descripcion" placeholder="Consola Sistema" />
+                </div>
+                <div class="form-group col-md-4 mb-0">
+                  <label class="studio-field-label">Comentarios</label>
+                  <input type="text" class="form-control form-control-sm studio-input" [(ngModel)]="aplicacion.comentario" placeholder="Observaciones del esquema" />
+                </div>
+              </div>
+            </div>
+          }
+        </section>
+
+        <!-- WORKSPACE SPLIT DE PERSPECTIVA FIJA: SIMULADOR (IZQ) + CONSTRUCTOR (DER) -->
+        <div class="designer-split-grid">
+          <!-- PANEL IZQUIERDO: SIMULADOR INTERACTIVO DE BARRA LATERAL EN VIVO -->
+          <aside class="simulator-sidebar-card" [class.sim-collapsed]="simuladorColapsado">
+            <div class="panel-card-header">
+              <div class="header-title-wrap">
+                <i class="fa fa-eye"></i>
+                <span>Simulador en Vivo</span>
+              </div>
+              <button
+                type="button"
+                class="mini-icon-btn"
+                (click)="simuladorColapsado = !simuladorColapsado"
+                [title]="simuladorColapsado ? 'Ver barra expandida' : 'Simular barra colapsada'">
+                <i class="fa" [ngClass]="simuladorColapsado ? 'fa-expand' : 'fa-compress'"></i>
+              </button>
+            </div>
+
+            <div class="simulator-viewport">
+              <div class="sim-brand-header">
+                <span class="sim-logo-dot">
+                  <span [data-feather]="'box'" [size]="15" [inner]="true"></span>
+                </span>
+                @if (!simuladorColapsado) {
+                  <span class="sim-brand-name">{{ aplicacion.nombre || 'Mi Aplicación' }}</span>
+                }
+              </div>
+
+              @if (!aplicacion.Rol.Menu || aplicacion.Rol.Menu.length === 0) {
+                <div class="sim-empty">
+                  <i class="fa fa-compass"></i>
+                  @if (!simuladorColapsado) {
+                    <p class="mb-0">Agrega módulos para previsualizar el menú aquí</p>
+                  }
+                </div>
+              } @else {
+                <div class="sim-nav-list">
+                  @for (menu of aplicacion.Rol.Menu; track $index; let mIdx = $index) {
+                    <div class="sim-nav-group">
+                      <button
+                        type="button"
+                        class="sim-nav-item"
+                        [class.active]="moduloSeleccionadoIdx === mIdx"
+                        [class.has-children]="menu.SubMenu && menu.SubMenu.length > 0"
+                        [title]="menu.nombre"
+                        (click)="enfocarModuloDesdeSimulador(mIdx)">
+                        <span class="sim-item-icon" [style.color]="$any(menu)._colorHex || '#8a99a8'">
+                          <span [data-feather]="menu.icono || 'layers'" [size]="16" [inner]="true"></span>
+                        </span>
+                        @if (!simuladorColapsado) {
+                          <span class="sim-item-label">{{ menu.nombre }}</span>
+                          @if (menu.SubMenu && menu.SubMenu.length > 0) {
+                            <i class="fa sim-chevron" [ngClass]="menu.isExpanded ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
+                          }
+                        }
+                      </button>
+
+                      @if (!simuladorColapsado && menu.isExpanded && menu.SubMenu && menu.SubMenu.length > 0) {
+                        <div class="sim-sub-list">
+                          @for (sub of menu.SubMenu; track $index) {
+                            <div class="sim-sub-item" [title]="sub.url">
+                              <span class="sim-sub-dot" [style.background-color]="$any(sub)._colorHex || '#8a99a8'"></span>
+                              <span class="sim-sub-label">{{ sub.nombre }}</span>
+                              @if (sub.Privilegios && sub.Privilegios.length > 0) {
+                                <span class="sim-sub-count">{{ sub.Privilegios.length }}</span>
+                              }
+                            </div>
+                          }
                         </div>
-                        <p class="text-muted font-weight-bold mb-0">Cargando esquemas de aplicaciones…</p>
-                      </div>
+                      }
                     </div>
                   }
+                </div>
+              }
+            </div>
+          </aside>
 
-                  <!-- Tabla ngx-datatable con Truncado / Short Cut Word -->
-                  <ngx-datatable [rows]="lstEsquemas" [rowHeight]="62" class="bootstrap core-bootstrap shadow-none"
-                    [columnMode]="ColumnMode.force" [headerHeight]="45" [footerHeight]="50"
-                    [scrollbarH]="true" [limit]="basicSelectedOptionCtrl.value" [count]="lstEsquemas.length"
-                    [class.loading]="isLoading" [loadingIndicator]="isLoading">
+          <!-- PANEL DERECHO: CONSTRUCTOR JERÁRQUICO DE MÓDULOS, SUBMENÚS Y ACCIONES -->
+          <main class="builder-workspace-card">
+            <div class="panel-card-header builder-header">
+              <div class="header-title-wrap">
+                <i class="fa fa-sitemap"></i>
+                <span>Constructor Jerárquico</span>
+                <span class="count-pill">{{ aplicacion.Rol.Menu?.length || 0 }}</span>
+              </div>
 
-                    <!-- Columna: ID y Aplicación -->
-                    <ngx-datatable-column name="APLICACIÓN / ID" prop="id" [width]="240">
-                      <ng-template ngx-datatable-header-template>
-                        <div class="d-flex align-items-center">
-                          <span [data-feather]="'box'" [size]="16" [inner]="true" style="color: #5b8fc9;"></span>
-                          <span class="ml-1 font-weight-bolder text-uppercase">Aplicación / ID</span>
-                        </div>
-                      </ng-template>
-                      <ng-template let-row="row" ngx-datatable-cell-template>
-                        <div class="d-flex align-items-center cell-truncate" style="max-width: 230px;">
-                          <div class="avatar-soft bg-light-primary mr-1 flex-shrink-0">
-                            <span [data-feather]="'box'" [size]="16" [inner]="true" class="text-primary"></span>
+              <div class="builder-header-actions">
+                <div class="builder-search-box">
+                  <i class="fa fa-search"></i>
+                  <input
+                    type="text"
+                    class="form-control form-control-sm"
+                    [(ngModel)]="filtroArbolTexto"
+                    placeholder="Buscar módulo, ruta o acción..." />
+                </div>
+
+                <button type="button" class="mini-icon-btn" (click)="expandirContraerTodo(true)" title="Expandir todo">
+                  <i class="fa fa-plus-square-o"></i>
+                </button>
+                <button type="button" class="mini-icon-btn" (click)="expandirContraerTodo(false)" title="Contraer todo">
+                  <i class="fa fa-minus-square-o"></i>
+                </button>
+
+                <button
+                  type="button"
+                  class="btn-studio btn-studio-primary btn-sm"
+                  (click)="abrirModalMenu(modalMenuTemplate)">
+                  <i class="fa fa-plus"></i> Nuevo Módulo
+                </button>
+              </div>
+            </div>
+
+            <div class="builder-scroll-body">
+              @if (!aplicacion.Rol.Menu || aplicacion.Rol.Menu.length === 0) {
+                <div class="builder-empty-state">
+                  <div class="empty-orb mb-2">
+                    <i class="fa fa-layers"></i>
+                  </div>
+                  <h5 class="font-weight-bold mb-50">Comienza diseñando tu menú</h5>
+                  <p class="text-muted small mb-2">
+                    Crea el primer módulo principal para estructurar submenús y permisos de acceso.
+                  </p>
+                  <button type="button" class="btn-studio btn-studio-primary" (click)="abrirModalMenu(modalMenuTemplate)">
+                    <i class="fa fa-plus"></i> Crear Primer Módulo
+                  </button>
+                </div>
+              } @else {
+                @for (menu of aplicacion.Rol.Menu; track $index; let mIdx = $index) {
+                  @if (coincideFiltroArbol(menu)) {
+                    <div class="module-node-card" [class.focused]="moduloSeleccionadoIdx === mIdx">
+                      <!-- NIVEL 1: MÓDULO PRINCIPAL -->
+                      <div class="module-node-header">
+                        <div class="node-left" (click)="menu.isExpanded = !menu.isExpanded; moduloSeleccionadoIdx = mIdx">
+                          @if (menu.SubMenu && menu.SubMenu.length > 0) {
+                            <button type="button" class="chevron-btn" [title]="menu.isExpanded ? 'Contraer' : 'Expandir'">
+                              <i class="fa" [ngClass]="menu.isExpanded ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
+                            </button>
+                          } @else {
+                            <span class="dot-spacer"></span>
+                          }
+
+                          <div
+                            class="node-icon-box"
+                            [style.background-color]="($any(menu)._colorHex || '#8a99a8') + '1f'"
+                            [style.color]="$any(menu)._colorHex || '#8a99a8'">
+                            <span [data-feather]="menu.icono || 'layers'" [size]="19" [inner]="true"></span>
                           </div>
-                          <div class="cell-truncate">
-                            <span class="font-weight-bold d-block text-primary cell-truncate" [title]="row.nombre || row.name || 'Sin Nombre'">
-                              {{ row.nombre || row.name || 'Sin Nombre' }}
-                            </span>
-                            <div class="d-flex align-items-center cell-truncate">
-                              <small class="text-muted font-monospace cell-truncate" [title]="row.id">{{ row.id }}</small>
-                              @if (row.version) {
-                                <span class="badge badge-light-secondary ml-1 py-0 px-50 flex-shrink-0" style="font-size: 10px;">v{{ row.version }}</span>
+
+                          <div class="node-info">
+                            <div class="node-title-row">
+                              <strong class="node-name">{{ menu.nombre }}</strong>
+                              <span class="type-pill" [class.type-collapsible]="menu.clase === 'collapsible'">
+                                {{ menu.clase === 'collapsible' ? 'Desplegable' : 'Enlace Directo' }}
+                              </span>
+                              <span class="count-sub-pill">{{ menu.SubMenu?.length || 0 }} submenús</span>
+                            </div>
+                            <div class="node-meta-row">
+                              <code class="route-pill">{{ menu.url }}</code>
+                              @if (menu.descripcion && menu.descripcion !== menu.nombre) {
+                                <span class="node-desc">{{ menu.descripcion }}</span>
                               }
                             </div>
                           </div>
                         </div>
-                      </ng-template>
-                    </ngx-datatable-column>
 
-                    <!-- Columna: URL Base -->
-                    <ngx-datatable-column name="URL ACCESO" prop="url" [width]="200">
-                      <ng-template ngx-datatable-header-template>
-                        <div class="d-flex align-items-center">
-                          <span [data-feather]="'link'" [size]="16" [inner]="true" style="color: #6ba88e;"></span>
-                          <span class="ml-1 font-weight-bolder text-uppercase">URL Base</span>
-                        </div>
-                      </ng-template>
-                      <ng-template let-row="row" ngx-datatable-cell-template>
-                        <div class="d-flex align-items-center cell-truncate" style="max-width: 190px;">
-                          <span [data-feather]="'globe'" [size]="14" [inner]="true" class="text-secondary mr-50 flex-shrink-0"></span>
-                          <span class="text-muted small cell-truncate" [title]="row.url || 'No especificada'">
-                            {{ row.url || 'N/A' }}
-                          </span>
-                        </div>
-                      </ng-template>
-                    </ngx-datatable-column>
-
-                    <!-- Columna: Módulos y Menús -->
-                    <ngx-datatable-column name="ESTRUCTURA" [width]="180">
-                      <ng-template ngx-datatable-header-template>
-                        <div class="d-flex align-items-center">
-                          <span [data-feather]="'layers'" [size]="16" [inner]="true" style="color: #d4a574;"></span>
-                          <span class="ml-1 font-weight-bolder text-uppercase">Estructura</span>
-                        </div>
-                      </ng-template>
-                      <ng-template let-row="row" ngx-datatable-cell-template>
-                        <div class="d-flex align-items-center cell-truncate" style="max-width: 170px;">
-                          <span class="badge badge-light-info mr-1 d-inline-flex align-items-center cell-truncate"
-                            [title]="(row.Rol?.Menu?.length || 0) + ' Módulos configurados'">
-                            <span [data-feather]="'folder'" [size]="12" [inner]="true" class="mr-25 flex-shrink-0"></span>
-                            {{ row.Rol?.Menu?.length || 0 }} Módulos
-                          </span>
-                        </div>
-                      </ng-template>
-                    </ngx-datatable-column>
-
-                    <!-- Columna: Autor y Comentario -->
-                    <ngx-datatable-column name="COMENTARIO / AUTOR" prop="comentario" [width]="220">
-                      <ng-template ngx-datatable-header-template>
-                        <div class="d-flex align-items-center">
-                          <span [data-feather]="'file-text'" [size]="16" [inner]="true" style="color: #9e9e9e;"></span>
-                          <span class="ml-1 font-weight-bolder text-uppercase">Comentario / Autor</span>
-                        </div>
-                      </ng-template>
-                      <ng-template let-row="row" ngx-datatable-cell-template>
-                        <div class="cell-truncate" style="max-width: 210px;">
-                          <span class="d-block cell-truncate small" [title]="row.comentario || ''">
-                            {{ row.comentario || 'Sin comentario' }}
-                          </span>
-                          <small class="text-muted font-italic cell-truncate d-block" [title]="row.autor || 'Code-Epic Technologies'">
-                            {{ row.autor || 'Code-Epic Technologies' }}
-                          </small>
-                        </div>
-                      </ng-template>
-                    </ngx-datatable-column>
-
-                    <!-- Columna: Acciones -->
-                    <ngx-datatable-column name="ACCIONES" [width]="180" [sortable]="false">
-                      <ng-template ngx-datatable-header-template>
-                        <div class="d-flex align-items-center justify-content-center">
-                          <span [data-feather]="'settings'" [size]="16" [inner]="true" style="color: #4fc3f7;"></span>
-                          <span class="ml-1 font-weight-bolder text-uppercase">Acciones</span>
-                        </div>
-                      </ng-template>
-                      <ng-template let-row="row" ngx-datatable-cell-template>
-                        <div class="d-flex align-items-center justify-content-center">
-                          <!-- Botón Editar / Cargar en Diseñador -->
-                          <button type="button" class="btn btn-icon btn-sm btn-light-primary mr-50"
-                            (click)="confirmarEditarEsquema(row)" title="Editar esquema" rippleEffect>
-                            <span [data-feather]="'edit-2'" [size]="14" [inner]="true"></span>
-                          </button>
-                          
-                          <!-- Botón Generar PDF -->
-                          <button type="button" class="btn btn-icon btn-sm btn-light-success mr-50"
-                            (click)="exportarPDF(row)" title="Exportar Documentación PDF" rippleEffect>
-                            <span [data-feather]="'file-text'" [size]="14" [inner]="true"></span>
-                          </button>
-
-                          <!-- Botón Ver JSON -->
-                          <button type="button" class="btn btn-icon btn-sm btn-light-secondary"
-                            (click)="seleccionarEsquema(row); selTab(3)" title="Ver en Editor JSON" rippleEffect>
-                            <span [data-feather]="'code'" [size]="14" [inner]="true"></span>
-                          </button>
-                        </div>
-                      </ng-template>
-                    </ngx-datatable-column>
-                  </ngx-datatable>
-                </div>
-              </ng-template>
-            </li>
-
-            <!-- Tab 2: Diseñador & Editor de Menú -->
-            <li [ngbNavItem]="2">
-              <a ngbNavLink class="d-flex align-items-center py-1 px-3">
-                <span [data-feather]="'sliders'" [inner]="true" class="mr-1"></span>
-                <span class="font-weight-bold">Diseñador de Menús</span>
-              </a>
-              <ng-template ngbNavContent>
-                <div class="col-md-12 mt-2">
-                  
-                  <!-- Tarjeta 1: Configuración de Cabecera de la Aplicación -->
-                  <div class="card card-app-header border-0 shadow-sm p-3 mb-4 rounded-lg">
-                    <div class="d-flex justify-content-between align-items-center flex-wrap mb-3 pb-2 border-bottom">
-                      <div class="d-flex align-items-center">
-                        <div class="app-avatar-banner mr-2">
-                          <span [data-feather]="'box'" [size]="24" [inner]="true" class="text-primary"></span>
-                        </div>
-                        <div>
-                          <h4 class="mb-0 font-weight-bolder text-dark">
-                            {{ aplicacion.nombre ? aplicacion.nombre : 'Nueva Aplicación' }}
-                          </h4>
-                          <div class="d-flex align-items-center flex-wrap mt-25">
-                            <span class="badge badge-light-primary mr-1 font-monospace">
-                              {{ aplicacion.id ? aplicacion.id : 'ID pendiente' }}
-                            </span>
-                            <span class="badge badge-light-secondary mr-1">
-                              v{{ aplicacion.version || '1.0.0' }}
-                            </span>
-                            <span class="text-muted small">
-                              {{ aplicacion.autor || 'Code-Epic Technologies' }}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <!-- Botones de Acción Principales (Tonalidades Pasteles Variadas Mate) -->
-                      <div class="d-flex align-items-center flex-wrap mt-2 mt-md-0">
-                        <!-- Guardar / Editar Esquema -->
-                        <button type="button" class="btn btn-pastel-guardar mr-1" (click)="ok(2)" [disabled]="isLoading">
-                          Guardar
-                        </button>
-
-                        <!-- Generar PDF -->
-                        <button type="button" class="btn btn-pastel-pdf mr-1" (click)="exportarPDF()">
-                          Generar PDF
-                        </button>
-
-                        <!-- Limpiar / Cancelar -->
-                        <button type="button" class="btn btn-pastel-cancelar" (click)="limpiarFormulario()">
-                          Cancelar
-                        </button>
-                      </div>
-                    </div>
-
-                    <!-- Campos del Objeto Básico -->
-                    <div class="row">
-                      <div class="form-group col-md-3">
-                        <label class="form-label-minimal">ID Único (Clave de Aplicación) *</label>
-                        <input type="text" class="form-control form-control-sm" [(ngModel)]="aplicacion.id"
-                          placeholder="Ej: App.Consola">
-                      </div>
-
-                      <div class="form-group col-md-3">
-                        <label class="form-label-minimal">Nombre Comercial *</label>
-                        <input type="text" class="form-control form-control-sm" [(ngModel)]="aplicacion.nombre"
-                          placeholder="Ej: Aplicacion (Consola)">
-                      </div>
-
-                      <div class="form-group col-md-4">
-                        <label class="form-label-minimal">Endpoint / URL Base</label>
-                        <input type="text" class="form-control form-control-sm" [(ngModel)]="aplicacion.url"
-                          placeholder="Ej: http://localhost/consola">
-                      </div>
-
-                      <div class="form-group col-md-2">
-                        <label class="form-label-minimal">Versión</label>
-                        <input type="text" class="form-control form-control-sm" [(ngModel)]="aplicacion.version"
-                          placeholder="Ej: 2.0.0">
-                      </div>
-
-                      <div class="form-group col-md-4">
-                        <label class="form-label-minimal">Autor / Fabricante</label>
-                        <input type="text" class="form-control form-control-sm" [(ngModel)]="aplicacion.autor"
-                          placeholder="Ej: Code-Epic Technologies">
-                      </div>
-
-                      <div class="form-group col-md-4">
-                        <label class="form-label-minimal">Rol del Sistema</label>
-                        <input type="text" class="form-control form-control-sm" [(ngModel)]="aplicacion.Rol.descripcion"
-                          placeholder="Ej: Consola Sistema">
-                      </div>
-
-                      <div class="form-group col-md-4">
-                        <label class="form-label-minimal">Comentarios u Observaciones</label>
-                        <input type="text" class="form-control form-control-sm" [(ngModel)]="aplicacion.comentario"
-                          placeholder="Ej: Consola Sistema Principal">
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Barra de Herramientas del Árbol de Menús -->
-                  <div class="d-flex justify-content-between align-items-center mb-3 px-1">
-                    <div>
-                      <h5 class="mb-0 font-weight-bolder text-dark d-flex align-items-center">
-                        <span [data-feather]="'layers'" [size]="18" [inner]="true" class="mr-1 text-primary"></span>
-                        Árbol de Módulos, Submenús y Acciones
-                      </h5>
-                      <small class="text-muted">
-                        Administre la estructura jerárquica con navegación asistida y llamadas a funciones.
-                      </small>
-                    </div>
-
-                    <!-- Botón Nuevo Módulo (Pastel Azul Acero / Denim Mate) -->
-                    <button type="button" class="btn btn-pastel-nuevo-modulo" (click)="abrirModalMenu(modalMenuTemplate)">
-                      Nuevo Módulo
-                    </button>
-                  </div>
-
-                  <!-- Árbol Jerárquico Visual -->
-                  @if (!aplicacion.Rol.Menu || aplicacion.Rol.Menu.length === 0) {
-                    <div class="text-center py-5 border rounded-lg bg-white shadow-xs">
-                      <div class="empty-tree-icon mb-2">
-                        <span [data-feather]="'inbox'" [size]="40" [inner]="true" class="text-muted"></span>
-                      </div>
-                      <h6 class="font-weight-bold text-dark">No hay módulos configurados en este esquema</h6>
-                      <p class="small text-muted mb-3">Comience creando el primer módulo para organizar las secciones de su aplicación.</p>
-                      <button type="button" class="btn btn-pastel-nuevo-modulo" (click)="abrirModalMenu(modalMenuTemplate)">
-                        Crear Primer Módulo
-                      </button>
-                    </div>
-                  }
-
-                  <div class="menu-tree-container">
-                    @for (menu of aplicacion.Rol.Menu; track $index; let mIdx = $index) {
-                      <div class="module-card mb-3 shadow-xs rounded-lg">
-                        
-                        <!-- Cabecera Nivel 1: Módulo Principal -->
-                        <div class="module-header p-2 d-flex justify-content-between align-items-center flex-wrap">
-                          <div class="d-flex align-items-center flex-grow-1 cursor-pointer"
-                            (click)="menu.isExpanded = !menu.isExpanded">
-                            
-                            <!-- Toggle Chevron: Solo si tiene submenús para no desplegar vacíos al inicio -->
-                            @if (menu.SubMenu && menu.SubMenu.length > 0) {
-                              <button type="button" class="btn-toggle-chevron mr-2"
-                                [title]="menu.isExpanded ? 'Contraer submenús' : 'Desplegar submenús'">
-                                <span [data-feather]="menu.isExpanded ? 'chevron-down' : 'chevron-right'" [size]="16" [inner]="true"></span>
-                              </button>
-                            } @else {
-                              <span class="tree-bullet-placeholder mr-2" title="Módulo simple sin submenús">
-                                <span class="bullet-dot"></span>
-                              </span>
-                            }
-
-                            <!-- Avatar de Ícono de Módulo -->
-                            <div class="module-avatar-icon mr-2">
-                              <span [data-feather]="sanitizarIcono(menu.icono, 'layers')" [size]="22" [inner]="true"></span>
-                            </div>
-
-                            <!-- Información Principal del Módulo -->
-                            <div>
-                              <div class="d-flex align-items-center flex-wrap">
-                                <span class="font-weight-bold text-dark h6 mb-0 mr-1">{{ menu.nombre }}</span>
-                                
-                                <!-- Chip de Tipo con Símbolo (▾ o ●) -->
-                                @if (menu.clase === 'collapsible') {
-                                  <span class="chip-type chip-type-collapsible mr-1" title="Módulo desplegable con submenús">
-                                    <span [data-feather]="'folder'" [size]="11" [inner]="true" class="mr-25"></span>
-                                    ▾ Desplegable
-                                  </span>
-                                } @else {
-                                  <span class="chip-type chip-type-item mr-1" title="Enlace directo sin submenús">
-                                    <span [data-feather]="'link'" [size]="11" [inner]="true" class="mr-25"></span>
-                                    ● Directo
-                                  </span>
-                                }
-
-                                <!-- Chip Contador de Submenús -->
-                                <span class="chip-counter mr-1" title="Cantidad de submenús dentro de este módulo">
-                                  {{ menu.SubMenu?.length || 0 }} submenús
-                                </span>
-
-                                <!-- Chip de Color si está definido -->
-                                @if (menu.color) {
-                                  <span class="chip-color-dot mr-1" title="Color de insignia">
-                                    <span class="color-dot-indicator" [style.background-color]="obtenerHexColor(menu.color)"></span>
-                                    {{ obtenerNombreColor(menu.color) }}
-                                  </span>
-                                }
-                              </div>
-
-                              <div class="d-flex align-items-center mt-25">
-                                <span class="chip-route-code mr-1">
-                                  <span [data-feather]="'link-2'" [size]="11" [inner]="true" class="mr-25 text-muted"></span>
-                                  {{ menu.url }}
-                                </span>
-                                @if (menu.descripcion && menu.descripcion !== menu.nombre) {
-                                  <small class="text-muted text-truncate">{{ menu.descripcion }}</small>
-                                }
-                              </div>
-                            </div>
-                          </div>
-
-                          <!-- Toolbar de Acciones del Módulo (Inspirado en Iconos Suficientes con Tonalidad Mate) -->
-                          <div class="d-flex align-items-center mt-1 mt-md-0">
-                            <!-- Mini Stepper de Reordenación -->
-                            <div class="reorder-stepper mr-2">
-                              <button type="button" class="btn-stepper" [disabled]="mIdx === 0"
-                                (click)="moverMenu(mIdx, 'arriba')" title="Mover módulo arriba">
-                                <span [data-feather]="'chevron-up'" [size]="14" [inner]="true"></span>
-                              </button>
-                              <button type="button" class="btn-stepper" [disabled]="mIdx === aplicacion.Rol.Menu.length - 1"
-                                (click)="moverMenu(mIdx, 'abajo')" title="Mover módulo abajo">
-                                <span [data-feather]="'chevron-down'" [size]="14" [inner]="true"></span>
-                              </button>
-                            </div>
-
-                            <!-- Botón "+ SubMenú" (Icono Suficiente Mate Verde) -->
-                            <button type="button" class="btn btn-tree-icon btn-matte-green mr-1"
-                              (click)="abrirModalSubMenu(modalSubMenuTemplate, mIdx)"
-                              title="Agregar SubMenú a este Módulo">
-                              <span [data-feather]="'plus'" [size]="16" [inner]="true"></span>
+                        <div class="node-actions">
+                          <div class="order-group">
+                            <button type="button" class="mini-icon-btn" [disabled]="mIdx === 0" (click)="moverMenu(mIdx, 'arriba')" title="Subir">
+                              <i class="fa fa-chevron-up"></i>
                             </button>
-
-                            <!-- Botón Modificar (Icono Suficiente Mate Ocre) -->
-                            <button type="button" class="btn btn-tree-icon btn-matte-ochre mr-1"
-                              (click)="abrirModalMenu(modalMenuTemplate, mIdx)"
-                              title="Modificar Módulo">
-                              <span [data-feather]="'edit-2'" [size]="15" [inner]="true"></span>
-                            </button>
-
-                            <!-- Botón Eliminar (Icono Suficiente Mate Arcilla) -->
-                            <button type="button" class="btn btn-tree-icon btn-matte-clay"
-                              (click)="eliminarMenu(mIdx)"
-                              title="Eliminar Módulo">
-                              <span [data-feather]="'trash-2'" [size]="15" [inner]="true"></span>
+                            <button type="button" class="mini-icon-btn" [disabled]="mIdx === aplicacion.Rol.Menu.length - 1" (click)="moverMenu(mIdx, 'abajo')" title="Bajar">
+                              <i class="fa fa-chevron-down"></i>
                             </button>
                           </div>
+
+                          <button type="button" class="mini-icon-btn btn-mint" (click)="abrirModalSubMenu(modalSubMenuTemplate, mIdx)" title="Agregar SubMenú">
+                            <i class="fa fa-plus"></i>
+                          </button>
+                          <button type="button" class="mini-icon-btn btn-amber" (click)="abrirModalMenu(modalMenuTemplate, mIdx)" title="Editar Módulo">
+                            <i class="fa fa-pencil"></i>
+                          </button>
+                          <button type="button" class="mini-icon-btn btn-rose" (click)="eliminarMenu(mIdx)" title="Eliminar Módulo">
+                            <i class="fa fa-trash-o"></i>
+                          </button>
                         </div>
+                      </div>
 
-                        <!-- Cuerpo Nivel 1: Lista de Submenús (Solo si está expandido y tiene submenús) -->
-                        @if (menu.isExpanded && menu.SubMenu && menu.SubMenu.length > 0) {
-                          <div class="module-body p-3 bg-white">
-                            @if (!menu.SubMenu || menu.SubMenu.length === 0) {
-                              <div class="empty-submenu-state p-3 text-center border rounded-lg bg-light-soft">
-                                <span [data-feather]="'folder-plus'" [size]="28" [inner]="true" class="text-muted mb-1"></span>
-                                <h6 class="text-muted font-weight-500 mb-1">Este módulo no tiene submenús aún</h6>
-                                <p class="small text-muted mb-2">Haga clic en "+ SubMenú" para agregar páginas y opciones bajo este módulo.</p>
-                                <button type="button" class="btn btn-pastel-primary"
-                                  (click)="abrirModalSubMenu(modalSubMenuTemplate, mIdx)"
-                                  style="background-color: #5b8fc9; color: #ffffff !important; min-width: 140px;">
-                                  Agregar SubMenú
-                                </button>
-                              </div>
-                            }
+                      <!-- NIVEL 2: SUBMENÚS -->
+                      @if (menu.isExpanded && menu.SubMenu && menu.SubMenu.length > 0) {
+                        <div class="submenu-children-wrap">
+                          @for (sub of menu.SubMenu; track $index; let sIdx = $index) {
+                            <div class="submenu-node-card">
+                              <div class="submenu-node-header">
+                                <div class="node-left" (click)="sub.isExpanded = !sub.isExpanded">
+                                  @if (sub.Privilegios && sub.Privilegios.length > 0) {
+                                    <button type="button" class="chevron-btn sm">
+                                      <i class="fa" [ngClass]="sub.isExpanded ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
+                                    </button>
+                                  } @else {
+                                    <span class="dot-spacer sm"></span>
+                                  }
 
-                            @for (sub of menu.SubMenu; track $index; let sIdx = $index) {
-                              <div class="submenu-card mb-2 rounded-lg">
-                                
-                                <!-- Cabecera Nivel 2: SubMenú -->
-                                <div class="submenu-header p-2 d-flex justify-content-between align-items-center flex-wrap">
-                                  <div class="d-flex align-items-center flex-grow-1 cursor-pointer"
-                                    (click)="sub.isExpanded = !sub.isExpanded">
-                                    
-                                    <!-- Toggle Chevron solo si tiene acciones para no desplegar vacío -->
-                                    @if (sub.Privilegios && sub.Privilegios.length > 0) {
-                                      <button type="button" class="btn-toggle-chevron-sm mr-2"
-                                        [title]="sub.isExpanded ? 'Contraer acciones' : 'Ver acciones'">
-                                        <span [data-feather]="sub.isExpanded ? 'chevron-down' : 'chevron-right'" [size]="14" [inner]="true"></span>
-                                      </button>
-                                    } @else {
-                                      <span class="tree-bullet-placeholder mr-2" style="width: 26px; height: 26px;" title="Submenú sin acciones secundarias">
-                                        <span class="bullet-dot" style="width: 5px; height: 5px;"></span>
-                                      </span>
-                                    }
-
-                                    <!-- Avatar de Ícono de Submenú -->
-                                    <div class="submenu-avatar-icon mr-2">
-                                      <span [data-feather]="sanitizarIcono(sub.icono, 'layout')" [size]="18" [inner]="true"></span>
-                                    </div>
-
-                                    <!-- Datos del SubMenú -->
-                                    <div>
-                                      <div class="d-flex align-items-center flex-wrap">
-                                        <span class="font-weight-bold text-dark mb-0 mr-1">{{ sub.nombre }}</span>
-                                        
-                                        <!-- Insignia de Color -->
-                                        @if (sub.color) {
-                                          <span class="badge-swatch mr-1">
-                                            <span class="color-dot-indicator" [style.background-color]="obtenerHexColor(sub.color)"></span>
-                                            {{ obtenerNombreColor(sub.color) }}
-                                          </span>
-                                        }
-
-                                        <!-- Insignia de conteo de acciones -->
-                                        <span class="chip-counter-actions mr-1">
-                                          ⚡ {{ sub.Privilegios?.length || 0 }} acciones
-                                        </span>
-                                      </div>
-
-                                      <div class="d-flex align-items-center flex-wrap mt-25">
-                                        <span class="chip-route-code mr-1">
-                                          <span [data-feather]="'corner-down-right'" [size]="10" [inner]="true" class="mr-25 text-muted"></span>
-                                          {{ sub.url }}
-                                        </span>
-                                        @if (sub.accion) {
-                                          <span class="chip-js-action">
-                                            <span [data-feather]="'play'" [size]="9" [inner]="true" class="mr-25"></span>
-                                            {{ sub.accion }}
-                                          </span>
-                                        }
-                                      </div>
-                                    </div>
+                                  <div
+                                    class="node-icon-box sm"
+                                    [style.background-color]="($any(sub)._colorHex || '#8a99a8') + '1f'"
+                                    [style.color]="$any(sub)._colorHex || '#8a99a8'">
+                                    <span [data-feather]="sub.icono || 'layout'" [size]="15" [inner]="true"></span>
                                   </div>
 
-                                  <!-- Toolbar de Acciones del SubMenú (Iconos Suficientes Mate) -->
-                                  <div class="d-flex align-items-center mt-1 mt-md-0">
-                                    <!-- Mini Stepper de Reordenación -->
-                                    <div class="reorder-stepper mr-2">
-                                      <button type="button" class="btn-stepper" [disabled]="sIdx === 0"
-                                        (click)="moverSubMenu(mIdx, sIdx, 'arriba')" title="Mover submenú arriba">
-                                        <span [data-feather]="'chevron-up'" [size]="13" [inner]="true"></span>
-                                      </button>
-                                      <button type="button" class="btn-stepper" [disabled]="sIdx === menu.SubMenu.length - 1"
-                                        (click)="moverSubMenu(mIdx, sIdx, 'abajo')" title="Mover submenú abajo">
-                                        <span [data-feather]="'chevron-down'" [size]="13" [inner]="true"></span>
-                                      </button>
-                                    </div>
-
-                                    <!-- Botón "+ Acción" (Icono Suficiente Mate Azul) -->
-                                    <button type="button" class="btn btn-tree-icon-sm btn-matte-blue mr-1"
-                                      (click)="abrirModalPrivilegio(modalPrivilegioTemplate, mIdx, sIdx)"
-                                      title="Añadir Acción / Permiso">
-                                      <span [data-feather]="'plus'" [size]="14" [inner]="true"></span>
-                                    </button>
-
-                                    <!-- Botón Modificar (Icono Suficiente Mate Ocre) -->
-                                    <button type="button" class="btn btn-tree-icon-sm btn-matte-ochre mr-1"
-                                      (click)="abrirModalSubMenu(modalSubMenuTemplate, mIdx, sIdx)"
-                                      title="Modificar SubMenú">
-                                      <span [data-feather]="'edit-2'" [size]="14" [inner]="true"></span>
-                                    </button>
-
-                                    <!-- Botón Eliminar (Icono Suficiente Mate Arcilla) -->
-                                    <button type="button" class="btn btn-tree-icon-sm btn-matte-clay"
-                                      (click)="eliminarSubMenu(mIdx, sIdx)"
-                                      title="Eliminar SubMenú">
-                                      <span [data-feather]="'trash-2'" [size]="14" [inner]="true"></span>
-                                    </button>
-                                  </div>
-                                </div>
-
-                                <!-- Cuerpo Nivel 3: Privilegios / Acciones (Solo visible cuando se expande y tiene acciones) -->
-                                @if (sub.isExpanded && sub.Privilegios && sub.Privilegios.length > 0) {
-                                  <div class="privileges-panel p-2">
-                                    <div class="d-flex justify-content-between align-items-center mb-2 px-1">
-                                      <span class="small font-weight-bold text-muted text-uppercase d-flex align-items-center">
-                                        <span [data-feather]="'shield'" [size]="14" [inner]="true" class="mr-50 text-primary"></span>
-                                        Matriz de Métodos & Permisos
+                                  <div class="node-info">
+                                    <div class="node-title-row">
+                                      <strong class="node-name sm">{{ sub.nombre }}</strong>
+                                      <span class="action-count-pill">
+                                        <i class="fa fa-bolt"></i> {{ sub.Privilegios?.length || 0 }} acciones
                                       </span>
-                                      
-                                      <button type="button" class="btn btn-tree-icon-xs btn-matte-blue"
-                                        (click)="abrirModalPrivilegio(modalPrivilegioTemplate, mIdx, sIdx)"
-                                        title="Añadir Acción / Permiso">
-                                        <span [data-feather]="'plus'" [size]="13" [inner]="true"></span>
-                                      </button>
                                     </div>
-
-                                    <div class="action-tiles-list">
-                                      @for (priv of sub.Privilegios; track $index; let pIdx = $index) {
-                                        <div class="action-tile-row d-flex justify-content-between align-items-center p-2 mb-1 bg-white rounded border">
-                                          <div class="d-flex align-items-center flex-wrap">
-                                            <!-- Insignia del Método -->
-                                            <span class="badge-method-pill mr-2" [ngClass]="{
-                                              'method-green': priv.metodo === 'agregar' || priv.metodo === 'nuevaFuncion' || priv.metodo === 'nuevaApi',
-                                              'method-blue': priv.metodo === 'editar' || priv.metodo === 'salvar',
-                                              'method-red': priv.metodo === 'eliminar' || priv.metodo === 'EliminarUsuario',
-                                              'method-purple': priv.metodo === 'escanear' || priv.metodo === 'importar' || priv.metodo === 'exportar' || priv.metodo === 'imprimir'
-                                            }">
-                                              ● {{ priv.metodo }}
-                                            </span>
-
-                                            <!-- Descripción de la Acción -->
-                                            <span class="font-weight-600 text-dark mr-2">{{ priv.descripcion }}</span>
-
-                                            <!-- Invocación de Función JS -->
-                                            <span class="chip-js-code mr-2 font-monospace">
-                                              <span [data-feather]="'terminal'" [size]="10" [inner]="true" class="mr-25 text-muted"></span>
-                                              {{ priv.accion }}
-                                            </span>
-
-                                            <!-- Directivas -->
-                                            @if (priv.directivas) {
-                                              <span class="badge badge-light-secondary font-monospace mr-1">
-                                                {{ priv.directivas }}
-                                              </span>
-                                            }
-                                          </div>
-
-                                          <div class="d-flex align-items-center">
-                                            <!-- Modificar Acción (edit-2) -->
-                                            <button type="button" class="btn btn-tree-icon-xs btn-matte-ochre mr-1"
-                                              (click)="abrirModalPrivilegio(modalPrivilegioTemplate, mIdx, sIdx, pIdx)"
-                                              title="Modificar Acción">
-                                              <span [data-feather]="'edit-2'" [size]="13" [inner]="true"></span>
-                                            </button>
-
-                                            <!-- Eliminar Acción -->
-                                            <button type="button" class="btn btn-tree-icon-xs btn-matte-clay"
-                                              (click)="eliminarPrivilegio(mIdx, sIdx, pIdx)"
-                                              title="Eliminar Acción">
-                                              <span [data-feather]="'trash-2'" [size]="13" [inner]="true"></span>
-                                            </button>
-                                          </div>
-                                        </div>
+                                    <div class="node-meta-row">
+                                      <code class="route-pill">{{ sub.url }}</code>
+                                      @if (sub.accion) {
+                                        <code class="js-pill">{{ sub.accion }}</code>
                                       }
                                     </div>
                                   </div>
-                                }
+                                </div>
+
+                                <div class="node-actions">
+                                  <div class="order-group">
+                                    <button type="button" class="mini-icon-btn sm" [disabled]="sIdx === 0" (click)="moverSubMenu(mIdx, sIdx, 'arriba')" title="Subir">
+                                      <i class="fa fa-chevron-up"></i>
+                                    </button>
+                                    <button type="button" class="mini-icon-btn sm" [disabled]="sIdx === menu.SubMenu.length - 1" (click)="moverSubMenu(mIdx, sIdx, 'abajo')" title="Bajar">
+                                      <i class="fa fa-chevron-down"></i>
+                                    </button>
+                                  </div>
+
+                                  <button type="button" class="mini-icon-btn sm btn-lavender" (click)="abrirModalPrivilegio(modalPrivilegioTemplate, mIdx, sIdx)" title="Agregar Acción / Permiso">
+                                    <i class="fa fa-plus"></i>
+                                  </button>
+                                  <button type="button" class="mini-icon-btn sm btn-amber" (click)="abrirModalSubMenu(modalSubMenuTemplate, mIdx, sIdx)" title="Editar SubMenú">
+                                    <i class="fa fa-pencil"></i>
+                                  </button>
+                                  <button type="button" class="mini-icon-btn sm btn-rose" (click)="eliminarSubMenu(mIdx, sIdx)" title="Eliminar SubMenú">
+                                    <i class="fa fa-trash-o"></i>
+                                  </button>
+                                </div>
                               </div>
-                            }
-                          </div>
-                        }
-                      </div>
-                    }
-                  </div>
-                </div>
-              </ng-template>
-            </li>
 
-            <!-- Tab 3: Editor / Visor JSON en Vivo -->
-            <li [ngbNavItem]="3">
-              <a ngbNavLink class="d-flex align-items-center py-1 px-3">
-                <span [data-feather]="'code'" [inner]="true" class="mr-1"></span>
-                <span class="font-weight-bold">Editor / Visor JSON</span>
-              </a>
-              <ng-template ngbNavContent>
-                <div class="col-md-12 mt-2">
-                  <div class="card border-0 shadow-sm p-3 bg-light-soft rounded-lg">
-                    <div class="d-flex justify-content-between align-items-center flex-wrap mb-2">
-                      <div>
-                        <h5 class="mb-0 font-weight-bold text-dark d-flex align-items-center">
-                          <span [data-feather]="'code'" [size]="18" [inner]="true" class="mr-1 text-primary"></span>
-                          Documento JSON de MongoDB (SYS_SCHEMA)
-                        </h5>
-                        <small class="text-muted">
-                          Estructura en tiempo real lista para persistencia con upsert: true. Puede editarlo directamente y aplicarlo.
-                        </small>
-                      </div>
+                              <!-- NIVEL 3: PRIVILEGIOS / ACCIONES -->
+                              @if (sub.isExpanded && sub.Privilegios && sub.Privilegios.length > 0) {
+                                <div class="privileges-list-wrap">
+                                  @for (priv of sub.Privilegios; track $index; let pIdx = $index) {
+                                    <div class="privilege-chip-row">
+                                      <div class="priv-left">
+                                        <span class="method-pill" [ngClass]="{
+                                          'm-green': priv.metodo === 'agregar' || priv.metodo === 'nuevaFuncion' || priv.metodo === 'nuevaApi',
+                                          'm-blue': priv.metodo === 'editar' || priv.metodo === 'salvar',
+                                          'm-red': priv.metodo === 'eliminar' || priv.metodo === 'EliminarUsuario',
+                                          'm-purple': priv.metodo === 'escanear' || priv.metodo === 'importar' || priv.metodo === 'exportar' || priv.metodo === 'imprimir'
+                                        }">
+                                          {{ priv.metodo }}
+                                        </span>
+                                        <span class="priv-desc">{{ priv.descripcion }}</span>
+                                        <code class="js-pill">{{ priv.accion }}</code>
+                                        @if (priv.directivas) {
+                                          <span class="directive-pill">{{ priv.directivas }}</span>
+                                        }
+                                      </div>
 
-                      <div class="d-flex align-items-center mt-1 mt-md-0">
-                        <!-- Botones Tonalidades Pasteles Variadas Mate - Solo Texto -->
-                        <button type="button" class="btn btn-pastel-copiar-json mr-1" (click)="copiarJSON()">
-                          Copiar JSON
-                        </button>
-
-                        <button type="button" class="btn btn-pastel-descargar-json mr-1" (click)="descargarJSON()">
-                          Descargar JSON
-                        </button>
-
-                        <button type="button" class="btn btn-pastel-aplicar-cambios" (click)="aplicarJSONDesdeEditor()">
-                          Aplicar Cambios
-                        </button>
-                      </div>
+                                      <div class="priv-actions">
+                                        <button type="button" class="mini-icon-btn xs btn-amber" (click)="abrirModalPrivilegio(modalPrivilegioTemplate, mIdx, sIdx, pIdx)" title="Editar Acción">
+                                          <i class="fa fa-pencil"></i>
+                                        </button>
+                                        <button type="button" class="mini-icon-btn xs btn-rose" (click)="eliminarPrivilegio(mIdx, sIdx, pIdx)" title="Eliminar Acción">
+                                          <i class="fa fa-trash-o"></i>
+                                        </button>
+                                      </div>
+                                    </div>
+                                  }
+                                </div>
+                              }
+                            </div>
+                          }
+                        </div>
+                      }
                     </div>
-
-                    <div class="form-group mb-0">
-                      <textarea class="form-control font-monospace p-3 json-editor-area" rows="22"
-                        [(ngModel)]="jsonEditorText" spellcheck="false"></textarea>
-                    </div>
-                  </div>
-                </div>
-              </ng-template>
-            </li>
-
-          </ul>
-
-          <!-- Contenedor del Outlet de Tabs -->
-          <div [ngbNavOutlet]="navWithIcons" class="mt-1"></div>
-
+                  }
+                }
+              }
+            </div>
+          </main>
         </div>
       </div>
-    </section>
+    }
+
+    <!-- ===================================================================== -->
+    <!-- SECCIÓN 3: EDITOR / VISOR JSON EN VIVO (CODEMIRROR)                   -->
+    <!-- ===================================================================== -->
+    @if (active === 3) {
+      <div class="studio-section-shell animate-fade-in">
+        <div class="json-studio-card">
+          <div class="json-studio-header">
+            <div>
+              <div class="d-flex align-items-center flex-wrap" style="gap: 0.5rem;">
+                <h5 class="mb-0 font-weight-bold">Documento JSON MongoDB (SYS_SCHEMA)</h5>
+                <span class="json-status-pill" [class.valid]="jsonValido" [class.invalid]="!jsonValido">
+                  <i class="fa" [ngClass]="jsonValido ? 'fa-check-circle' : 'fa-exclamation-triangle'"></i>
+                  {{ jsonValido ? 'JSON Válido' : 'Error de Sintaxis' }}
+                </span>
+                <span class="count-pill">{{ jsonLineCount }} líneas</span>
+              </div>
+              @if (!jsonValido && jsonErrorMsg) {
+                <small class="text-danger d-block mt-25">{{ jsonErrorMsg }}</small>
+              } @else {
+                <small class="text-muted">Estructura en tiempo real lista para persistir con upsert: true.</small>
+              }
+            </div>
+
+            <div class="json-studio-actions">
+              <button type="button" class="btn-studio btn-studio-soft btn-sm" (click)="formatearJSON()">
+                <i class="fa fa-magic"></i> Formatear
+              </button>
+              <button type="button" class="btn-studio btn-studio-soft btn-sm" (click)="copiarJSON()">
+                <i class="fa fa-copy"></i> Copiar
+              </button>
+              <button type="button" class="btn-studio btn-studio-mint btn-sm" (click)="descargarJSON()">
+                <i class="fa fa-download"></i> Descargar
+              </button>
+              <button
+                type="button"
+                class="btn-studio btn-studio-primary btn-sm"
+                (click)="aplicarJSONDesdeEditor()"
+                [disabled]="!jsonValido">
+                <i class="fa fa-check"></i> Aplicar al Diseñador
+              </button>
+            </div>
+          </div>
+
+          <div class="json-codemirror-wrap">
+            <ngx-codemirror
+              [ngModel]="jsonEditorText"
+              (ngModelChange)="onJsonEditorChange($event)"
+              [options]="codeMirrorJsonOptions">
+            </ngx-codemirror>
+          </div>
+        </div>
+      </div>
+    }
   </div>
 </div>
 
-<!-- ============================================================================ -->
-<!-- MODALES ASISTIDOS (ESTILO fondo-modal size="xl" CON BOTÓN CERRAR SIN CORTES) -->
-<!-- ============================================================================ -->
+<!-- ========================================================================= -->
+<!-- MODALES MODERNIZADOS SANDRA PASTEL MATTE                                  -->
+<!-- ========================================================================= -->
 
 <!-- Modal: Módulo Principal (Nivel 1) -->
 <ng-template #modalMenuTemplate let-modal>
-  <div class="modal-header-custom d-flex justify-content-between align-items-center p-3 border-bottom bg-white">
-    <div class="d-flex align-items-center">
-      <div class="modal-icon-badge mr-2">
-        <span [data-feather]="'layers'" [size]="20" [inner]="true" class="text-primary"></span>
+  <div class="studio-modal-header">
+    <div class="modal-title-group">
+      <div class="modal-orb">
+        <span [data-feather]="'layers'" [size]="19" [inner]="true"></span>
       </div>
       <div>
-        <h5 class="modal-title font-weight-bolder mb-0 text-dark">{{ modalTitulo }}</h5>
-        <small class="text-muted">Configure las propiedades generales de la sección o módulo principal</small>
+        <h5 class="modal-title mb-0">{{ modalTitulo }}</h5>
+        <small class="text-muted">Define identidad, ruta, comportamiento y estilo visual del módulo</small>
       </div>
     </div>
-    <!-- Botón de Cerrar que NUNCA se corta -->
-    <button type="button" class="btn-close-modal" (click)="modal.dismiss()" aria-label="Cerrar" title="Cerrar">
-      <span [data-feather]="'x'" [size]="20" [inner]="true"></span>
+    <button type="button" class="close-modal-btn" (click)="modal.dismiss()" aria-label="Cerrar">
+      <i class="fa fa-times"></i>
     </button>
   </div>
 
-  <div class="modal-body p-3 bg-white">
+  <div class="studio-modal-body">
     <div class="row">
-      <!-- Columna Izquierda: Datos y Rutas -->
       <div class="col-md-7 border-right">
-        <h6 class="font-weight-bolder text-primary mb-2 d-flex align-items-center">
-          <span [data-feather]="'file-text'" [size]="15" [inner]="true" class="mr-50"></span>
-          Información y Rutas del Módulo
-        </h6>
-
+        <h6 class="modal-section-title">Información y Rutas del Módulo</h6>
         <div class="row">
           <div class="form-group col-md-6">
-            <label class="form-label-minimal">Nombre del Módulo *</label>
-            <input type="text" class="form-control" [(ngModel)]="tempMenu.nombre" placeholder="Ej: Redes, Herramientas, Seguridad">
+            <label class="studio-field-label">Nombre del Módulo *</label>
+            <input type="text" class="form-control studio-input" [(ngModel)]="tempMenu.nombre" placeholder="Ej: Redes, Herramientas, Seguridad" />
           </div>
-
           <div class="form-group col-md-6">
-            <label class="form-label-minimal">Ruta URL *</label>
-            <input type="text" class="form-control" [(ngModel)]="tempMenu.url" placeholder="Ej: /redes, /principal">
+            <label class="studio-field-label">Ruta URL *</label>
+            <input type="text" class="form-control studio-input font-monospace" [(ngModel)]="tempMenu.url" placeholder="Ej: /redes, /principal" />
           </div>
-
           <div class="form-group col-md-12">
-            <label class="form-label-minimal">Descripción Detallada</label>
-            <input type="text" class="form-control" [(ngModel)]="tempMenu.descripcion" placeholder="Ej: Redes y Telecomunicaciones">
+            <label class="studio-field-label">Descripción Detallada</label>
+            <input type="text" class="form-control studio-input" [(ngModel)]="tempMenu.descripcion" placeholder="Ej: Redes y Telecomunicaciones" />
           </div>
-
-          <!-- Tipo de Menú Ocupa la Fila Completa para Evitar Recortes -->
           <div class="form-group col-md-12">
-            <label class="form-label-minimal font-weight-bold">Tipo de Menú *</label>
-            <ng-select [items]="tiposMenuClase" bindValue="id" bindLabel="label" [(ngModel)]="tempMenu.clase" [clearable]="false" class="w-100">
-              <ng-template ng-label-tmp let-item="item">
-                <div class="d-flex align-items-center">
-                  <span [data-feather]="item.icono" [size]="15" [inner]="true" class="mr-1 text-primary"></span>
-                  <span class="font-weight-bolder mr-50 text-dark">{{ item.simbolo }}</span>
-                  <span class="font-weight-600">{{ item.label }}</span>
-                </div>
-              </ng-template>
-              <ng-template ng-option-tmp let-item="item">
-                <div class="d-flex align-items-center py-50">
-                  <span [data-feather]="item.icono" [size]="15" [inner]="true" class="mr-1 text-primary"></span>
-                  <span class="font-weight-bolder mr-50 text-dark">{{ item.simbolo }}</span>
-                  <span class="font-weight-600">{{ item.label }}</span>
-                </div>
-              </ng-template>
-            </ng-select>
+            <label class="studio-field-label">Tipo de Menú *</label>
+            <div class="visual-option-grid">
+              @for (tipo of tiposMenuClase; track tipo.id) {
+                <button
+                  type="button"
+                  class="visual-opt-card"
+                  [class.selected]="tempMenu.clase === tipo.id"
+                  (click)="tempMenu.clase = tipo.id">
+                  <span class="opt-title">{{ tipo.simbolo }} {{ tipo.label }}</span>
+                </button>
+              }
+            </div>
           </div>
-
-          <div class="form-group col-md-6">
-            <label class="form-label-minimal">Acción Ejecutable (Opcional)</label>
-            <input type="text" class="form-control" [(ngModel)]="tempMenu.accion" placeholder="Opcional: CargarUrl(...)">
+          <div class="form-group col-md-6 mb-0">
+            <label class="studio-field-label">Acción Ejecutable (Opcional)</label>
+            <input type="text" class="form-control studio-input font-monospace" [(ngModel)]="tempMenu.accion" placeholder="CargarUrl(...)" />
           </div>
-
-          <div class="form-group col-md-6">
-            <label class="form-label-minimal">Función JS (Opcional)</label>
-            <input type="text" class="form-control" [(ngModel)]="tempMenu.js" placeholder="Opcional: MonitoreoFlujo()">
+          <div class="form-group col-md-6 mb-0">
+            <label class="studio-field-label">Función JS (Opcional)</label>
+            <input type="text" class="form-control studio-input font-monospace" [(ngModel)]="tempMenu.js" placeholder="MonitoreoFlujo()" />
           </div>
         </div>
       </div>
 
-      <!-- Columna Derecha: Estilo Visual, Ícono y Paleta Interactiva de Colores -->
-      <div class="col-md-5">
-        <h6 class="font-weight-bolder text-primary mb-2 d-flex align-items-center">
-          <span [data-feather]="'eye'" [size]="15" [inner]="true" class="mr-50"></span>
-          Aspecto Visual y Personalización
-        </h6>
-
-        <!-- Selector de Ícono con Vista Previa Visual -->
+      <div class="col-md-5 mt-2 mt-md-0">
+        <h6 class="modal-section-title">Aspecto Visual y Vista Previa</h6>
         <div class="form-group">
-          <label class="form-label-minimal">Ícono Distintivo</label>
-          <ng-select [items]="iconosSugeridos" [(ngModel)]="tempMenu.icono" placeholder="Seleccionar ícono..." [addTag]="true">
+          <label class="studio-field-label">Ícono Distintivo</label>
+          <ng-select class="studio-ng-select" [items]="iconosSugeridos" [(ngModel)]="tempMenu.icono" placeholder="Seleccionar ícono..." [addTag]="true" appendTo="body">
             <ng-template ng-label-tmp let-item="item">
               <div class="d-flex align-items-center">
-                <span [data-feather]="sanitizarIcono(item, 'layers')" [size]="16" [inner]="true" class="mr-1 text-primary"></span>
-                <span class="font-weight-500">{{ item }}</span>
+                <span [data-feather]="sanitizarIcono(item, 'layers')" [size]="15" [inner]="true" class="mr-1 text-primary"></span>
+                <span>{{ item }}</span>
               </div>
             </ng-template>
             <ng-template ng-option-tmp let-item="item">
               <div class="d-flex align-items-center py-25">
-                <span [data-feather]="sanitizarIcono(item, 'layers')" [size]="16" [inner]="true" class="mr-1 text-primary"></span>
+                <span [data-feather]="sanitizarIcono(item, 'layers')" [size]="15" [inner]="true" class="mr-1 text-primary"></span>
                 <span>{{ item }}</span>
               </div>
             </ng-template>
           </ng-select>
         </div>
 
-        <!-- Paleta Interactiva de Colores (Experiencia Superior en Modales) -->
         <div class="form-group">
-          <label class="form-label-minimal">Color de Acento (Selección Rápida)</label>
-          <div class="color-palette-swatches d-flex align-items-center flex-wrap">
+          <label class="studio-field-label">Color de Acento</label>
+          <div class="swatch-grid">
             @for (col of coloresSugeridos; track col.id) {
-              <button type="button" class="color-swatch-btn mr-1 mb-1"
+              <button
+                type="button"
+                class="swatch-pill"
                 [class.active]="tempMenu.color === col.id"
-                [title]="col.name"
                 (click)="tempMenu.color = col.id">
-                <span class="swatch-circle" [style.background-color]="col.hex"></span>
-                <span class="swatch-label">{{ col.name }}</span>
-                @if (tempMenu.color === col.id) {
-                  <span [data-feather]="'check'" [size]="12" [inner]="true" class="swatch-check"></span>
-                }
+                <span class="swatch-dot" [style.background-color]="col.hex"></span>
+                <span>{{ col.name }}</span>
               </button>
             }
           </div>
         </div>
 
-        <!-- Tarjeta de Vista Previa en Vivo (Con Insignia Prominente y Legible) -->
-        <div class="preview-item-card p-3 rounded-lg border bg-white mt-3 shadow-xs">
-          <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom">
-            <span class="text-muted font-weight-bolder text-uppercase" style="font-size: 11px; letter-spacing: 0.5px;">
-              <span [data-feather]="'eye'" [size]="13" [inner]="true" class="mr-50 text-primary"></span>
-              Vista Previa en Barra de Navegación
-            </span>
-            <span class="badge badge-light-secondary font-monospace" style="font-size: 11px;">En vivo</span>
-          </div>
-          <div class="d-flex align-items-center">
-            <div class="avatar-preview-box mr-2" [style.background-color]="obtenerHexColor(tempMenu.color) + '22'"
-              [style.border]="'1px solid ' + obtenerHexColor(tempMenu.color) + '55'">
-              <span [data-feather]="sanitizarIcono(tempMenu.icono, 'layers')" [size]="24" [inner]="true" [style.color]="obtenerHexColor(tempMenu.color)"></span>
+        <div class="live-node-preview">
+          <span class="preview-caption">Vista Previa en Barra Lateral</span>
+          <div class="preview-inner">
+            <div class="preview-icon" [style.background-color]="obtenerHexColor(tempMenu.color) + '20'" [style.color]="obtenerHexColor(tempMenu.color)">
+              <span [data-feather]="sanitizarIcono(tempMenu.icono, 'layers')" [size]="20" [inner]="true"></span>
             </div>
-            <div class="flex-grow-1">
-              <div class="font-weight-bolder text-dark h5 mb-1">{{ tempMenu.nombre || 'Nombre del Módulo' }}</div>
-              <div class="d-flex align-items-center flex-wrap">
-                <span class="badge-preview-tag text-white mr-2" [style.background-color]="obtenerHexColor(tempMenu.color)">
-                  <span class="color-dot-indicator bg-white mr-1" style="width: 8px; height: 8px;"></span>
-                  {{ obtenerNombreColor(tempMenu.color) }}
-                </span>
-                <span class="text-muted font-monospace small">
-                  <span [data-feather]="'link-2'" [size]="12" [inner]="true" class="mr-25"></span>
-                  {{ tempMenu.url || '/ruta' }}
-                </span>
-              </div>
+            <div class="min-w-0">
+              <div class="preview-title">{{ tempMenu.nombre || 'Nombre del Módulo' }}</div>
+              <code class="preview-url">{{ tempMenu.url || '/ruta' }}</code>
             </div>
           </div>
         </div>
@@ -835,145 +960,104 @@
     </div>
   </div>
 
-  <!-- Pie de Modal (Tonalidad Pastel Armonizada - Solo Texto y Máxima Legibilidad) -->
-  <div class="modal-footer">
-    <button type="button" class="btn btn-modal-cancel mr-1" (click)="modal.dismiss()"
-      style="background-color: #eef3f8; color: #405771 !important; border: 1px solid #c9d8e7 !important; min-width: 130px; height: 40px; border-radius: 6px; font-weight: 500;">
-      Cancelar
-    </button>
-    <button type="button" class="btn btn-modal-save" (click)="guardarModalMenu()"
-      style="background-color: #5b8fc9; color: #ffffff !important; border: none !important; min-width: 150px; height: 40px; border-radius: 6px; font-weight: 500;">
-      Guardar Módulo
+  <div class="studio-modal-footer">
+    <button type="button" class="btn-studio btn-studio-soft" (click)="modal.dismiss()">Cancelar</button>
+    <button type="button" class="btn-studio btn-studio-primary" (click)="guardarModalMenu()">
+      <i class="fa fa-check"></i> Guardar Módulo
     </button>
   </div>
 </ng-template>
 
 <!-- Modal: SubMenú (Nivel 2) -->
 <ng-template #modalSubMenuTemplate let-modal>
-  <div class="modal-header-custom d-flex justify-content-between align-items-center p-3 border-bottom bg-white">
-    <div class="d-flex align-items-center">
-      <div class="modal-icon-badge mr-2 bg-light-success">
-        <span [data-feather]="'layout'" [size]="20" [inner]="true" class="text-success"></span>
+  <div class="studio-modal-header">
+    <div class="modal-title-group">
+      <div class="modal-orb orb-mint">
+        <span [data-feather]="'layout'" [size]="19" [inner]="true"></span>
       </div>
       <div>
-        <h5 class="modal-title font-weight-bolder mb-0 text-dark">{{ modalTitulo }}</h5>
-        <small class="text-muted">Configure las rutas y especificaciones del submenú</small>
+        <h5 class="modal-title mb-0">{{ modalTitulo }}</h5>
+        <small class="text-muted">Configura la ruta de navegación, acción JavaScript e insignia visual</small>
       </div>
     </div>
-    <!-- Botón de Cerrar que NUNCA se corta -->
-    <button type="button" class="btn-close-modal" (click)="modal.dismiss()" aria-label="Cerrar" title="Cerrar">
-      <span [data-feather]="'x'" [size]="20" [inner]="true"></span>
+    <button type="button" class="close-modal-btn" (click)="modal.dismiss()" aria-label="Cerrar">
+      <i class="fa fa-times"></i>
     </button>
   </div>
 
-  <div class="modal-body p-3 bg-white">
+  <div class="studio-modal-body">
     <div class="row">
-      <!-- Columna Izquierda: Datos y Rutas -->
       <div class="col-md-7 border-right">
-        <h6 class="font-weight-bolder text-success mb-2 d-flex align-items-center">
-          <span [data-feather]="'link'" [size]="15" [inner]="true" class="mr-50"></span>
-          Información y Rutas del SubMenú
-        </h6>
-
+        <h6 class="modal-section-title">Información y Rutas del SubMenú</h6>
         <div class="row">
           <div class="form-group col-md-6">
-            <label class="form-label-minimal">Nombre del SubMenú *</label>
-            <input type="text" class="form-control" [(ngModel)]="tempSubMenu.nombre" placeholder="Ej: Comunicaciones, Conexiones">
+            <label class="studio-field-label">Nombre del SubMenú *</label>
+            <input type="text" class="form-control studio-input" [(ngModel)]="tempSubMenu.nombre" placeholder="Ej: Comunicaciones, Conexiones" />
           </div>
-
           <div class="form-group col-md-6">
-            <label class="form-label-minimal">Descripción</label>
-            <input type="text" class="form-control" [(ngModel)]="tempSubMenu.descripcion" placeholder="Ej: Panel de Comunicaciones">
+            <label class="studio-field-label">Descripción</label>
+            <input type="text" class="form-control studio-input" [(ngModel)]="tempSubMenu.descripcion" placeholder="Ej: Panel de Comunicaciones" />
           </div>
-
           <div class="form-group col-md-6">
-            <label class="form-label-minimal">Ruta URL de Navegación *</label>
-            <input type="text" class="form-control" [(ngModel)]="tempSubMenu.url" placeholder="Ej: networks/communications">
+            <label class="studio-field-label">Ruta URL de Navegación *</label>
+            <input type="text" class="form-control studio-input font-monospace" [(ngModel)]="tempSubMenu.url" placeholder="Ej: networks/communications" />
           </div>
-
           <div class="form-group col-md-6">
-            <label class="form-label-minimal">Clase de Plantilla</label>
-            <input type="text" class="form-control" [(ngModel)]="tempSubMenu.clase" placeholder="item">
+            <label class="studio-field-label">Clase de Plantilla</label>
+            <input type="text" class="form-control studio-input" [(ngModel)]="tempSubMenu.clase" placeholder="item" />
           </div>
-
-          <div class="form-group col-md-12">
-            <label class="form-label-minimal">Acción Ejecutable (Función JavaScript)</label>
-            <input type="text" class="form-control font-monospace" [(ngModel)]="tempSubMenu.accion" placeholder="Ej: CargarUrl('control', 'buzon')">
+          <div class="form-group col-md-12 mb-0">
+            <label class="studio-field-label">Acción Ejecutable (Función JS)</label>
+            <input type="text" class="form-control studio-input font-monospace" [(ngModel)]="tempSubMenu.accion" placeholder="Ej: CargarUrl('control', 'buzon')" />
           </div>
         </div>
       </div>
 
-      <!-- Columna Derecha: Estilo Visual, Ícono y Paleta Interactiva de Colores -->
-      <div class="col-md-5">
-        <h6 class="font-weight-bolder text-success mb-2 d-flex align-items-center">
-          <span [data-feather]="'eye'" [size]="15" [inner]="true" class="mr-50"></span>
-          Aspecto Visual del SubMenú
-        </h6>
-
-        <!-- Selector de Ícono -->
+      <div class="col-md-5 mt-2 mt-md-0">
+        <h6 class="modal-section-title">Aspecto Visual del SubMenú</h6>
         <div class="form-group">
-          <label class="form-label-minimal">Ícono Distintivo</label>
-          <ng-select [items]="iconosSugeridos" [(ngModel)]="tempSubMenu.icono" placeholder="Seleccionar ícono..." [addTag]="true">
+          <label class="studio-field-label">Ícono Distintivo</label>
+          <ng-select class="studio-ng-select" [items]="iconosSugeridos" [(ngModel)]="tempSubMenu.icono" placeholder="Seleccionar ícono..." [addTag]="true" appendTo="body">
             <ng-template ng-label-tmp let-item="item">
               <div class="d-flex align-items-center">
-                <span [data-feather]="sanitizarIcono(item, 'layout')" [size]="16" [inner]="true" class="mr-1 text-success"></span>
-                <span class="font-weight-500">{{ item }}</span>
+                <span [data-feather]="sanitizarIcono(item, 'layout')" [size]="15" [inner]="true" class="mr-1 text-success"></span>
+                <span>{{ item }}</span>
               </div>
             </ng-template>
             <ng-template ng-option-tmp let-item="item">
               <div class="d-flex align-items-center py-25">
-                <span [data-feather]="sanitizarIcono(item, 'layout')" [size]="16" [inner]="true" class="mr-1 text-success"></span>
+                <span [data-feather]="sanitizarIcono(item, 'layout')" [size]="15" [inner]="true" class="mr-1 text-success"></span>
                 <span>{{ item }}</span>
               </div>
             </ng-template>
           </ng-select>
         </div>
 
-        <!-- Paleta Interactiva de Colores -->
         <div class="form-group">
-          <label class="form-label-minimal">Color de Insignia (Selección Rápida)</label>
-          <div class="color-palette-swatches d-flex align-items-center flex-wrap">
+          <label class="studio-field-label">Color de Insignia</label>
+          <div class="swatch-grid">
             @for (col of coloresSugeridos; track col.id) {
-              <button type="button" class="color-swatch-btn mr-1 mb-1"
+              <button
+                type="button"
+                class="swatch-pill"
                 [class.active]="tempSubMenu.color === col.id"
-                [title]="col.name"
                 (click)="tempSubMenu.color = col.id">
-                <span class="swatch-circle" [style.background-color]="col.hex"></span>
-                <span class="swatch-label">{{ col.name }}</span>
-                @if (tempSubMenu.color === col.id) {
-                  <span [data-feather]="'check'" [size]="12" [inner]="true" class="swatch-check"></span>
-                }
+                <span class="swatch-dot" [style.background-color]="col.hex"></span>
+                <span>{{ col.name }}</span>
               </button>
             }
           </div>
         </div>
 
-        <!-- Tarjeta de Vista Previa en Vivo (Con Insignia Prominente y Legible) -->
-        <div class="preview-item-card p-3 rounded-lg border bg-white mt-3 shadow-xs">
-          <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom">
-            <span class="text-muted font-weight-bolder text-uppercase" style="font-size: 11px; letter-spacing: 0.5px;">
-              <span [data-feather]="'eye'" [size]="13" [inner]="true" class="mr-50 text-success"></span>
-              Vista Previa del SubMenú
-            </span>
-            <span class="badge badge-light-secondary font-monospace" style="font-size: 11px;">En vivo</span>
-          </div>
-          <div class="d-flex align-items-center">
-            <div class="avatar-preview-box mr-2" [style.background-color]="obtenerHexColor(tempSubMenu.color) + '22'"
-              [style.border]="'1px solid ' + obtenerHexColor(tempSubMenu.color) + '55'">
-              <span [data-feather]="sanitizarIcono(tempSubMenu.icono, 'layout')" [size]="22" [inner]="true" [style.color]="obtenerHexColor(tempSubMenu.color)"></span>
+        <div class="live-node-preview">
+          <span class="preview-caption">Vista Previa del SubMenú</span>
+          <div class="preview-inner">
+            <div class="preview-icon" [style.background-color]="obtenerHexColor(tempSubMenu.color) + '20'" [style.color]="obtenerHexColor(tempSubMenu.color)">
+              <span [data-feather]="sanitizarIcono(tempSubMenu.icono, 'layout')" [size]="19" [inner]="true"></span>
             </div>
-            <div class="flex-grow-1">
-              <div class="font-weight-bolder text-dark h5 mb-1">{{ tempSubMenu.nombre || 'Nombre del SubMenú' }}</div>
-              <div class="d-flex align-items-center flex-wrap">
-                <span class="badge-preview-tag text-white mr-2" [style.background-color]="obtenerHexColor(tempSubMenu.color)">
-                  <span class="color-dot-indicator bg-white mr-1" style="width: 8px; height: 8px;"></span>
-                  {{ obtenerNombreColor(tempSubMenu.color) }}
-                </span>
-                <span class="text-muted font-monospace small">
-                  <span [data-feather]="'corner-down-right'" [size]="12" [inner]="true" class="mr-25"></span>
-                  {{ tempSubMenu.url || 'ruta/sub' }}
-                </span>
-              </div>
+            <div class="min-w-0">
+              <div class="preview-title">{{ tempSubMenu.nombre || 'Nombre del SubMenú' }}</div>
+              <code class="preview-url">{{ tempSubMenu.url || 'ruta/sub' }}</code>
             </div>
           </div>
         </div>
@@ -981,74 +1065,72 @@
     </div>
   </div>
 
-  <!-- Pie de Modal (Tonalidad Pastel Armonizada - Solo Texto y Máxima Legibilidad) -->
-  <div class="modal-footer">
-    <button type="button" class="btn btn-modal-cancel mr-1" (click)="modal.dismiss()"
-      style="background-color: #eef3f8; color: #405771 !important; border: 1px solid #c9d8e7 !important; min-width: 130px; height: 40px; border-radius: 6px; font-weight: 500;">
-      Cancelar
-    </button>
-    <button type="button" class="btn btn-modal-save" (click)="guardarModalSubMenu()"
-      style="background-color: #5b8fc9; color: #ffffff !important; border: none !important; min-width: 150px; height: 40px; border-radius: 6px; font-weight: 500;">
-      Guardar SubMenú
+  <div class="studio-modal-footer">
+    <button type="button" class="btn-studio btn-studio-soft" (click)="modal.dismiss()">Cancelar</button>
+    <button type="button" class="btn-studio btn-studio-primary" (click)="guardarModalSubMenu()">
+      <i class="fa fa-check"></i> Guardar SubMenú
     </button>
   </div>
 </ng-template>
 
-<!-- Modal: Privilegio / Acción (Nivel 3) -->
+<!-- Modal: Privilegio / Acción (Nivel 3) con Presets Rápidos CRUD -->
 <ng-template #modalPrivilegioTemplate let-modal>
-  <div class="modal-header-custom d-flex justify-content-between align-items-center p-3 border-bottom bg-white">
-    <div class="d-flex align-items-center">
-      <div class="modal-icon-badge mr-2 bg-light-info">
-        <span [data-feather]="'command'" [size]="20" [inner]="true" class="text-info"></span>
+  <div class="studio-modal-header">
+    <div class="modal-title-group">
+      <div class="modal-orb orb-amber">
+        <span [data-feather]="'command'" [size]="19" [inner]="true"></span>
       </div>
       <div>
-        <h5 class="modal-title font-weight-bolder mb-0 text-dark">{{ modalTitulo }}</h5>
-        <small class="text-muted">Configure las acciones específicas con sus métodos y directivas</small>
+        <h5 class="modal-title mb-0">{{ modalTitulo }}</h5>
+        <small class="text-muted">Define el método de seguridad, función invocada y directivas de permiso</small>
       </div>
     </div>
-    <!-- Botón de Cerrar que NUNCA se corta -->
-    <button type="button" class="btn-close-modal" (click)="modal.dismiss()" aria-label="Cerrar" title="Cerrar">
-      <span [data-feather]="'x'" [size]="20" [inner]="true"></span>
+    <button type="button" class="close-modal-btn" (click)="modal.dismiss()" aria-label="Cerrar">
+      <i class="fa fa-times"></i>
     </button>
   </div>
 
-  <div class="modal-body p-3 bg-white">
+  <div class="studio-modal-body">
+    <!-- Presets Rápidos CRUD en 1 Clic -->
+    <div class="preset-crud-strip mb-2">
+      <span class="preset-strip-label"><i class="fa fa-magic"></i> Plantillas rápidas CRUD:</span>
+      <div class="preset-chips-wrap">
+        @for (p of privilegiosPresets; track p.metodo) {
+          <button
+            type="button"
+            class="preset-chip-btn"
+            [class.active]="tempPrivilegio.metodo === p.metodo"
+            (click)="aplicarPresetPrivilegio(p)">
+            {{ p.metodo }}
+          </button>
+        }
+      </div>
+    </div>
+
     <div class="row">
       <div class="form-group col-md-6">
-        <label class="form-label-minimal">Método Identificador *</label>
-        <input type="text" class="form-control" [(ngModel)]="tempPrivilegio.metodo" placeholder="Ej: agregar, editar, eliminar, exportar">
-        <small class="text-muted">Clave del método de seguridad (minúsculas recomendadas)</small>
+        <label class="studio-field-label">Método Identificador *</label>
+        <input type="text" class="form-control studio-input font-monospace" [(ngModel)]="tempPrivilegio.metodo" placeholder="Ej: agregar, editar, eliminar" />
       </div>
-
       <div class="form-group col-md-6">
-        <label class="form-label-minimal">Descripción Legible *</label>
-        <input type="text" class="form-control" [(ngModel)]="tempPrivilegio.descripcion" placeholder="Ej: Agregar Registro, Editar Datos">
-        <small class="text-muted">Nombre comprensible en perfiles de seguridad</small>
+        <label class="studio-field-label">Descripción Legible *</label>
+        <input type="text" class="form-control studio-input" [(ngModel)]="tempPrivilegio.descripcion" placeholder="Ej: Agregar Registro" />
       </div>
-
-      <div class="form-group col-md-6">
-        <label class="form-label-minimal">Acción JS Invocada *</label>
-        <input type="text" class="form-control font-monospace" [(ngModel)]="tempPrivilegio.accion" placeholder="Ej: Agregar(), Editar()">
-        <small class="text-muted">Función que dispara el botón o directiva</small>
+      <div class="form-group col-md-6 mb-0">
+        <label class="studio-field-label">Acción JS Invocada *</label>
+        <input type="text" class="form-control studio-input font-monospace" [(ngModel)]="tempPrivilegio.accion" placeholder="Ej: Agregar(), Editar()" />
       </div>
-
-      <div class="form-group col-md-6">
-        <label class="form-label-minimal">Directivas de Seguridad</label>
-        <input type="text" class="form-control" [(ngModel)]="tempPrivilegio.directivas" placeholder="Opcional: directivas especiales">
-        <small class="text-muted">Restricciones adicionales si aplican</small>
+      <div class="form-group col-md-6 mb-0">
+        <label class="studio-field-label">Directivas de Seguridad (Opcional)</label>
+        <input type="text" class="form-control studio-input font-monospace" [(ngModel)]="tempPrivilegio.directivas" placeholder="Directivas especiales" />
       </div>
     </div>
   </div>
 
-  <!-- Pie de Modal (Tonalidad Pastel Armonizada - Solo Texto y Máxima Legibilidad) -->
-  <div class="modal-footer">
-    <button type="button" class="btn btn-modal-cancel mr-1" (click)="modal.dismiss()"
-      style="background-color: #eef3f8; color: #405771 !important; border: 1px solid #c9d8e7 !important; min-width: 130px; height: 40px; border-radius: 6px; font-weight: 500;">
-      Cancelar
-    </button>
-    <button type="button" class="btn btn-modal-save" (click)="guardarModalPrivilegio()"
-      style="background-color: #5b8fc9; color: #ffffff !important; border: none !important; min-width: 150px; height: 40px; border-radius: 6px; font-weight: 500;">
-      Guardar Acción
+  <div class="studio-modal-footer">
+    <button type="button" class="btn-studio btn-studio-soft" (click)="modal.dismiss()">Cancelar</button>
+    <button type="button" class="btn-studio btn-studio-primary" (click)="guardarModalPrivilegio()">
+      <i class="fa fa-check"></i> Guardar Acción
     </button>
   </div>
 </ng-template>

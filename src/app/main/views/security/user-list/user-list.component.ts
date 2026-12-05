@@ -104,6 +104,45 @@ export class UserListComponent implements OnInit, OnDestroy {
   public lstPerfil = []; // Asegúrate de cargar esta lista, por ejemplo en ngOnInit
   public selectedProfile: string = undefined; // Propiedad para el ngModel del nuevo select
   public selectedStatusFilter: string = 'all'; // 'all' | 'activos' | 'bloqueados'
+  public displayMode: 'table' | 'cards' = 'table';
+  public pageCards: number = 1;
+  public readonly pageSizeOptions: number[] = [10, 20, 35, 50];
+
+  get usuariosPaginados(): any[] {
+    const start = (this.pageCards - 1) * this.basicSelectedOption;
+    return (this.rowData || []).slice(start, start + this.basicSelectedOption);
+  }
+
+  get rangoInicio(): number {
+    if (!this.rowData || this.rowData.length === 0) return 0;
+    return (this.pageCards - 1) * this.basicSelectedOption + 1;
+  }
+
+  get rangoFin(): number {
+    if (!this.rowData || this.rowData.length === 0) return 0;
+    return Math.min(this.pageCards * this.basicSelectedOption, this.rowData.length);
+  }
+
+  cambiarPageSize(size: number): void {
+    this.basicSelectedOption = size;
+    this.pageCards = 1;
+  }
+
+  irANuevoUsuario(): void {
+    this.router.navigate(['/security/user']);
+  }
+
+  obtenerInicialesCortas(texto: string | null | undefined, fallback = 'US'): string {
+    const clean = String(texto || '')
+      .replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\s]/g, ' ')
+      .trim();
+    if (!clean) return fallback;
+    const words = clean.split(/\s+/).filter(Boolean);
+    if (words.length >= 2) {
+      return (words[0][0] + words[1][0]).toUpperCase();
+    }
+    return words[0].slice(0, 2).toUpperCase();
+  }
 
   /**
    * Determina si un usuario está activo y no bloqueado
@@ -218,6 +257,7 @@ export class UserListComponent implements OnInit, OnDestroy {
     });
 
     this.count = this.rowData.length;
+    this.pageCards = 1;
     if (this.table) {
       this.table.offset = 0;
     }
@@ -247,6 +287,7 @@ export class UserListComponent implements OnInit, OnDestroy {
     this.selectedStatusFilter = 'all';
     this.rowData = [...this.tempData];
     this.count = this.rowData.length;
+    this.pageCards = 1;
     if (this.table) {
       this.table.offset = 0;
     }
@@ -297,7 +338,8 @@ export class UserListComponent implements OnInit, OnDestroy {
     const active = this.isUserActive(row);
     return {
       'row-active': active,
-      'row-inactive-wine': !active
+      'row-blocked-rose': !!row?.bloqueo,
+      'row-inactive-wine': !active && !row?.bloqueo
     };
   };
 

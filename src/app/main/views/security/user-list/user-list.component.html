@@ -1,214 +1,186 @@
-<div class="content-wrapper container-xxl p-0">
+<div class="content-wrapper container-xxl p-0 user-list-studio">
   <div class="content-body">
-    <!-- content-header component -->
+    <!-- Encabezado de contenido -->
     <app-content-header [contentHeader]="contentHeader"></app-content-header>
 
-    <!-- Summary KPI Header Cards (Tonos Pasteles Serios y Corporativos) -->
-    <div class="row match-height mb-2">
-      <!-- Total Usuarios -->
-      <div class="col-xl-4 col-md-4 col-sm-6">
-        <div class="card app-kpi-formal cursor-pointer"
-             [class.active-kpi]="selectedStatusFilter === 'all'"
-             (click)="setStatusFilter('all')"
-             ngbTooltip="Ver todos los usuarios registrados">
-          <div class="card-body d-flex align-items-center justify-content-between p-2">
-            <div class="d-flex flex-column">
-              <span class="kpi-label">Total de Usuarios</span>
-              <h3 class="kpi-value text-slate">{{ totalUsers }}</h3>
-              <span class="kpi-subtext">Cuentas registradas en sistema</span>
-            </div>
-            <div class="kpi-icon-box kpi-box-neutral">
-              <span [data-feather]="'users'" [size]="18"></span>
-            </div>
+    <!-- ===================================================================== -->
+    <!-- MONITOR HERO SANDRA PASTEL MATTE (DIRECTORIO DE USUARIOS)             -->
+    <!-- ===================================================================== -->
+    <section class="ul-hero-banner mb-2">
+      <div class="hero-top-row">
+        <div class="hero-brand">
+          <div class="hero-icon-orb">
+            <i class="fa fa-users"></i>
           </div>
+          <div>
+            <div class="hero-title-line">
+              <h4 class="hero-title mb-0">Directorio de Usuarios y Control de Accesos</h4>
+              <span class="live-pill">
+                <span class="pulse-dot"></span>
+                {{ totalActivos }} operativos
+              </span>
+            </div>
+            <p class="hero-subtitle mb-0">
+              Gestión centralizada de identidades, perfiles asignados, bloqueos temporales y credenciales
+            </p>
+          </div>
+        </div>
+
+        <div class="hero-actions">
+          <button type="button" class="btn-ul btn-ul-soft" (click)="verTodos()" title="Restablecer filtros">
+            <i class="fa fa-list"></i>
+            <span>Ver Todos</span>
+          </button>
+          <button type="button" class="btn-ul btn-ul-soft" (click)="recargar()" [disabled]="isLoading" title="Recargar usuarios">
+            <i class="fa fa-refresh" [class.fa-spin]="isLoading"></i>
+            <span>Actualizar</span>
+          </button>
+          <button type="button" class="btn-ul btn-ul-mint" (click)="exportarUsuariosPDF()">
+            <i class="fa fa-file-pdf-o"></i>
+            <span>Exportar PDF</span>
+          </button>
+          <button type="button" class="btn-ul btn-ul-primary" (click)="irANuevoUsuario()">
+            <i class="fa fa-user-plus"></i>
+            <span>Nuevo Usuario</span>
+          </button>
         </div>
       </div>
 
-      <!-- Usuarios Activos -->
-      <div class="col-xl-4 col-md-4 col-sm-6">
-        <div class="card app-kpi-formal cursor-pointer"
-             [class.active-kpi]="selectedStatusFilter === 'activos'"
-             (click)="setStatusFilter('activos')"
-             ngbTooltip="Filtrar solo usuarios activos y habilitados">
-          <div class="card-body d-flex align-items-center justify-content-between p-2">
-            <div class="d-flex flex-column">
-              <span class="kpi-label">Usuarios Activos</span>
-              <h3 class="kpi-value text-sage">{{ totalActivos }}</h3>
-              <span class="kpi-subtext">Cuentas operativas en consola</span>
-            </div>
-            <div class="kpi-icon-box kpi-box-sage">
-              <span [data-feather]="'user-check'" [size]="18"></span>
-            </div>
-          </div>
+      <!-- KPIs Clickables Integrados -->
+      <div class="hero-kpi-strip">
+        <button type="button" class="kpi-chip" [class.selected]="selectedStatusFilter === 'all'" (click)="setStatusFilter('all')">
+          <span class="kpi-label">Total de Usuarios</span>
+          <strong class="kpi-value">{{ totalUsers }}</strong>
+          <span class="kpi-sub">Cuentas registradas</span>
+        </button>
+
+        <button type="button" class="kpi-chip kpi-mint" [class.selected]="selectedStatusFilter === 'activos'" (click)="setStatusFilter('activos')">
+          <span class="kpi-label">Usuarios Activos</span>
+          <strong class="kpi-value">{{ totalActivos }}</strong>
+          <span class="kpi-sub">Acceso habilitado</span>
+        </button>
+
+        <button type="button" class="kpi-chip kpi-amber" [class.selected]="selectedStatusFilter === 'bloqueados'" (click)="setStatusFilter('bloqueados')">
+          <span class="kpi-label">Bloqueados / Inactivos</span>
+          <strong class="kpi-value">{{ totalBloqueados }}</strong>
+          <span class="kpi-sub">Suspendidos o en espera</span>
+        </button>
+
+        <div class="kpi-chip kpi-accent">
+          <span class="kpi-label">Resultados Visibles</span>
+          <strong class="kpi-value">{{ rowData.length }}</strong>
+          <span class="kpi-sub">Según filtros activos</span>
         </div>
       </div>
+    </section>
 
-      <!-- Bloqueados / Inactivos -->
-      <div class="col-xl-4 col-md-4 col-sm-12">
-        <div class="card app-kpi-formal cursor-pointer"
-             [class.active-kpi]="selectedStatusFilter === 'bloqueados'"
-             (click)="setStatusFilter('bloqueados')"
-             ngbTooltip="Filtrar usuarios bloqueados o suspendidos">
-          <div class="card-body d-flex align-items-center justify-content-between p-2">
-            <div class="d-flex flex-column">
-              <span class="kpi-label">Bloqueados / Inactivos</span>
-              <h3 class="kpi-value text-sand">{{ totalBloqueados }}</h3>
-              <span class="kpi-subtext">Restringidos o en espera</span>
-            </div>
-            <div class="kpi-icon-box kpi-box-sand">
-              <span [data-feather]="'user-x'" [size]="18"></span>
-            </div>
+    <!-- ===================================================================== -->
+    <!-- BARRA DE FILTROS Y SELECTOR DE VISTA (ALTURAS UNIFORMES 42PX)         -->
+    <!-- ===================================================================== -->
+    <div class="ul-toolbar-card mb-2">
+      <div class="toolbar-filters-grid">
+        <div class="filter-col">
+          <label class="ul-field-label"><i class="fa fa-shield"></i> Filtrar por Perfil</label>
+          <ng-select
+            class="ul-ng-select"
+            [items]="lstPerfil"
+            bindLabel="nombre"
+            bindValue="nombre"
+            [formControl]="selectedProfileCtrl"
+            (change)="filterUpdateProfile($event)"
+            [clearable]="true"
+            appendTo="body"
+            placeholder="Todos los perfiles">
+          </ng-select>
+        </div>
+
+        <div class="filter-col filter-search-col">
+          <label class="ul-field-label"><i class="fa fa-search"></i> Buscar Usuario</label>
+          <div class="ul-search-box">
+            <i class="fa fa-search"></i>
+            <input
+              id="search-input"
+              type="text"
+              class="form-control"
+              placeholder="Nombre, cédula, correo o login..."
+              [formControl]="searchValueCtrl"
+              (keyup)="filterUpdate($event)"
+              (search)="filterUpdate($event)" />
+            @if (searchValueCtrl.value) {
+              <button type="button" class="clear-btn" (click)="clearSearch()" title="Limpiar búsqueda">
+                <i class="fa fa-times"></i>
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="filter-col filter-actions-col">
+          <div class="status-pills-bar">
+            <button type="button" class="st-filter-pill" [class.active]="selectedStatusFilter === 'all'" (click)="setStatusFilter('all')">
+              Todos ({{ totalUsers }})
+            </button>
+            <button type="button" class="st-filter-pill" [class.active]="selectedStatusFilter === 'activos'" (click)="setStatusFilter('activos')">
+              Activos ({{ totalActivos }})
+            </button>
+            <button type="button" class="st-filter-pill" [class.active]="selectedStatusFilter === 'bloqueados'" (click)="setStatusFilter('bloqueados')">
+              Bloqueados ({{ totalBloqueados }})
+            </button>
+          </div>
+
+          <div class="view-segmented">
+            <button type="button" class="seg-btn" [class.active]="displayMode === 'table'" (click)="displayMode = 'table'" title="Vista Tabla">
+              <i class="fa fa-list"></i>
+            </button>
+            <button type="button" class="seg-btn" [class.active]="displayMode === 'cards'" (click)="displayMode = 'cards'; pageCards = 1" title="Vista Tarjetas">
+              <i class="fa fa-th-large"></i>
+            </button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Directorio de Usuarios & Filter Card -->
-    <section class="invoice-list-wrapper">
-      <div class="card card-table-formal">
-        <!-- Filter Header -->
-        <div class="card-header border-bottom py-1 px-2 bg-slate-subtle d-flex align-items-center justify-content-between">
-          <div class="d-flex align-items-center">
-            <span [data-feather]="'shield'" class="text-slate mr-2" [size]="18"></span>
-            <div>
-              <h6 class="font-weight-bold mb-0 text-slate-800">Directorio de Usuarios y Control de Accesos</h6>
-              <span class="text-muted font-small-1">Gestión integral de identidades, perfiles y credenciales del sistema</span>
-            </div>
-          </div>
-          <!-- Action Buttons in Card Header -->
-          <div class="d-flex align-items-center gap-1">
-            <button type="button" class="btn btn-formal-outline" (click)="verTodos()" ngbTooltip="Quitar filtros y mostrar todos">
-              <span [data-feather]="'list'" [size]="14" class="mr-1"></span> Ver Todos
-            </button>
-            <button type="button" class="btn btn-formal-ghost" (click)="recargar()" ngbTooltip="Recargar datos del servidor">
-              <span [data-feather]="'refresh-cw'" [size]="14" [class.fa-spin]="isLoading"></span>
-            </button>
-            <button type="button" class="btn btn-formal-outline" (click)="exportarUsuariosPDF()" ngbTooltip="Generar reporte PDF de usuarios">
-              <span [data-feather]="'download'" [size]="14" class="mr-1"></span> Exportar a PDF
-            </button>
-          </div>
-        </div>
+    <!-- ===================================================================== -->
+    <!-- VISTA TABLA MODERNA CON ACCIONES PROPORCIONALES                       -->
+    <!-- ===================================================================== -->
+    @if (displayMode === 'table') {
+      <div class="ul-table-card">
+        <ngx-datatable
+          [rows]="usuariosPaginados"
+          [rowHeight]="72"
+          class="bootstrap core-bootstrap ul-modern-datatable shadow-none"
+          [rowClass]="getRowClass"
+          [columnMode]="ColumnMode.force"
+          [headerHeight]="46"
+          [footerHeight]="0"
+          [scrollbarH]="true"
+          [class.loading]="isLoading"
+          [loadingIndicator]="isLoading">
 
-        <!-- Filter Body -->
-        <div class="card-body p-2 border-bottom bg-white">
-          <div class="row align-items-end g-2">
-            <!-- Filtro por Perfil -->
-            <div class="col-lg-3 col-md-4 col-sm-6">
-              <label class="form-label-formal">
-                <span [data-feather]="'shield'" [size]="12" class="mr-1 text-slate"></span>Filtrar por Perfil
-              </label>
-              <ng-select [items]="lstPerfil"
-                bindLabel="nombre"
-                bindValue="nombre"
-                [formControl]="selectedProfileCtrl"
-                (change)="filterUpdateProfile($event)"
-                [clearable]="true"
-                placeholder="Todos los Perfiles"
-                class="custom-select-formal">
-                <ng-template ng-option-tmp let-item="item">
-                  <span class="font-small-2 text-slate">{{ item.nombre }}</span>
-                </ng-template>
-              </ng-select>
-            </div>
-
-            <!-- Búsqueda en Vivo -->
-            <div class="col-lg-5 col-md-5 col-sm-6">
-              <label class="form-label-formal">
-                <span [data-feather]="'search'" [size]="12" class="mr-1 text-slate"></span>Buscar Usuario
-              </label>
-              <div class="input-group input-group-merge input-group-formal">
-                <div class="input-group-prepend">
-                  <span class="input-group-text"><span [data-feather]="'search'" [size]="14"></span></span>
-                </div>
-                <input id="search-input"
-                  type="text"
-                  class="form-control"
-                  placeholder="Buscar por nombre, cédula, correo o login..."
-                  [formControl]="searchValueCtrl"
-                  (keyup)="filterUpdate($event)"
-                  (search)="filterUpdate($event)"
-                  ngbTooltip="Búsqueda instantánea en tiempo real"
-                  placement="top" />
-                @if (searchValueCtrl.value) {
-                  <div class="input-group-append">
-                    <button class="btn btn-link btn-sm text-muted p-1" type="button" (click)="clearSearch()" ngbTooltip="Limpiar texto">
-                      <span [data-feather]="'x'" [size]="13"></span>
-                    </button>
-                  </div>
-                }
-              </div>
-            </div>
-
-            <!-- Botones de Píldoras de Estado (44px exactos, igual a inputs) -->
-            <div class="col-lg-4 col-md-3 col-sm-12 d-flex justify-content-lg-end mt-2 mt-md-0">
-              <div class="btn-group w-100 w-lg-auto formal-pill-group" role="group">
-                <button type="button" class="btn"
-                  [ngClass]="selectedStatusFilter === 'all' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                  (click)="setStatusFilter('all')">
-                  Todos ({{ totalUsers }})
-                </button>
-                <button type="button" class="btn"
-                  [ngClass]="selectedStatusFilter === 'activos' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                  (click)="setStatusFilter('activos')">
-                  Activos ({{ totalActivos }})
-                </button>
-                <button type="button" class="btn"
-                  [ngClass]="selectedStatusFilter === 'bloqueados' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                  (click)="setStatusFilter('bloqueados')">
-                  Bloqueados ({{ totalBloqueados }})
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Datatable Table (Tonos Pasteles Serios) -->
-        <ngx-datatable [rows]="rowData" [rowHeight]="64" class="bootstrap core-bootstrap formal-enterprise-table"
-          [rowClass]="getRowClass" [columnMode]="ColumnMode.force" [headerHeight]="44" [footerHeight]="44"
-          [scrollbarH]="true" [limit]="basicSelectedOption" [class.loading]="isLoading" [loadingIndicator]="isLoading">
-
-          <!-- Columna: Usuario -->
-          <ngx-datatable-column name="USUARIO" [width]="280">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="d-flex align-items-center">
-                <span [data-feather]="'user'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Usuario</span>
-              </div>
-            </ng-template>
+          <!-- Usuario -->
+          <ngx-datatable-column name="USUARIO" [width]="290">
             <ng-template let-row="row" ngx-datatable-cell-template>
-              <div class="d-flex align-items-center py-1">
-                <div class="position-relative mr-2 flex-shrink-0">
+              <div class="tbl-user-cell">
+                <div class="avatar-wrap">
                   @if (row.avatar && row.avatar.length > 0) {
-                    <img class="rounded-circle avatar-formal" [src]="row.avatar" height="38" width="38" alt="avatar" />
+                    <img class="user-avatar-img" [src]="row.avatar" alt="avatar" />
                   } @else {
-                    <div class="avatar avatar-formal-initials" [ngClass]="{
-                      'avatar-inactive': !isUserActive(row),
-                      'avatar-blocked': row.bloqueo
-                    }">
-                      <span>{{ (row.nombre | initials) | slice:0:2 }}</span>
+                    <div class="user-initials-orb" [class.inactive]="!isUserActive(row)" [class.blocked]="row.bloqueo">
+                      {{ obtenerInicialesCortas(row.nombre, 'US') }}
                     </div>
                   }
-                  <span class="badge-status-dot" [ngClass]="{
-                    'dot-active': isUserActive(row),
-                    'dot-inactive': !isUserActive(row)
-                  }" [ngbTooltip]="isUserActive(row) ? 'Usuario Activo' : (row.bloqueo ? 'Usuario Bloqueado' : 'Usuario Inactivo')">
-                  </span>
+                  <span class="status-dot" [class.on]="isUserActive(row)" [class.blocked]="row.bloqueo"></span>
                 </div>
-                <div class="d-flex flex-column text-truncate">
-                  <div class="d-flex align-items-center text-truncate">
-                    <span class="user-row-title text-truncate" [ngbTooltip]="row.nombre">
-                      {{ row.nombre }}
-                    </span>
+                <div class="user-meta">
+                  <div class="user-name-line">
+                    <span class="user-name" [title]="row.nombre">{{ row.nombre }}</span>
                     @if (row.bloqueo) {
-                      <span class="ml-1 text-danger" [data-feather]="'lock'" [size]="13" ngbTooltip="Cuenta bloqueada"></span>
+                      <i class="fa fa-lock text-danger" title="Cuenta bloqueada"></i>
                     }
                   </div>
-                  <div class="d-flex align-items-center mt-25 flex-wrap gap-1">
-                    <span class="badge-pastel-mono">CI: {{ row.cedula }}</span>
+                  <div class="user-sub-badges">
+                    <code class="mono-pill">CI: {{ row.cedula }}</code>
                     @if (row.bloqueo && row.tiempoRestante) {
-                      <span class="badge-pastel-sand ml-1" ngbTooltip="Tiempo restante de bloqueo">
-                        {{ row.tiempoRestante }}
-                      </span>
+                      <span class="warn-pill">{{ row.tiempoRestante }}</span>
                     }
                   </div>
                 </div>
@@ -216,202 +188,224 @@
             </ng-template>
           </ngx-datatable-column>
 
-          <!-- Columna: Perfil -->
-          <ngx-datatable-column name="PERFIL" [width]="200">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="d-flex align-items-center">
-                <span [data-feather]="'shield'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Perfil</span>
-              </div>
-            </ng-template>
+          <!-- Perfil y Cargo -->
+          <ngx-datatable-column name="PERFIL Y CARGO" [width]="220">
             <ng-template let-row="row" ngx-datatable-cell-template>
-              <div class="d-flex flex-column text-truncate">
-                <div class="badge-pastel-branch mb-25 text-truncate align-self-start" [ngbTooltip]="row.Perfil?.descripcion || row.Perfil?.nombre">
-                  <span [data-feather]="'shield'" [size]="11" class="mr-1 flex-shrink-0"></span>
-                  <span class="text-truncate">{{ row.Perfil?.descripcion || row.Perfil?.nombre || 'Sin Perfil' }}</span>
-                </div>
-                <div class="font-small-2 text-muted text-truncate" [title]="row.cargo">
-                  {{ row.cargo || 'Sin cargo asignado' }}
-                </div>
+              <div class="tbl-stack">
+                <span class="profile-pill" [title]="row.Perfil?.descripcion || row.Perfil?.nombre">
+                  <i class="fa fa-shield"></i>
+                  <span>{{ row.Perfil?.descripcion || row.Perfil?.nombre || 'Sin Perfil' }}</span>
+                </span>
+                <span class="sub-muted" [title]="row.cargo">{{ row.cargo || 'Sin cargo asignado' }}</span>
               </div>
             </ng-template>
           </ngx-datatable-column>
 
-          <!-- Columna: Contacto -->
+          <!-- Contacto -->
           <ngx-datatable-column name="CONTACTO" [width]="240">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="d-flex align-items-center">
-                <span [data-feather]="'mail'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Contacto</span>
-              </div>
-            </ng-template>
             <ng-template let-row="row" ngx-datatable-cell-template>
-              <div class="d-flex flex-column text-truncate">
-                <span class="font-weight-bold text-slate text-truncate" [title]="row.correo">
-                  {{ row.correo }}
-                </span>
-                <div class="d-flex align-items-center mt-25">
-                  <span class="badge-pastel-mono">@{{ row.login }}</span>
-                </div>
+              <div class="tbl-stack">
+                <span class="primary-text" [title]="row.correo">{{ row.correo || 'Sin correo' }}</span>
+                <code class="mono-pill">&#64;{{ row.login }}</code>
               </div>
             </ng-template>
           </ngx-datatable-column>
 
-          <!-- Columna: Última Actividad / Estatus -->
+          <!-- Última Actividad -->
           <ngx-datatable-column name="ACTIVIDAD" [width]="180">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="d-flex align-items-center">
-                <span [data-feather]="'clock'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Última Actividad</span>
-              </div>
-            </ng-template>
             <ng-template let-row="row" ngx-datatable-cell-template>
-              <div class="d-flex flex-column">
-                <span class="font-weight-bold text-slate font-small-2">
-                  {{ (row.firmadigital?.tiempo | date: 'dd/MM/yyyy HH:mm') || 'Sin registros' }}
-                </span>
-                <span class="font-small-1 text-muted mt-25">
-                  {{ row.firmadigital?.tiempo ? 'Acceso registrado' : 'Sin actividad' }}
-                </span>
+              <div class="tbl-stack">
+                <span class="primary-text">{{ (row.firmadigital?.tiempo | date: 'dd/MM/yyyy HH:mm') || 'Sin registros' }}</span>
+                <span class="sub-muted">{{ row.firmadigital?.tiempo ? 'Acceso registrado' : 'Sin actividad' }}</span>
               </div>
             </ng-template>
           </ngx-datatable-column>
 
-          <!-- Columna: Acciones Rápidas + Menú Contextual -->
-          <ngx-datatable-column name="ACCIONES" [width]="140" [sortable]="false" [canAutoResize]="false"
-            [cellClass]="'d-flex align-items-center justify-content-center'">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="w-100 text-center d-flex align-items-center justify-content-center">
-                <span [data-feather]="'sliders'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Acciones</span>
-              </div>
-            </ng-template>
+          <!-- Acciones -->
+          <ngx-datatable-column name="ACCIONES" [width]="155" [sortable]="false" [canAutoResize]="false" cellClass="tbl-actions-col" headerClass="tbl-actions-header">
             <ng-template ngx-datatable-cell-template let-row="row">
-              <div class="d-flex align-items-center justify-content-center gap-1 w-100">
-
-                <!-- Acción Rápida 1: Editar Usuario -->
-                <button type="button"
-                  class="btn btn-formal-icon btn-action-slate"
-                  (click)="EditarUser(row)"
-                  ngbTooltip="Editar Usuario">
-                  <span [data-feather]="'edit'" [size]="13"></span>
+              <div class="tbl-actions-group">
+                <button type="button" class="tbl-action-btn action-edit" (click)="EditarUser(row)" title="Editar Usuario">
+                  <i class="fa fa-pencil"></i>
                 </button>
-
-                <!-- Acción Rápida 2: Cambiar Clave -->
-                <button type="button"
-                  class="btn btn-formal-icon btn-action-slate"
-                  (click)="openChangePasswordModal(row, modalChangePass)"
-                  ngbTooltip="Cambiar Contraseña">
-                  <span [data-feather]="'key'" [size]="13"></span>
+                <button type="button" class="tbl-action-btn action-key" (click)="openChangePasswordModal(row, modalChangePass)" title="Cambiar Contraseña">
+                  <i class="fa fa-key"></i>
                 </button>
-
-                <!-- Menú Contextual Desplegable -->
                 <div ngbDropdown container="body" class="d-inline-block">
-                  <button ngbDropdownToggle type="button"
-                    class="btn btn-formal-icon btn-action-more hide-arrow"
-                    rippleEffect
-                    ngbTooltip="Más Opciones">
-                    <span [data-feather]="'more-vertical'" [size]="13"></span>
+                  <button ngbDropdownToggle type="button" class="tbl-action-btn action-more hide-arrow" title="Más Opciones">
+                    <i class="fa fa-ellipsis-v"></i>
                   </button>
-                  <div ngbDropdownMenu class="dropdown-menu-right formal-context-menu py-1">
-                    <div class="context-menu-header px-2 py-1">
-                      @{{ row.login }}
-                    </div>
-
-                    <a (click)="EditarUser(row)" ngbDropdownItem class="dropdown-item py-1 d-flex align-items-center">
-                      <span [data-feather]="'edit'" [size]="14" class="mr-2 text-slate"></span>
-                      <span>Editar Perfil</span>
+                  <div ngbDropdownMenu class="dropdown-menu-right ul-context-menu py-1">
+                    <div class="context-header px-2 py-50">&#64;{{ row.login }}</div>
+                    <a (click)="EditarUser(row)" ngbDropdownItem class="dropdown-item">
+                      <i class="fa fa-pencil mr-1"></i> Editar Perfil
                     </a>
-
-                    <a (click)="openChangePasswordModal(row, modalChangePass)" ngbDropdownItem class="dropdown-item py-1 d-flex align-items-center">
-                      <span [data-feather]="'key'" [size]="14" class="mr-2 text-slate"></span>
-                      <span>Cambiar Clave</span>
+                    <a (click)="openChangePasswordModal(row, modalChangePass)" ngbDropdownItem class="dropdown-item">
+                      <i class="fa fa-key mr-1"></i> Cambiar Clave
                     </a>
-
                     @if (!isBDV) {
-                      <a (click)="GeneraCaucion(row)" ngbDropdownItem class="dropdown-item py-1 d-flex align-items-center">
-                        <span [data-feather]="'printer'" [size]="14" class="mr-2 text-slate"></span>
-                        <span>Imprimir Caución</span>
+                      <a (click)="GeneraCaucion(row)" ngbDropdownItem class="dropdown-item">
+                        <i class="fa fa-print mr-1"></i> Imprimir Caución
                       </a>
                     }
-
                     @if (row.bloqueo) {
-                      <div class="dropdown-divider my-1"></div>
-                      <a (click)="DesbloquearUser(row)" ngbDropdownItem class="dropdown-item py-1 d-flex align-items-center text-warning">
-                        <span [data-feather]="'unlock'" [size]="14" class="mr-2 text-warning"></span>
-                        <span>Desbloquear Acceso</span>
+                      <div class="dropdown-divider"></div>
+                      <a (click)="DesbloquearUser(row)" ngbDropdownItem class="dropdown-item text-warning">
+                        <i class="fa fa-unlock mr-1"></i> Desbloquear Acceso
                       </a>
                     }
-
-                    <div class="dropdown-divider my-1"></div>
-
-                    <a (click)="EliminarUser(row)" ngbDropdownItem class="dropdown-item py-1 d-flex align-items-center text-danger">
-                      <span [data-feather]="'trash-2'" [size]="14" class="mr-2 text-danger"></span>
-                      <span>Eliminar Usuario</span>
+                    <div class="dropdown-divider"></div>
+                    <a (click)="EliminarUser(row)" ngbDropdownItem class="dropdown-item text-danger">
+                      <i class="fa fa-trash-o mr-1"></i> Eliminar Usuario
                     </a>
                   </div>
                 </div>
-
               </div>
             </ng-template>
           </ngx-datatable-column>
-
         </ngx-datatable>
-
       </div>
-    </section>
+    } @else {
+      <!-- VISTA TARJETAS PROPORCIONALES -->
+      <div class="ul-cards-grid">
+        @for (row of usuariosPaginados; track row.login || row.cedula || $index) {
+          <article class="user-modern-card">
+            <div class="card-top">
+              <div class="avatar-wrap">
+                @if (row.avatar && row.avatar.length > 0) {
+                  <img class="user-avatar-img lg" [src]="row.avatar" alt="avatar" />
+                } @else {
+                  <div class="user-initials-orb lg" [class.inactive]="!isUserActive(row)" [class.blocked]="row.bloqueo">
+                    {{ obtenerInicialesCortas(row.nombre, 'US') }}
+                  </div>
+                }
+                <span class="status-dot" [class.on]="isUserActive(row)" [class.blocked]="row.bloqueo"></span>
+              </div>
+              <div class="user-identity">
+                <h6 class="user-name" [title]="row.nombre">{{ row.nombre }}</h6>
+                <code class="mono-pill">&#64;{{ row.login }}</code>
+              </div>
+              <span class="st-pill" [ngClass]="isUserActive(row) ? 'st-mint' : 'st-amber'">
+                {{ isUserActive(row) ? 'Activo' : (row.bloqueo ? 'Bloqueado' : 'Inactivo') }}
+              </span>
+            </div>
 
+            <div class="card-details">
+              <div class="detail-line"><i class="fa fa-id-card-o"></i><span>CI: {{ row.cedula || 'N/A' }}</span></div>
+              <div class="detail-line"><i class="fa fa-envelope-o"></i><span>{{ row.correo || 'Sin correo' }}</span></div>
+              <div class="detail-line"><i class="fa fa-shield"></i><span>{{ row.Perfil?.descripcion || row.Perfil?.nombre || 'Sin Perfil' }}</span></div>
+            </div>
+
+            <div class="card-bottom">
+              <span class="sub-muted">{{ (row.firmadigital?.tiempo | date: 'dd/MM/yyyy') || 'Sin accesos' }}</span>
+              <div class="tbl-actions-group">
+                <button type="button" class="tbl-action-btn action-edit" (click)="EditarUser(row)" title="Editar">
+                  <i class="fa fa-pencil"></i>
+                </button>
+                <button type="button" class="tbl-action-btn action-key" (click)="openChangePasswordModal(row, modalChangePass)" title="Cambiar Clave">
+                  <i class="fa fa-key"></i>
+                </button>
+                @if (row.bloqueo) {
+                  <button type="button" class="tbl-action-btn action-unlock" (click)="DesbloquearUser(row)" title="Desbloquear">
+                    <i class="fa fa-unlock"></i>
+                  </button>
+                }
+                <button type="button" class="tbl-action-btn action-delete" (click)="EliminarUser(row)" title="Eliminar">
+                  <i class="fa fa-trash-o"></i>
+                </button>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    }
+
+    <!-- ===================================================================== -->
+    <!-- PAGINADOR ELEGANTE DE 3 ZONAS (INSPIRADO EN TOOLS/APPLICATIONS)       -->
+    <!-- ===================================================================== -->
+    @if (rowData.length > 0) {
+      <div class="ul-elegant-pagination mt-2">
+        <div class="pag-left-summary">
+          <i class="fa fa-bar-chart pag-icon"></i>
+          <span>
+            <strong>Mostrando {{ rangoInicio }}–{{ rangoFin }} de {{ rowData.length }}</strong>
+            <span class="sep">·</span>
+            <span class="txt-mint"><strong>{{ totalActivos }}</strong> activos</span>
+            <span class="sep">·</span>
+            <span class="txt-amber"><strong>{{ totalBloqueados }}</strong> bloqueados</span>
+          </span>
+        </div>
+
+        <div class="pag-center-controls">
+          <ngb-pagination
+            [(page)]="pageCards"
+            [pageSize]="basicSelectedOption"
+            [collectionSize]="rowData.length"
+            [maxSize]="5"
+            [rotate]="true"
+            [boundaryLinks]="true"
+            size="sm">
+          </ngb-pagination>
+        </div>
+
+        <div class="pag-right-size">
+          <span class="size-label">Por pág.:</span>
+          <div class="size-pill-group">
+            @for (sz of pageSizeOptions; track sz) {
+              <button
+                type="button"
+                class="size-btn"
+                [class.active]="basicSelectedOption === sz"
+                (click)="cambiarPageSize(sz)">
+                {{ sz }}
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    }
   </div>
 </div>
 
 <!-- ========================================================================= -->
-<!-- MODAL: CAMBIO DE CONTRASEÑA (ESTILO SWEETALERT LOGOUT, 24PX, SIN ICONOS)    -->
+<!-- MODAL: CAMBIO DE CONTRASEÑA (SANDRA PASTEL MATTE)                         -->
 <!-- ========================================================================= -->
 <ng-template #modalChangePass let-modal>
-  <div class="modal-formal-dialog">
-    <!-- Header -->
-    <div class="modal-header formal-modal-header py-2 px-3 d-flex align-items-center justify-content-between">
-      <div class="d-flex align-items-center">
-        <div class="formal-modal-icon-box mr-2">
-          <span [data-feather]="'key'" [size]="16"></span>
+  <div class="ul-modal-dialog">
+    <div class="ul-modal-header">
+      <div class="modal-title-group">
+        <div class="modal-orb">
+          <i class="fa fa-key"></i>
         </div>
         <div>
-          <h6 class="modal-title font-weight-bold mb-0 text-slate-900">Cambio de Contraseña</h6>
-          <span class="text-muted font-small-1">Usuario: <b>{{ selectedUser?.nombre }}</b> (@{{ selectedUser?.login }})</span>
+          <h5 class="modal-title mb-0">Cambio de Contraseña</h5>
+          <small class="text-muted">Usuario: <strong>{{ selectedUser?.nombre }}</strong> (&#64;{{ selectedUser?.login }})</small>
         </div>
       </div>
-      <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Close">
-        &times;
+      <button type="button" class="close-modal-btn" (click)="modal.dismiss('Cross click')" aria-label="Cerrar">
+        <i class="fa fa-times"></i>
       </button>
     </div>
 
-    <!-- Body -->
-    <div class="modal-body p-3" tabindex="0" ngbAutofocus>
-      <!-- Paso 1: Validación 2FA / TOTP (Solo si tiene token) -->
+    <div class="ul-modal-body" tabindex="0" ngbAutofocus>
+      <!-- Paso 1: 2FA / TOTP -->
       @if (isTotpStep && !isSuccess) {
         <div>
-          <div class="formal-alert mb-3" role="alert">
-            <div class="d-flex align-items-center">
-              <span [data-feather]="'shield'" [size]="16" class="text-slate mr-2 flex-shrink-0"></span>
-              <span class="font-small-2 text-slate-700">
-                El usuario tiene <b>2FA activo</b>. Ingrese el código de 6 dígitos emitido por su aplicación autenticadora para verificar identidad.
-              </span>
-            </div>
+          <div class="ul-info-banner mb-3">
+            <i class="fa fa-shield"></i>
+            <span>El usuario tiene <strong>2FA activo</strong>. Ingresa el código de 6 dígitos de su aplicación autenticadora.</span>
           </div>
           <div class="text-center">
-            <label class="d-block mb-1 font-weight-bold text-slate">Código de Verificación (TOTP)</label>
-            <p class="text-muted font-small-2 mb-2">
-              Ingrese el código temporal de 6 dígitos para autorizar el cambio.
-            </p>
+            <label class="ul-field-label justify-content-center mb-1">Código de Verificación (TOTP)</label>
             <div class="otp-container" [class.shake]="isOtpInvalid">
               <div class="otp-wrapper">
-                <input #otp0 type="tel" class="otp-box form-control" maxlength="1" (input)="onInput($event, otp1)" (keydown)="onKeydown($event, null)" (paste)="onPaste($event)">
-                <input #otp1 type="tel" class="otp-box form-control" maxlength="1" (input)="onInput($event, otp2)" (keydown)="onKeydown($event, otp0)">
-                <input #otp2 type="tel" class="otp-box form-control" maxlength="1" (input)="onInput($event, otp3)" (keydown)="onKeydown($event, otp1)">
+                <input #otp0 type="tel" class="otp-box form-control" maxlength="1" (input)="onInput($event, otp1)" (keydown)="onKeydown($event, null)" (paste)="onPaste($event)" />
+                <input #otp1 type="tel" class="otp-box form-control" maxlength="1" (input)="onInput($event, otp2)" (keydown)="onKeydown($event, otp0)" />
+                <input #otp2 type="tel" class="otp-box form-control" maxlength="1" (input)="onInput($event, otp3)" (keydown)="onKeydown($event, otp1)" />
                 <span class="otp-divider"></span>
-                <input #otp3 type="tel" class="otp-box form-control" maxlength="1" (input)="onInput($event, otp4)" (keydown)="onKeydown($event, otp2)">
-                <input #otp4 type="tel" class="otp-box form-control" maxlength="1" (input)="onInput($event, otp5)" (keydown)="onKeydown($event, otp3)">
-                <input #otp5 type="tel" class="otp-box form-control" maxlength="1" (input)="onInput($event, null)" (keydown)="onKeydown($event, otp4)">
+                <input #otp3 type="tel" class="otp-box form-control" maxlength="1" (input)="onInput($event, otp4)" (keydown)="onKeydown($event, otp2)" />
+                <input #otp4 type="tel" class="otp-box form-control" maxlength="1" (input)="onInput($event, otp5)" (keydown)="onKeydown($event, otp3)" />
+                <input #otp5 type="tel" class="otp-box form-control" maxlength="1" (input)="onInput($event, null)" (keydown)="onKeydown($event, otp4)" />
               </div>
             </div>
           </div>
@@ -422,92 +416,82 @@
       @if (!isTotpStep && !isSuccess) {
         <div>
           <div class="form-group mb-2">
-            <label class="form-label-formal">
-              <span [data-feather]="'lock'" class="mr-1 text-slate" [size]="12"></span>Nueva Contraseña
-            </label>
-            <div class="input-group input-group-merge input-group-formal">
-              <input [type]="passwordTextType ? 'text' : 'password'"
-                class="form-control"
+            <label class="ul-field-label"><i class="fa fa-lock"></i> Nueva Contraseña</label>
+            <div class="input-group">
+              <input
+                [type]="passwordTextType ? 'text' : 'password'"
+                class="form-control ul-input"
                 [formControl]="newPasswordCtrl"
                 (blur)="validatePassword()"
                 [class.is-invalid]="isPasswordInvalid"
-                placeholder="············" />
+                placeholder="Ingresa la nueva clave" />
               <div class="input-group-append">
-                <button class="btn btn-link btn-sm text-muted p-1" type="button" (click)="passwordTextType = !passwordTextType">
-                  <i class="feather font-small-4" [ngClass]="{'icon-eye-off': passwordTextType, 'icon-eye': !passwordTextType}"></i>
+                <button class="btn btn-outline-secondary" type="button" (click)="passwordTextType = !passwordTextType">
+                  <i class="fa" [ngClass]="passwordTextType ? 'fa-eye-slash' : 'fa-eye'"></i>
                 </button>
               </div>
             </div>
-            <!-- Indicador de Fuerza de Contraseña -->
+
             @if (newPasswordCtrl.value?.length) {
               <div class="mt-1">
                 <div class="d-flex justify-content-between align-items-center mb-50">
                   <small class="font-weight-bold"
                     [ngClass]="{'text-danger': passwordStrengthWidth < 40, 'text-warning': passwordStrengthWidth >= 40 && passwordStrengthWidth < 80, 'text-success': passwordStrengthWidth >= 80}">
-                    Nivel de seguridad: {{ passwordStrengthLabel }}
+                    Seguridad: {{ passwordStrengthLabel }}
                   </small>
                   <small class="text-muted">{{ passwordStrengthWidth }}%</small>
                 </div>
-                <div class="progress" style="height: 6px; border-radius: 4px; background: #e2e8f0;">
-                  <div class="progress-bar" role="progressbar" [ngClass]="passwordStrengthColor"
-                    [style.width.%]="passwordStrengthWidth" aria-valuemin="0" aria-valuemax="100"></div>
+                <div class="progress" style="height: 6px; border-radius: 999px; background: #ece7f8;">
+                  <div class="progress-bar" role="progressbar" [ngClass]="passwordStrengthColor" [style.width.%]="passwordStrengthWidth"></div>
                 </div>
               </div>
             }
           </div>
 
-          <div class="form-group mb-1">
-            <label class="form-label-formal">
-              <span [data-feather]="'shield'" class="mr-1 text-slate" [size]="12"></span>Confirmar Contraseña
-            </label>
-            <div class="input-group input-group-merge input-group-formal">
-              <input [type]="confirmpasswordTextType ? 'text' : 'password'"
-                class="form-control"
+          <div class="form-group mb-0">
+            <label class="ul-field-label"><i class="fa fa-shield"></i> Confirmar Contraseña</label>
+            <div class="input-group">
+              <input
+                [type]="confirmpasswordTextType ? 'text' : 'password'"
+                class="form-control ul-input"
                 [formControl]="confirmPasswordCtrl"
-                placeholder="············"
+                placeholder="Repite la nueva clave"
                 [class.is-invalid]="newPasswordCtrl.value !== confirmPasswordCtrl.value && confirmPasswordCtrl.value?.length" />
               <div class="input-group-append">
-                <button class="btn btn-link btn-sm text-muted p-1" type="button" (click)="confirmpasswordTextType = !confirmpasswordTextType">
-                  <i class="feather font-small-4" [ngClass]="{'icon-eye-off': confirmpasswordTextType, 'icon-eye': !confirmpasswordTextType}"></i>
+                <button class="btn btn-outline-secondary" type="button" (click)="confirmpasswordTextType = !confirmpasswordTextType">
+                  <i class="fa" [ngClass]="confirmpasswordTextType ? 'fa-eye-slash' : 'fa-eye'"></i>
                 </button>
               </div>
             </div>
             @if (newPasswordCtrl.value !== confirmPasswordCtrl.value && confirmPasswordCtrl.value?.length) {
-              <small class="text-danger mt-25 d-block">
-                Las contraseñas no coinciden
-              </small>
+              <small class="text-danger mt-25 d-block">Las contraseñas no coinciden</small>
             }
           </div>
         </div>
       }
 
-      <!-- Paso 3: Confirmación de Éxito -->
+      <!-- Paso 3: Éxito -->
       @if (isSuccess) {
         <div class="text-center py-3">
-          <div class="mb-2 text-success">
-            <span [data-feather]="'check-circle'" [size]="48"></span>
-          </div>
-          <h5 class="font-weight-bold text-slate-900 mb-1">¡Contraseña Actualizada!</h5>
-          <p class="text-muted font-small-2 mb-0">La nueva clave se ha establecido satisfactoriamente para la cuenta.</p>
+          <div class="success-orb mx-auto mb-2"><i class="fa fa-check"></i></div>
+          <h5 class="font-weight-bold mb-50">¡Contraseña Actualizada!</h5>
+          <p class="text-muted small mb-0">La nueva clave se estableció correctamente.</p>
         </div>
       }
     </div>
 
-    <!-- Footer con botones estilo SweetAlert Logout (sin iconos, 44px, curvas 14px) -->
-    <div class="modal-footer formal-modal-footer d-flex justify-content-end">
+    <div class="ul-modal-footer">
       @if (!isSuccess) {
-        <button type="button" class="btn btn-swal-neutral" (click)="modal.dismiss('cancel')">
-          Cancelar
-        </button>
-        <button type="button" class="btn btn-swal-purple" (click)="acceptChangePassword()"
+        <button type="button" class="btn-ul btn-ul-soft" (click)="modal.dismiss('cancel')">Cancelar</button>
+        <button
+          type="button"
+          class="btn-ul btn-ul-primary"
+          (click)="acceptChangePassword()"
           [disabled]="isPasswordInvalid || newPasswordCtrl.value !== confirmPasswordCtrl.value || passwordStrengthWidth < 80">
-          Confirmar Cambio
+          <i class="fa fa-check"></i> Confirmar Cambio
         </button>
-      }
-      @if (isSuccess) {
-        <button type="button" class="btn btn-swal-purple" (click)="modal.close('Ok')">
-          Cerrar
-        </button>
+      } @else {
+        <button type="button" class="btn-ul btn-ul-primary" (click)="modal.close('Ok')">Cerrar</button>
       }
     </div>
   </div>

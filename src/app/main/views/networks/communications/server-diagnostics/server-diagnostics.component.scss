@@ -1,0 +1,1011 @@
+// =========================================================================
+// Diagnóstico & Salud del Servidor Sandra — Tema Sandra Pastel Matte
+// =========================================================================
+
+.diag-studio-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  color: #3f3858;
+}
+
+.btn-diag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  height: 38px;
+  padding: 0 0.95rem;
+  border-radius: 10px;
+  font-size: 0.81rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.16s ease;
+
+  &.btn-sm {
+    height: 35px;
+    padding: 0 0.8rem;
+    font-size: 0.78rem;
+  }
+
+  &.btn-xs {
+    height: 30px;
+    padding: 0 0.65rem;
+    font-size: 0.74rem;
+    border-radius: 8px;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.btn-diag-primary {
+  background: #6e5fa8;
+  color: #ffffff;
+  &:hover:not(:disabled) {
+    background: #5d4f95;
+  }
+}
+
+.btn-diag-soft {
+  background: #ffffff;
+  color: #5b537d;
+  border-color: #dcd5f2;
+  &:hover:not(:disabled) {
+    background: #f4f2fb;
+  }
+}
+
+.btn-diag-mint {
+  background: #e8f5ed;
+  color: #217347;
+  border-color: #bde4cc;
+}
+
+// Hero Banner
+.diag-hero-banner {
+  background: linear-gradient(135deg, #fbfaff 0%, #f4f2fb 55%, #eef7f3 100%);
+  border: 1px solid #dfd8f3;
+  border-radius: 16px;
+  padding: 1.15rem 1.3rem;
+  box-shadow: 0 4px 18px rgba(110, 95, 168, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+
+  .hero-top-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.85rem;
+  }
+
+  .hero-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+  }
+
+  .hero-icon-orb {
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    background: linear-gradient(135deg, #2d8a5e, #54b285);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    flex-shrink: 0;
+
+    &[data-health="ALERTA"] {
+      background: linear-gradient(135deg, #c98636, #e0a756);
+    }
+    &[data-health="CRITICO"] {
+      background: linear-gradient(135deg, #c4546b, #df7b90);
+    }
+  }
+
+  .hero-title-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .hero-title {
+    font-size: 1.12rem;
+    font-weight: 700;
+    color: #3f3858;
+  }
+
+  .health-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    padding: 0.16rem 0.62rem;
+    border-radius: 999px;
+    font-size: 0.71rem;
+    font-weight: 800;
+    background: #e8f5ed;
+    color: #217347;
+    border: 1px solid #bde4cc;
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #28a765;
+    }
+
+    &[data-health="ALERTA"] {
+      background: #fef6ea;
+      color: #b4691e;
+      border-color: #f4ddb8;
+      .pulse-dot {
+        background: #d98a32;
+      }
+    }
+    &[data-health="CRITICO"] {
+      background: #fdf1f4;
+      color: #c4546b;
+      border-color: #f3cdd6;
+      .pulse-dot {
+        background: #c4546b;
+      }
+    }
+  }
+
+  .host-pill {
+    font-size: 0.72rem;
+    color: #6e5fa8;
+    background: #efeafc;
+    padding: 0.14rem 0.5rem;
+    border-radius: 7px;
+    font-weight: 700;
+  }
+
+  .hero-subtitle {
+    font-size: 0.81rem;
+    color: #6b6384;
+    margin-top: 0.15rem;
+  }
+
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .diag-alerts-strip {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+
+    .alert-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 0.8rem;
+      border-radius: 10px;
+      background: #fef6ea;
+      border: 1px solid #f4ddb8;
+      color: #9e5a16;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+  }
+
+  .diag-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.6rem;
+
+    @media (max-width: 767px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .kpi-chip {
+      background: rgba(255, 255, 255, 0.88);
+      border: 1.5px solid #e4def5;
+      border-radius: 12px;
+      padding: 0.58rem 0.8rem;
+      display: flex;
+      flex-direction: column;
+
+      .kpi-label {
+        font-size: 0.67rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #7c7498;
+      }
+
+      .kpi-value {
+        font-size: 1.04rem;
+        font-weight: 800;
+        color: #3f3858;
+      }
+
+      .kpi-sub {
+        font-size: 0.7rem;
+        color: #8c84a8;
+      }
+
+      &[data-state="alerta"] {
+        border-color: #f4ddb8;
+        .kpi-value {
+          color: #b4691e;
+        }
+      }
+      &[data-state="critico"] {
+        border-color: #f3cdd6;
+        .kpi-value {
+          color: #c4546b;
+        }
+      }
+      &.kpi-accent {
+        background: #f3effd;
+        border-color: #d6cbf4;
+        .kpi-value {
+          color: #6e5fa8;
+        }
+      }
+    }
+  }
+
+  .diag-subnav-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    padding-top: 0.45rem;
+    border-top: 1px dashed #dfd8f3;
+
+    .subnav-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      height: 36px;
+      padding: 0 0.85rem;
+      border-radius: 999px;
+      border: 1.5px solid #dcd5f2;
+      background: #ffffff;
+      color: #5b537d;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+
+      &:hover {
+        background: #faf8ff;
+        border-color: #b7a8e3;
+      }
+
+      &.active {
+        background: #6e5fa8;
+        border-color: #6e5fa8;
+        color: #ffffff;
+        box-shadow: 0 3px 10px rgba(110, 95, 168, 0.24);
+
+        .subnav-badge {
+          background: rgba(255, 255, 255, 0.22);
+          color: #ffffff;
+        }
+      }
+
+      .subnav-badge {
+        font-size: 0.69rem;
+        font-weight: 700;
+        padding: 0.06rem 0.42rem;
+        border-radius: 999px;
+        background: #efeafc;
+        color: #6e5fa8;
+      }
+    }
+  }
+}
+
+.diag-state-card {
+  background: #ffffff;
+  border: 1.5px solid #e4def5;
+  border-radius: 15px;
+  padding: 3rem 1.5rem;
+  text-align: center;
+}
+
+.diag-panel-card {
+  background: #ffffff;
+  border: 1.5px solid #e4def5;
+  border-radius: 15px;
+  overflow: hidden;
+  box-shadow: 0 3px 12px rgba(91, 83, 125, 0.04);
+
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.85rem 1.1rem;
+    background: #faf9fe;
+    border-bottom: 1px solid #ece7f8;
+    font-weight: 700;
+    font-size: 0.88rem;
+    color: #3f3858;
+  }
+
+  .panel-body {
+    padding: 1.15rem 1.2rem;
+  }
+}
+
+// Sub-sección 1: Sistema & Carpetas
+.sistema-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 1rem;
+
+  @media (max-width: 991px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.resource-meter-block {
+  .meter-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.84rem;
+    margin-bottom: 0.4rem;
+  }
+
+  .meter-pct {
+    font-weight: 800;
+    color: #217347;
+
+    &[data-state="alerta"] {
+      color: #b4691e;
+    }
+    &[data-state="critico"] {
+      color: #c4546b;
+    }
+  }
+
+  .meter-track {
+    height: 10px;
+    border-radius: 999px;
+    background: #f1eef9;
+    overflow: hidden;
+  }
+
+  .meter-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #54b285, #2d8a5e);
+    transition: width 0.35s ease;
+
+    &[data-state="alerta"] {
+      background: linear-gradient(90deg, #e0a756, #c98636);
+    }
+    &[data-state="critico"] {
+      background: linear-gradient(90deg, #df7b90, #c4546b);
+    }
+  }
+
+  .meter-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.4rem;
+    font-size: 0.74rem;
+    color: #746c90;
+    margin-top: 0.38rem;
+  }
+}
+
+.tech-specs-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed #e6e0f5;
+
+  .spec-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.78rem;
+
+    .spec-k {
+      font-weight: 700;
+      color: #7c7498;
+      flex-shrink: 0;
+    }
+
+    .spec-v {
+      font-size: 0.75rem;
+      color: #4b4269;
+      background: #f6f4fc;
+      padding: 0.12rem 0.5rem;
+      border-radius: 6px;
+      text-align: right;
+      word-break: break-all;
+    }
+  }
+}
+
+.folders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+
+  .folder-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.68rem 0.85rem;
+    border-radius: 11px;
+    border: 1px solid #ece7f8;
+    background: #fcfbfe;
+
+    &.missing {
+      opacity: 0.65;
+    }
+
+    .folder-left {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 0;
+    }
+
+    .folder-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: #efeafc;
+      color: #6e5fa8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .folder-name {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #3f3858;
+    }
+
+    .folder-path {
+      font-size: 0.72rem;
+      color: #7c7498;
+      background: transparent;
+      padding: 0;
+    }
+
+    .folder-right {
+      text-align: right;
+      flex-shrink: 0;
+
+      .folder-size {
+        display: block;
+        font-size: 0.86rem;
+        color: #4b3e82;
+      }
+      .folder-files {
+        font-size: 0.71rem;
+        color: #7c7498;
+      }
+      .missing-pill {
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: #b4691e;
+        background: #fef6ea;
+        padding: 0.14rem 0.5rem;
+        border-radius: 999px;
+      }
+    }
+  }
+}
+
+// Sub-sección 2: Comandos
+.level-pill {
+  font-size: 0.71rem;
+  font-weight: 800;
+  padding: 0.16rem 0.58rem;
+  border-radius: 999px;
+  background: #e8f5ed;
+  color: #217347;
+
+  &[data-level="DEGRADADO"],
+  &[data-level="OPERATIVO"] {
+    background: #fef6ea;
+    color: #b4691e;
+  }
+  &[data-level="CRITICO"] {
+    background: #fdf1f4;
+    color: #c4546b;
+  }
+}
+
+.extra-cmd-input {
+  width: 210px;
+  border-radius: 9px;
+  border-color: #dcd5f2;
+}
+
+.cmd-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2rem;
+  padding: 0.65rem 0.9rem;
+  background: #faf9fe;
+  border: 1px solid #ece7f8;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  color: #5b537d;
+}
+
+.cmd-filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+
+  .cmd-cat-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+
+    .cat-pill {
+      border: 1px solid #dcd5f2;
+      background: #ffffff;
+      color: #5b537d;
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 0.22rem 0.65rem;
+      border-radius: 999px;
+      cursor: pointer;
+
+      &.active {
+        background: #6e5fa8;
+        border-color: #6e5fa8;
+        color: #ffffff;
+      }
+      &.pill-rose {
+        border-color: #f3cdd6;
+        color: #c4546b;
+        &.active {
+          background: #c4546b;
+          color: #ffffff;
+        }
+      }
+    }
+  }
+
+  .cmd-search-input {
+    width: 220px;
+    border-radius: 9px;
+    border-color: #dcd5f2;
+  }
+}
+
+.cmd-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 0.7rem;
+
+  .cmd-card {
+    border: 1px solid #e6e0f5;
+    border-radius: 12px;
+    padding: 0.8rem 0.9rem;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+
+    &.cmd-ok {
+      border-left: 3px solid #54b285;
+    }
+    &.cmd-missing {
+      border-left: 3px solid #d96b82;
+      background: #fff8fa;
+    }
+
+    .cmd-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .cmd-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #c4546b;
+      &.on {
+        background: #28a765;
+      }
+    }
+
+    .cmd-name {
+      font-family: monospace;
+      font-size: 0.88rem;
+      color: #3f3858;
+    }
+
+    .crit-pill {
+      font-size: 0.64rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 0.08rem 0.4rem;
+      border-radius: 6px;
+      background: #f1eef9;
+      color: #635985;
+
+      &[data-crit="critico"] {
+        background: #fdf1f4;
+        color: #c4546b;
+      }
+      &[data-crit="recomendado"] {
+        background: #fef6ea;
+        color: #b4691e;
+      }
+    }
+
+    .cat-tag {
+      font-size: 0.68rem;
+      color: #8c84a8;
+      text-transform: uppercase;
+    }
+
+    .cmd-module {
+      font-size: 0.76rem;
+      color: #635b7e;
+    }
+
+    .cmd-detail code {
+      font-size: 0.72rem;
+      color: #6e5fa8;
+      background: #f4f2fb;
+      padding: 0.06rem 0.35rem;
+      border-radius: 5px;
+    }
+
+    .cmd-version {
+      font-size: 0.71rem;
+      color: #7c7498;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cmd-error {
+      font-size: 0.74rem;
+      color: #c4546b;
+      font-weight: 600;
+    }
+
+    .cmd-install-hint {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.4rem;
+      background: #ffffff;
+      border: 1px dashed #e2dbf4;
+      border-radius: 8px;
+      padding: 0.25rem 0.45rem;
+
+      code {
+        font-size: 0.7rem;
+        color: #4b3e82;
+        word-break: break-all;
+      }
+
+      .copy-mini-btn {
+        border: none;
+        background: #efeafc;
+        color: #6e5fa8;
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+        flex-shrink: 0;
+        cursor: pointer;
+      }
+    }
+  }
+}
+
+// Sub-sección 3: Escáner TCP & URLs
+.red-tools-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+
+  @media (max-width: 991px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.diag-field-label {
+  display: block;
+  font-size: 0.71rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #635985;
+  margin-bottom: 0.28rem;
+}
+
+.diag-input {
+  border-radius: 9px;
+  border: 1.5px solid #dcd5f2;
+  font-size: 0.83rem;
+}
+
+.check-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #5b537d;
+  cursor: pointer;
+}
+
+.scan-summary-pill {
+  font-size: 0.78rem;
+  color: #4b3e82;
+  background: #f4f1fd;
+  border: 1px solid #dcd5f2;
+  padding: 0.4rem 0.75rem;
+  border-radius: 9px;
+}
+
+.scan-results-scroll {
+  max-height: 310px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.host-res-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid #ece7f8;
+  background: #fcfbfe;
+
+  &.host-up {
+    border-left: 3px solid #54b285;
+  }
+  &.host-down {
+    border-left: 3px solid #d8d2e8;
+    opacity: 0.75;
+  }
+
+  .ports-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .port-chip {
+    font-size: 0.71rem;
+    font-weight: 700;
+    font-family: monospace;
+    background: #e8f5ed;
+    color: #217347;
+    padding: 0.08rem 0.45rem;
+    border-radius: 6px;
+  }
+
+  .port-none {
+    font-size: 0.72rem;
+    color: #9b93b8;
+  }
+
+  .host-lat-pill {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.16rem 0.55rem;
+    border-radius: 999px;
+    background: #f1eef9;
+    color: #7c7498;
+    flex-shrink: 0;
+
+    &.up {
+      background: #e8f5ed;
+      color: #217347;
+    }
+  }
+}
+
+.method-switch {
+  display: inline-flex;
+  background: #efeafc;
+  padding: 3px;
+  border-radius: 9px;
+
+  .m-btn {
+    border: none;
+    background: transparent;
+    color: #5b537d;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.25rem 0.7rem;
+    border-radius: 7px;
+    cursor: pointer;
+
+    &.active {
+      background: #6e5fa8;
+      color: #ffffff;
+    }
+  }
+}
+
+.url-res-card {
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid #ece7f8;
+  background: #fcfbfe;
+
+  &.url-ok {
+    border-left: 3px solid #54b285;
+  }
+  &.url-fail {
+    border-left: 3px solid #d96b82;
+    background: #fff8fa;
+  }
+
+  .url-label {
+    font-size: 0.8rem;
+    font-family: monospace;
+    word-break: break-all;
+  }
+
+  .status-code-pill {
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 0.14rem 0.5rem;
+    border-radius: 999px;
+    background: #fdf1f4;
+    color: #c4546b;
+    flex-shrink: 0;
+
+    &.ok {
+      background: #e8f5ed;
+      color: #217347;
+    }
+  }
+
+  .url-err-msg {
+    font-size: 0.74rem;
+    color: #c4546b;
+    margin-top: 0.25rem;
+  }
+
+  .url-timings-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    font-size: 0.73rem;
+    color: #635b7e;
+    margin-top: 0.35rem;
+  }
+
+  .tls-meta-line {
+    font-size: 0.72rem;
+    margin-top: 0.25rem;
+  }
+}
+
+// Sub-sección 4: Velocímetro
+.size-selector-pills {
+  display: inline-flex;
+  background: #f4f2fb;
+  border: 1px solid #e2dbf4;
+  border-radius: 9px;
+  padding: 3px;
+  gap: 2px;
+
+  .mb-btn {
+    border: none;
+    background: transparent;
+    color: #5b537d;
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 0.22rem 0.6rem;
+    border-radius: 7px;
+    cursor: pointer;
+
+    &.active {
+      background: #6e5fa8;
+      color: #ffffff;
+    }
+  }
+}
+
+.speed-meters-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+
+  @media (max-width: 767px) {
+    grid-template-columns: 1fr;
+  }
+
+  .speed-gauge-card {
+    background: #fcfbfe;
+    border: 1.5px solid #e6e0f5;
+    border-radius: 15px;
+    padding: 1.5rem 1.25rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.45rem;
+    transition: all 0.2s ease;
+
+    &.active-phase {
+      border-color: #6e5fa8;
+      background: #f5f2fd;
+      box-shadow: 0 6px 18px rgba(110, 95, 168, 0.14);
+    }
+
+    .gauge-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      margin-bottom: 0.2rem;
+
+      &.icon-down {
+        background: #e8f5ed;
+        color: #217347;
+      }
+      &.icon-up {
+        background: #efeafc;
+        color: #6e5fa8;
+      }
+    }
+
+    .gauge-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: #746c90;
+    }
+
+    .gauge-value {
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: #3f3858;
+      line-height: 1.1;
+
+      small {
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: #7c7498;
+      }
+    }
+
+    .gauge-sub {
+      font-size: 0.78rem;
+      color: #746c90;
+    }
+  }
+}

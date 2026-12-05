@@ -166,6 +166,41 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
   public liveList: ConexionActivaInfo[] = [];
   public autoRefreshEnabled: boolean = false;
   public readonly autoRefreshIntervalSec: number = 10;
+  public mostrarMonitorSandra: boolean = false;
+
+  // Paginación elegante de 3 zonas
+  public pageActual: number = 1;
+  public pageSize: number = 10;
+  public readonly pageSizeOptions: number[] = [10, 20, 35, 50];
+
+  get conexionesPaginadas(): any[] {
+    const start = (this.pageActual - 1) * this.pageSize;
+    return (this._rowData() || []).slice(start, start + this.pageSize);
+  }
+
+  get rangoInicio(): number {
+    const len = this._rowData().length;
+    if (len === 0) return 0;
+    return (this.pageActual - 1) * this.pageSize + 1;
+  }
+
+  get rangoFin(): number {
+    const len = this._rowData().length;
+    if (len === 0) return 0;
+    return Math.min(this.pageActual * this.pageSize, len);
+  }
+
+  cambiarPageSize(size: number): void {
+    this.pageSize = size;
+    this.basicSelectedOptionCtrl.setValue(size, { emitEvent: false });
+    this.pageActual = 1;
+  }
+
+  ocultarMonitorSandra(): void {
+    this.detenerAutoRefresh();
+    this.mostrarMonitorSandra = false;
+    this.cdr.detectChanges();
+  }
 
   public sandraMonitor: SandraMonitorState = {
     scanning: false,
@@ -452,6 +487,7 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
 
   public ejecutarMonitoreoRapido(ping: boolean, detalle: boolean): void {
     if (this.sandraMonitor.scanning) return;
+    this.mostrarMonitorSandra = true;
 
     this.iniciarEstadoSandra(
       detalle ? 'detalle' : ping ? 'ping' : 'pool',
@@ -765,19 +801,47 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
       });
     }
 
-    // Ordenar primero las conexiones monitoreadas en pool, luego activas, luego alfabético
+    // Ordenar estrictamente por nivel de actividad real:
+    // 1) En pool activas (mayor uso/sesiones/saturación, luego menor latencia)
+    // 2) En pool con alerta/error
+    // 3) Habilitadas sin pool
+    // 4) Inactivas
+    const puntajeActividad = (item: any): number => {
+      const live = item?.liveInfo;
+      if (live && live.activa && !live.error) return 4;
+      if (live) return 3;
+      if (this.isRowActive(item)) return 2;
+      return 1;
+    };
+
+    const usoActividad = (item: any): number => {
+      const pool = item?.liveInfo?.pool;
+      if (!pool) return 0;
+      return (
+        (Number(pool.in_use) || 0) * 100 +
+        (Number(pool.sessions_in_progress) || 0) * 100 +
+        (Number(pool.saturacion_pct) || 0)
+      );
+    };
+
     filtered.sort((a, b) => {
-      const aLive = a?.liveInfo ? 1 : 0;
-      const bLive = b?.liveInfo ? 1 : 0;
-      if (bLive !== aLive) return bLive - aLive;
-      const aAct = this.isRowActive(a) ? 1 : 0;
-      const bAct = this.isRowActive(b) ? 1 : 0;
-      if (bAct !== aAct) return bAct - aAct;
+      const diffScore = puntajeActividad(b) - puntajeActividad(a);
+      if (diffScore !== 0) return diffScore;
+
+      const diffUso = usoActividad(b) - usoActividad(a);
+      if (diffUso !== 0) return diffUso;
+
+      const aLat = a?.liveInfo?.latencia_ms ?? Number.MAX_SAFE_INTEGER;
+      const bLat = b?.liveInfo?.latencia_ms ?? Number.MAX_SAFE_INTEGER;
+      if (aLat !== bLat) return aLat - bLat;
+
       return String(a?.id || a?.driver || '').localeCompare(
         String(b?.id || b?.driver || ''),
         'es',
       );
     });
+
+    this.pageActual = 1;
 
     this._rowData.set(filtered);
     this._count.set(filtered.length);

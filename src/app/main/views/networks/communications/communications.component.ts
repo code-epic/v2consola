@@ -1,9 +1,14 @@
-import { Component, OnInit, ViewChild, ViewEncapsulation, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, ViewChild, ViewEncapsulation, signal } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { Subject } from 'rxjs';
 import { ColumnMode, DatatableComponent, SelectionType, NgxDatatableModule } from '@swimlane/ngx-datatable';
 
-import { ApiService, IAPICore } from '@services/apicore/api.service';
+import {
+  ApiService,
+  DiagnosticoHostScanResultado,
+  DiagnosticoRedScanResponse,
+  IAPICore,
+} from '@services/apicore/api.service';
 import { WsocketsService } from '@services/websockets/wsockets.service';
 import { NgbModal, NgbActiveModal, NgbModalConfig, NgbModule } from '@ng-bootstrap/ng-bootstrap';
 import { NgSelectConfig, NgSelectModule } from '@ng-select/ng-select';
@@ -12,6 +17,7 @@ import { UtilService } from '@services/util/util.service';
 import { ComunicationsService } from '@services/networks/comunications.service';
 import { CoreCommonModule } from '@core/common.module';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
+import { ServerDiagnosticsComponent } from './server-diagnostics/server-diagnostics.component';
 import JSONFormatter from 'json-formatter-js';
 
 
@@ -28,11 +34,14 @@ import JSONFormatter from 'json-formatter-js';
         NgbModule,
         ContentHeaderComponent,
         NgxDatatableModule,
-        NgSelectModule
+        NgSelectModule,
+        ServerDiagnosticsComponent,
     ]
 })
 
 export class CommunicationsComponent implements OnInit {
+
+  public seccionActiva: 'dispositivos' | 'diagnostico' = 'dispositivos';
 
   @ViewChild(DatatableComponent) table: DatatableComponent;
 
@@ -69,17 +78,268 @@ export class CommunicationsComponent implements OnInit {
   xrsCtrl = new FormControl({value: '', disabled: true});
 
   public selectedStatusFilter: string = 'all'; // 'all' | 'activos' | 'inactivos'
+  public displayMode: 'table' | 'cards' = 'table';
+  public pageActual: number = 1;
+  public readonly pageSizeOptions: number[] = [10, 20, 35, 50];
+
+  // Revisión TCP automática en tiempo real de los hosts del inventario
+  public isVerificandoRed: boolean = false;
+  public estadoRedPorHost: Record<string, DiagnosticoHostScanResultado> = {};
+  public ultimaRevisionRed: { activos: number; inactivos: number; duracionMs: number } | null = null;
+
+  // Escaneo TCP en modal Escanear Red (#ModalScanF)
+  public scanRedModalIps: string = '';
+  public scanRedModalPuertos: string = '22, 80, 443, 3306, 5432, 8080, 27017';
+  public scanRedModalResult: DiagnosticoRedScanResponse | null = null;
+  public isScanningRedModal: boolean = false;
+
+  // Escaneo TCP rápido dentro del modal Nmap (#ModalEscaneoNmap)
+  public isScanningHostTcp: boolean = false;
+  public hostTcpResult: DiagnosticoHostScanResultado | null = null;
 
   get totalDispositivos(): number {
     return this._tempData() ? this._tempData().length : 0;
   }
 
   get totalActivos(): number {
-    return this._tempData() ? this._tempData().filter(d => d.estatus === true || d.estatus == 1 || d.estatus === '1').length : 0;
+    return this._tempData() ? this._tempData().filter(d => this.esActivo(d)).length : 0;
   }
 
   get totalInactivos(): number {
-    return this._tempData() ? this._tempData().filter(d => d.estatus === false || d.estatus == 0 || d.estatus === '0').length : 0;
+    return this._tempData() ? this._tempData().filter(d => !this.esActivo(d)).length : 0;
+  }
+
+  get totalMacInvalida(): number {
+    return this._tempData() ? this._tempData().filter(d => !this.isValidMac(d?.mac)).length : 0;
+  }
+
+  esActivo(d: any): boolean {
+    const live = this.obtenerEstadoRed(d?.host);
+    if (live) {
+      return live.estado === 'activo';
+    }
+    return d?.estatus === true || d?.estatus == 1 || d?.estatus === '1';
+  }
+
+  obtenerEstadoRed(host: string | null | undefined): DiagnosticoHostScanResultado | null {
+    const key = String(host || '').trim();
+    if (!key) return null;
+    return this.estadoRedPorHost[key] || null;
+  }
+
+  verificarHostsInventario(silencioso: boolean = true): void {
+    const ips = Array.from(
+      new Set(
+        (this._tempData() || [])
+          .map((d) => String(d?.host || '').trim())
+          .filter(Boolean),
+      ),
+    );
+    if (ips.length === 0) return;
+
+    this.isVerificandoRed = true;
+    this.cdr.detectChanges();
+
+    this.apiService
+      .DiagnosticoEscanearRed({
+        ips: ips.slice(0, 256),
+        puertos: [22, 80, 443, 3306, 5432, 8080, 27017],
+        timeout_ms: 900,
+        concurrencia: 32,
+        resolver_dns: false,
+      })
+      .subscribe({
+        next: (resp) => {
+          const mapa: Record<string, DiagnosticoHostScanResultado> = {
+            ...this.estadoRedPorHost,
+          };
+          for (const r of resp?.resultados || []) {
+            if (r?.ip) {
+              mapa[r.ip] = r;
+            }
+          }
+          this.estadoRedPorHost = mapa;
+          this.ultimaRevisionRed = {
+            activos: resp?.activos || 0,
+            inactivos: resp?.inactivos || 0,
+            duracionMs: resp?.duracion_ms || 0,
+          };
+          this.isVerificandoRed = false;
+          this.applyCombinedFilters();
+          if (!silencioso) {
+            this.utilservice.AlertMini(
+              'top-end',
+              'success',
+              `Revisión TCP: ${resp.activos} activos / ${resp.inactivos} sin respuesta (${resp.duracion_ms} ms)`,
+              3000,
+            );
+          }
+          this.cdr.detectChanges();
+        },
+        error: () => {
+          this.isVerificandoRed = false;
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  get dispositivosPaginados(): any[] {
+    const start = (this.pageActual - 1) * this.basicSelectedOption;
+    return (this._rowData() || []).slice(start, start + this.basicSelectedOption);
+  }
+
+  get rangoInicio(): number {
+    const len = (this._rowData() || []).length;
+    if (len === 0) return 0;
+    return (this.pageActual - 1) * this.basicSelectedOption + 1;
+  }
+
+  get rangoFin(): number {
+    const len = (this._rowData() || []).length;
+    if (len === 0) return 0;
+    return Math.min(this.pageActual * this.basicSelectedOption, len);
+  }
+
+  cambiarPageSize(size: number): void {
+    this.basicSelectedOption = size;
+    this.basicSelectedOptionCtrl.setValue(size, { emitEvent: false });
+    this.pageActual = 1;
+  }
+
+  etiquetaTipo(tipo: string): string {
+    const found = this.dispositivos.find((d) => d.id === tipo);
+    return found ? found.descripcion : (tipo || 'GENERAL');
+  }
+
+  iconoTipo(tipo: string): string {
+    switch (tipo) {
+      case 'SRV': return 'fa-server';
+      case 'ROU': return 'fa-random';
+      case 'SWI': return 'fa-sitemap';
+      case 'IMP': return 'fa-print';
+      case 'LHU': return 'fa-id-badge';
+      case 'DVR':
+      case 'CIP': return 'fa-video-camera';
+      default: return 'fa-hdd-o';
+    }
+  }
+
+  copiarTexto(val: string | null | undefined): void {
+    if (!val || !String(val).trim()) return;
+    navigator.clipboard?.writeText(String(val).trim()).then(() => {
+      this.utilservice.AlertMini('top-end', 'success', 'Copiado al portapapeles', 1600);
+    });
+  }
+
+  ModalScanRed(modal: any): void {
+    const ips = Array.from(
+      new Set(
+        (this._tempData() || [])
+          .map((d) => String(d?.host || '').trim())
+          .filter(Boolean),
+      ),
+    );
+    this.scanRedModalIps = ips.length > 0 ? ips.join('\n') : '127.0.0.1';
+    this.scanRedModalResult = null;
+    this.isScanningRedModal = false;
+    this.xrsCtrl.setValue('');
+    this.btnShow = true;
+    this.modalService.open(modal, {
+      centered: true,
+      size: 'lg',
+      backdrop: 'static',
+      windowClass: 'comm-modal-window',
+    });
+  }
+
+  ejecutarScanRedTcpModal(): void {
+    const ips = (this.scanRedModalIps || '')
+      .split(/[\r\n,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (ips.length === 0) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Ingresa al menos una IP o rango CIDR', 2500);
+      return;
+    }
+    const puertos = (this.scanRedModalPuertos || '')
+      .split(/[\s,;]+/)
+      .map((p) => Number(p.trim()))
+      .filter((n) => Number.isInteger(n) && n >= 1 && n <= 65535);
+
+    this.isScanningRedModal = true;
+    this.cdr.detectChanges();
+    this.apiService
+      .DiagnosticoEscanearRed({
+        ips,
+        puertos: puertos.length > 0 ? puertos : [22, 80, 443, 3306, 5432, 8080, 27017],
+        timeout_ms: 1200,
+        concurrencia: 32,
+        resolver_dns: true,
+      })
+      .subscribe({
+        next: (resp) => {
+          this.scanRedModalResult = resp;
+          this.isScanningRedModal = false;
+          // Actualiza también los estados en vivo del inventario
+          const mapa = { ...this.estadoRedPorHost };
+          for (const r of resp?.resultados || []) {
+            if (r?.ip) mapa[r.ip] = r;
+          }
+          this.estadoRedPorHost = mapa;
+          this.ultimaRevisionRed = {
+            activos: resp?.activos || 0,
+            inactivos: resp?.inactivos || 0,
+            duracionMs: resp?.duracion_ms || 0,
+          };
+          this.utilservice.AlertMini(
+            'top-end',
+            'success',
+            `Escaneo TCP finalizado: ${resp.activos}/${resp.total} activos`,
+            2500,
+          );
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.isScanningRedModal = false;
+          this.utilservice.AlertMini(
+            'top-end',
+            'error',
+            err?.error?.error || 'Error ejecutando escaneo TCP',
+            3000,
+          );
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  ejecutarScanHostTcpRapido(ip: string): void {
+    if (!ip) return;
+    this.isScanningHostTcp = true;
+    this.hostTcpResult = null;
+    this.cdr.detectChanges();
+    this.apiService
+      .DiagnosticoEscanearRed({
+        ips: [ip],
+        puertos: [21, 22, 23, 25, 53, 80, 110, 143, 443, 445, 1433, 3306, 3389, 5432, 6379, 8080, 8443, 9000, 27017],
+        timeout_ms: 1000,
+        concurrencia: 16,
+        resolver_dns: true,
+      })
+      .subscribe({
+        next: (resp) => {
+          this.isScanningHostTcp = false;
+          const res = resp?.resultados?.[0] || null;
+          this.hostTcpResult = res;
+          if (res?.ip) {
+            this.estadoRedPorHost = { ...this.estadoRedPorHost, [res.ip]: res };
+          }
+          this.cdr.detectChanges();
+        },
+        error: () => {
+          this.isScanningHostTcp = false;
+          this.cdr.detectChanges();
+        },
+      });
   }
 
   setStatusFilter(filter: string) {
@@ -108,13 +368,11 @@ export class CommunicationsComponent implements OnInit {
         if (!matches) return false;
       }
 
-      // 2. Filtro de estado
+      // 2. Filtro de estado (usa estatus TCP en vivo si ya fue revisado)
       if (statusFilter === 'activos') {
-        const isActive = d.estatus === true || d.estatus == 1 || d.estatus === '1';
-        if (!isActive) return false;
+        if (!this.esActivo(d)) return false;
       } else if (statusFilter === 'inactivos') {
-        const isInactive = d.estatus === false || d.estatus == 0 || d.estatus === '0';
-        if (!isInactive) return false;
+        if (this.esActivo(d)) return false;
       }
 
       // 3. Filtro de tipo de dispositivo
@@ -127,6 +385,7 @@ export class CommunicationsComponent implements OnInit {
 
     this._rowData.set(filtered);
     this._count.set(filtered.length);
+    this.pageActual = 1;
     if (this.table) {
       this.table.offset = 0;
     }
@@ -154,8 +413,12 @@ export class CommunicationsComponent implements OnInit {
    * Aplica la clase de tono mate vino a las filas cuya dirección MAC carece de formato
    */
   getRowClass = (row: any) => {
+    const validMac = this.isValidMac(row?.mac);
+    const active = this.esActivo(row);
     return {
-      'row-invalid-mac': !this.isValidMac(row?.mac)
+      'row-invalid-mac': !validMac,
+      'row-active': validMac && active,
+      'row-inactive': validMac && !active
     };
   };
 
@@ -220,6 +483,7 @@ export class CommunicationsComponent implements OnInit {
     private config: NgSelectConfig,
     private _formBuilder: UntypedFormBuilder,
     private utilservice: UtilService,
+    private cdr: ChangeDetectorRef,
   ) {
   }
 
@@ -312,6 +576,8 @@ export class CommunicationsComponent implements OnInit {
         this._tempData.set(list);
         this.applyCombinedFilters();
         this.isLoading = false;
+        // Revisión TCP automática al cargar las IPs / hosts
+        this.verificarHostsInventario(true);
       },
       (error) => {
         console.log(error);
@@ -333,9 +599,9 @@ export class CommunicationsComponent implements OnInit {
     const modalRef = this.modalService.open(modal, {
       centered: true,
       size: 'lg',
-      backdrop: false,
-      keyboard: false,
-      windowClass: 'fondo-modal modal-pastel-card',
+      backdrop: 'static',
+      keyboard: true,
+      windowClass: 'comm-modal-window',
     });
     modalRef.result.then(
       () => this.LimpiarForm(),
@@ -348,13 +614,16 @@ export class CommunicationsComponent implements OnInit {
     this.titleModal = `IP: ${data.host} - ${data.descripcion}`
     this.btnShow = true
     this.data = data
+    this.xrsCtrl.setValue('')
     this.modalService.open(modal, {
       centered: true,
       size: 'lg',
-      backdrop: false,
-      keyboard: false,
-      windowClass: 'fondo-modal',
+      backdrop: 'static',
+      keyboard: true,
+      windowClass: 'comm-modal-window',
     });
+    // Dispara verificación TCP rápida de puertos al abrir el diagnóstico
+    this.ejecutarScanHostTcpRapido(data.host);
   }
 
   async Nmap() {
@@ -468,9 +737,9 @@ export class CommunicationsComponent implements OnInit {
     const modalRef = this.modalService.open(modal, {
       centered: true,
       size: 'lg',
-      backdrop: false,
-      keyboard: false,
-      windowClass: 'fondo-modal modal-pastel-card',
+      backdrop: 'static',
+      keyboard: true,
+      windowClass: 'comm-modal-window',
     });
     modalRef.result.then(
       () => this.LimpiarForm(),

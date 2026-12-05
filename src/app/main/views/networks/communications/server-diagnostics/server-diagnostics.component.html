@@ -1,0 +1,531 @@
+<div class="diag-studio-shell">
+  <!-- ===================================================================== -->
+  <!-- MONITOR HERO DE SALUD DEL SERVIDOR SANDRA                             -->
+  <!-- ===================================================================== -->
+  <section class="diag-hero-banner">
+    <div class="hero-top-row">
+      <div class="hero-brand">
+        <div class="hero-icon-orb" [attr.data-health]="sistema?.estado_general || 'SALUDABLE'">
+          <i class="fa fa-heartbeat"></i>
+        </div>
+        <div>
+          <div class="hero-title-line">
+            <h4 class="hero-title mb-0">Diagnóstico &amp; Salud del Servidor Sandra</h4>
+            @if (sistema) {
+              <span class="health-pill" [attr.data-health]="sistema.estado_general">
+                <span class="pulse-dot"></span>
+                {{ sistema.estado_general }}
+              </span>
+              <code class="host-pill">{{ sistema.sistema_operativo.hostname }}</code>
+            }
+          </div>
+          <p class="hero-subtitle mb-0">
+            @if (sistema) {
+              {{ sistema.sistema_operativo.distribucion || sistema.sistema_operativo.os }} ({{ sistema.sistema_operativo.arch }}) · Uptime servidor: <strong>{{ sistema.sistema_operativo.uptime_servidor }}</strong>
+            } @else {
+              Telemetría en caliente de disco, memoria RAM, comandos Sandra, escáner TCP y velocidad de red
+            }
+          </p>
+        </div>
+      </div>
+
+      <div class="hero-actions">
+        <button
+          type="button"
+          class="btn-diag"
+          [ngClass]="autoRefresh ? 'btn-diag-mint' : 'btn-diag-soft'"
+          (click)="toggleAutoRefresh()"
+          title="Actualizar métricas cada 15 segundos">
+          <i class="fa" [ngClass]="autoRefresh ? 'fa-pause' : 'fa-play'"></i>
+          <span>{{ autoRefresh ? 'Auto 15s ON' : 'Auto 15s' }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="btn-diag btn-diag-primary"
+          (click)="cargarEstadoSistema()"
+          [disabled]="isLoadingSistema">
+          <i class="fa fa-refresh" [class.fa-spin]="isLoadingSistema"></i>
+          <span>Actualizar</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Alertas Activas del Servidor -->
+    @if (sistema && sistema.alertas && sistema.alertas.length > 0) {
+      <div class="diag-alerts-strip">
+        @for (alerta of sistema.alertas; track $index) {
+          <div class="alert-item">
+            <i class="fa fa-exclamation-triangle"></i>
+            <span>{{ alerta }}</span>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- KPIs Integrados del Servidor -->
+    @if (sistema) {
+      <div class="diag-kpi-strip">
+        <div class="kpi-chip" [attr.data-state]="sistema.disco.estado">
+          <span class="kpi-label">Disco Principal</span>
+          <strong class="kpi-value">{{ sistema.disco.porcentaje_uso }}%</strong>
+          <span class="kpi-sub">Libre: {{ sistema.disco.libre_humano }} / {{ sistema.disco.total_humano }}</span>
+        </div>
+
+        <div class="kpi-chip" [attr.data-state]="sistema.memoria.estado">
+          <span class="kpi-label">Memoria RAM SO</span>
+          <strong class="kpi-value">
+            {{ sistema.memoria.disponible ? (sistema.memoria.porcentaje_uso + '%') : 'N/D' }}
+          </strong>
+          <span class="kpi-sub">
+            {{ sistema.memoria.disponible ? ('Libre: ' + sistema.memoria.libre_humano + ' / ' + sistema.memoria.total_humano) : 'Sin métricas' }}
+          </span>
+        </div>
+
+        <div class="kpi-chip">
+          <span class="kpi-label">Runtime Go</span>
+          <strong class="kpi-value">{{ sistema.runtime_go.goroutines }} goroutines</strong>
+          <span class="kpi-sub">{{ sistema.runtime_go.num_cpu }} CPUs · Heap {{ sistema.runtime_go.alloc_humano }}</span>
+        </div>
+
+        <div class="kpi-chip kpi-accent">
+          <span class="kpi-label">Servicios Sandra</span>
+          <strong class="kpi-value">{{ sistema.sandra_servicios.clientes_ws_conectados }} WS</strong>
+          <span class="kpi-sub">
+            {{ sistema.sandra_servicios.pools_sql_activos }} SQL · {{ sistema.sandra_servicios.pools_nosql_activos }} NoSQL
+          </span>
+        </div>
+      </div>
+    }
+
+    <!-- Sub-menú Adaptable de Herramientas de Diagnóstico -->
+    <div class="diag-subnav-bar">
+      <button type="button" class="subnav-pill" [class.active]="subSeccion === 'sistema'" (click)="cambiarSubSeccion('sistema')">
+        <i class="fa fa-server"></i>
+        <span>Servidor &amp; Almacenamiento</span>
+      </button>
+      <button type="button" class="subnav-pill" [class.active]="subSeccion === 'comandos'" (click)="cambiarSubSeccion('comandos')">
+        <i class="fa fa-terminal"></i>
+        <span>Auditoría de Comandos</span>
+        @if (comandosResp) {
+          <span class="subnav-badge">{{ comandosResp.porcentaje_funcionalidad }}%</span>
+        }
+      </button>
+      <button type="button" class="subnav-pill" [class.active]="subSeccion === 'red'" (click)="cambiarSubSeccion('red')">
+        <i class="fa fa-sitemap"></i>
+        <span>Escáner TCP &amp; URLs</span>
+      </button>
+      <button type="button" class="subnav-pill" [class.active]="subSeccion === 'velocidad'" (click)="cambiarSubSeccion('velocidad')">
+        <i class="fa fa-tachometer"></i>
+        <span>Velocímetro Red</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- SUB-SECCIÓN 1: SERVIDOR, DISCO, MEMORIA Y CARPETAS SANDRA             -->
+  <!-- ===================================================================== -->
+  @if (subSeccion === 'sistema') {
+    @if (isLoadingSistema && !sistema) {
+      <div class="diag-state-card">
+        <div class="spinner-border text-primary mb-2" role="status"></div>
+        <h6 class="mb-0">Recopilando telemetría del servidor...</h6>
+      </div>
+    } @else if (sistema) {
+      <div class="sistema-grid">
+        <!-- Barras de Recursos en Caliente -->
+        <div class="diag-panel-card">
+          <div class="panel-header">
+            <i class="fa fa-hdd-o"></i>
+            <span>Recursos del Sistema Operativo</span>
+          </div>
+          <div class="panel-body">
+            <!-- Disco -->
+            <div class="resource-meter-block mb-3">
+              <div class="meter-top">
+                <strong>Espacio en Disco ({{ sistema.disco.ruta }})</strong>
+                <span class="meter-pct" [attr.data-state]="sistema.disco.estado">{{ sistema.disco.porcentaje_uso }}% usado</span>
+              </div>
+              <div class="meter-track">
+                <div class="meter-fill" [attr.data-state]="sistema.disco.estado" [style.width.%]="sistema.disco.porcentaje_uso"></div>
+              </div>
+              <div class="meter-foot">
+                <span>Usado: <strong>{{ sistema.disco.usado_humano }}</strong></span>
+                <span>Libre: <strong>{{ sistema.disco.libre_humano }}</strong></span>
+                <span>Total: <strong>{{ sistema.disco.total_humano }}</strong></span>
+              </div>
+            </div>
+
+            <!-- Memoria RAM -->
+            @if (sistema.memoria.disponible) {
+              <div class="resource-meter-block mb-3">
+                <div class="meter-top">
+                  <strong>Memoria RAM del Servidor</strong>
+                  <span class="meter-pct" [attr.data-state]="sistema.memoria.estado">{{ sistema.memoria.porcentaje_uso }}% usada</span>
+                </div>
+                <div class="meter-track">
+                  <div class="meter-fill" [attr.data-state]="sistema.memoria.estado" [style.width.%]="sistema.memoria.porcentaje_uso"></div>
+                </div>
+                <div class="meter-foot">
+                  <span>Usada: <strong>{{ sistema.memoria.usada_humano }}</strong></span>
+                  <span>Libre: <strong>{{ sistema.memoria.libre_humano }}</strong></span>
+                  <span>Total: <strong>{{ sistema.memoria.total_humano }}</strong></span>
+                </div>
+              </div>
+            }
+
+            <!-- Ficha Técnica SO & Go -->
+            <div class="tech-specs-grid">
+              <div class="spec-row"><span class="spec-k">Kernel</span><code class="spec-v">{{ sistema.sistema_operativo.kernel || '—' }}</code></div>
+              <div class="spec-row"><span class="spec-k">Go Runtime</span><code class="spec-v">{{ sistema.runtime_go.version }} · GC #{{ sistema.runtime_go.num_gc }}</code></div>
+              <div class="spec-row"><span class="spec-k">Directorio</span><code class="spec-v">{{ sistema.sistema_operativo.directorio_trabajo }}</code></div>
+              <div class="spec-row"><span class="spec-k">Zona / Hora</span><code class="spec-v">{{ sistema.zona_horaria }} · {{ sistema.hora_servidor | date:'dd/MM/yyyy HH:mm:ss' }}</code></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Carpetas Operativas de Sandra -->
+        <div class="diag-panel-card">
+          <div class="panel-header">
+            <i class="fa fa-folder-open-o"></i>
+            <span>Almacenamiento de Carpetas Sandra</span>
+          </div>
+          <div class="panel-body">
+            @if (!sistema.carpetas || sistema.carpetas.length === 0) {
+              <p class="text-muted small mb-0">Sin información de carpetas disponible.</p>
+            } @else {
+              <div class="folders-list">
+                @for (dir of sistema.carpetas; track dir.nombre) {
+                  <div class="folder-row" [class.missing]="!dir.existe">
+                    <div class="folder-left">
+                      <div class="folder-icon"><i class="fa fa-folder"></i></div>
+                      <div class="min-w-0">
+                        <div class="folder-name">{{ dir.nombre }}</div>
+                        <code class="folder-path">{{ dir.ruta }}</code>
+                      </div>
+                    </div>
+                    <div class="folder-right">
+                      @if (dir.existe) {
+                        <strong class="folder-size">{{ dir.peso_humano }}</strong>
+                        <span class="folder-files">{{ dir.archivos }}{{ dir.truncado ? '+' : '' }} archivos</span>
+                      } @else {
+                        <span class="missing-pill">No creada</span>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- ===================================================================== -->
+  <!-- SUB-SECCIÓN 2: AUDITORÍA DE COMANDOS SANDRA                           -->
+  <!-- ===================================================================== -->
+  @if (subSeccion === 'comandos') {
+    <div class="diag-panel-card">
+      <div class="panel-header flex-wrap">
+        <div class="d-flex align-items-center" style="gap: 0.5rem;">
+          <i class="fa fa-terminal"></i>
+          <span>Auditoría de Binarios y Comandos del Sistema</span>
+          @if (comandosResp) {
+            <span class="level-pill" [attr.data-level]="comandosResp.nivel_funcionalidad">
+              {{ comandosResp.nivel_funcionalidad }} · {{ comandosResp.porcentaje_funcionalidad }}%
+            </span>
+          }
+        </div>
+
+        <div class="d-flex align-items-center flex-wrap" style="gap: 0.45rem;">
+          <input
+            type="text"
+            class="form-control form-control-sm extra-cmd-input"
+            [(ngModel)]="extraComandosInput"
+            placeholder="Comandos extra (ej. jq, docker)" />
+          <button type="button" class="btn-diag btn-diag-primary btn-sm" (click)="cargarComandos()" [disabled]="isLoadingComandos">
+            <i class="fa" [ngClass]="isLoadingComandos ? 'fa-spinner fa-spin' : 'fa-search'"></i>
+            <span>{{ isLoadingComandos ? 'Escaneando...' : 'Re-escanear' }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel-body">
+        @if (isLoadingComandos && !comandosResp) {
+          <div class="text-center py-4">
+            <div class="spinner-border text-primary mb-2" role="status"></div>
+            <p class="text-muted mb-0">Verificando binarios instalados en el servidor...</p>
+          </div>
+        } @else if (comandosResp) {
+          <!-- Resumen de funcionalidad -->
+          <div class="cmd-summary-bar mb-2">
+            <div class="cmd-stat">Instalados: <strong>{{ comandosResp.instalados }} / {{ comandosResp.total_evaluados }}</strong></div>
+            <div class="cmd-stat">Críticos OK: <strong>{{ comandosResp.criticos_instalados }} / {{ comandosResp.criticos_total }}</strong></div>
+            <div class="cmd-stat">Faltantes: <strong class="text-danger">{{ comandosResp.faltantes_total }}</strong></div>
+            <div class="cmd-stat">Duración: <strong>{{ comandosResp.duracion_ms }} ms</strong></div>
+          </div>
+
+          <!-- Filtros de categoría + buscador -->
+          <div class="cmd-filters-row mb-2">
+            <div class="cmd-cat-pills">
+              <button type="button" class="cat-pill" [class.active]="categoriaCmd === 'todos'" (click)="categoriaCmd = 'todos'">Todos</button>
+              @if (comandosResp.faltantes_total > 0) {
+                <button type="button" class="cat-pill pill-rose" [class.active]="categoriaCmd === 'faltantes'" (click)="categoriaCmd = 'faltantes'">
+                  Faltantes ({{ comandosResp.faltantes_total }})
+                </button>
+              }
+              @for (cat of categoriasComandos; track cat) {
+                <button type="button" class="cat-pill" [class.active]="categoriaCmd === cat" (click)="categoriaCmd = cat">
+                  {{ cat }}
+                </button>
+              }
+            </div>
+
+            <input
+              type="text"
+              class="form-control form-control-sm cmd-search-input"
+              [(ngModel)]="filtroCmdTexto"
+              placeholder="Buscar comando o módulo..." />
+          </div>
+
+          <!-- Grid de Comandos -->
+          <div class="cmd-cards-grid">
+            @for (cmd of comandosFiltrados; track cmd.nombre) {
+              <div class="cmd-card" [class.cmd-ok]="cmd.instalado && cmd.ejecutable" [class.cmd-missing]="!(cmd.instalado && cmd.ejecutable)">
+                <div class="cmd-card-top">
+                  <div class="d-flex align-items-center" style="gap: 0.45rem;">
+                    <span class="cmd-dot" [class.on]="cmd.instalado && cmd.ejecutable"></span>
+                    <strong class="cmd-name">{{ cmd.nombre }}</strong>
+                    <span class="crit-pill" [attr.data-crit]="cmd.criticidad">{{ cmd.criticidad }}</span>
+                  </div>
+                  <span class="cat-tag">{{ cmd.categoria }}</span>
+                </div>
+                <div class="cmd-module">{{ cmd.modulo_sandra }}</div>
+                @if (cmd.instalado && cmd.ejecutable) {
+                  <div class="cmd-detail"><code>{{ cmd.ruta }}</code></div>
+                  @if (cmd.version) {
+                    <div class="cmd-version" [title]="cmd.version">{{ cmd.version }}</div>
+                  }
+                } @else {
+                  <div class="cmd-error">{{ cmd.error || 'No instalado' }}</div>
+                  @if (cmd.sugerencia_instalacion) {
+                    <div class="cmd-install-hint">
+                      <code>{{ cmd.sugerencia_instalacion }}</code>
+                      <button type="button" class="copy-mini-btn" (click)="copiar(cmd.sugerencia_instalacion)" title="Copiar comando de instalación">
+                        <i class="fa fa-copy"></i>
+                      </button>
+                    </div>
+                  }
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- ===================================================================== -->
+  <!-- SUB-SECCIÓN 3: ESCÁNER TCP CONCURRENTE & VERIFICADOR DE URLs          -->
+  <!-- ===================================================================== -->
+  @if (subSeccion === 'red') {
+    <div class="red-tools-grid">
+      <!-- Escáner TCP de IPs / CIDR -->
+      <div class="diag-panel-card">
+        <div class="panel-header">
+          <div class="d-flex align-items-center" style="gap: 0.45rem;">
+            <i class="fa fa-sitemap"></i>
+            <span>Escáner Concurrente de IPs / CIDR / Puertos</span>
+          </div>
+          <button type="button" class="btn-diag btn-diag-soft btn-xs" (click)="cargarIpsDesdeInventario()">
+            <i class="fa fa-download"></i> Cargar IPs del Inventario
+          </button>
+        </div>
+        <div class="panel-body">
+          <div class="form-group mb-2">
+            <label class="diag-field-label">IPs, Hostnames o Rango CIDR (uno por línea o separados por coma)</label>
+            <textarea rows="3" class="form-control diag-input font-monospace" [(ngModel)]="scanIpsInput" placeholder="127.0.0.1&#10;192.168.1.0/24"></textarea>
+          </div>
+
+          <div class="row mb-2">
+            <div class="col-md-7 mb-1 mb-md-0">
+              <label class="diag-field-label">Puertos TCP</label>
+              <input type="text" class="form-control diag-input font-monospace" [(ngModel)]="scanPuertosInput" placeholder="80, 443, 22, 27017, 5432, 3306" />
+            </div>
+            <div class="col-md-5">
+              <label class="diag-field-label">Timeout (ms)</label>
+              <input type="number" class="form-control diag-input" [(ngModel)]="scanTimeoutMs" min="200" max="10000" />
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <label class="check-inline mb-0">
+              <input type="checkbox" [(ngModel)]="scanResolverDns" />
+              <span>Resolver DNS inverso</span>
+            </label>
+            <button type="button" class="btn-diag btn-diag-primary btn-sm" (click)="ejecutarEscaneoRed()" [disabled]="isScanningRed">
+              <i class="fa" [ngClass]="isScanningRed ? 'fa-spinner fa-spin' : 'fa-play'"></i>
+              <span>{{ isScanningRed ? 'Escaneando...' : 'Escanear Red' }}</span>
+            </button>
+          </div>
+
+          @if (redScanResp) {
+            <div class="scan-summary-pill mb-2">
+              <strong>{{ redScanResp.activos }} activos</strong> · {{ redScanResp.inactivos }} inactivos · {{ redScanResp.duracion_ms }} ms
+            </div>
+            <div class="scan-results-scroll">
+              @for (h of redScanResp.resultados; track h.ip) {
+                <div class="host-res-row" [class.host-up]="h.estado === 'activo'" [class.host-down]="h.estado !== 'activo'">
+                  <div>
+                    <strong class="font-monospace">{{ h.ip }}</strong>
+                    @if (h.hostname) {
+                      <small class="text-muted ml-1">({{ h.hostname }})</small>
+                    }
+                    <div class="ports-chips mt-25">
+                      @if (h.puertos_abiertos.length === 0) {
+                        <span class="port-none">Sin puertos abiertos</span>
+                      } @else {
+                        @for (p of h.puertos_abiertos; track p.puerto) {
+                          <span class="port-chip">:{{ p.puerto }} <small>{{ p.latencia_ms }}ms</small></span>
+                        }
+                      }
+                    </div>
+                  </div>
+                  <span class="host-lat-pill" [class.up]="h.estado === 'activo'">
+                    {{ h.estado === 'activo' ? (h.latencia_ms + ' ms') : 'Inactivo' }}
+                  </span>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Verificador de URLs (DNS / TCP / TLS / TTFB) -->
+      <div class="diag-panel-card">
+        <div class="panel-header">
+          <i class="fa fa-globe"></i>
+          <span>Verificador de URLs (DNS · TCP · TLS · TTFB)</span>
+        </div>
+        <div class="panel-body">
+          <div class="form-group mb-2">
+            <label class="diag-field-label">URLs a verificar (una por línea)</label>
+            <textarea rows="3" class="form-control diag-input font-monospace" [(ngModel)]="urlsInput" placeholder="https://google.com&#10;https://api.midominio.com/health"></textarea>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="method-switch">
+              <button type="button" class="m-btn" [class.active]="urlMetodo === 'GET'" (click)="urlMetodo = 'GET'">GET</button>
+              <button type="button" class="m-btn" [class.active]="urlMetodo === 'HEAD'" (click)="urlMetodo = 'HEAD'">HEAD</button>
+            </div>
+            <button type="button" class="btn-diag btn-diag-primary btn-sm" (click)="ejecutarVerificacionURLs()" [disabled]="isCheckingUrls">
+              <i class="fa" [ngClass]="isCheckingUrls ? 'fa-spinner fa-spin' : 'fa-check-circle'"></i>
+              <span>{{ isCheckingUrls ? 'Verificando...' : 'Verificar URLs' }}</span>
+            </button>
+          </div>
+
+          @if (urlResultados.length > 0) {
+            <div class="scan-results-scroll">
+              @for (u of urlResultados; track u.url + $index) {
+                <div class="url-res-card" [class.url-ok]="u.existe" [class.url-fail]="!u.existe">
+                  <div class="d-flex justify-content-between align-items-center">
+                    <strong class="url-label">{{ u.url }}</strong>
+                    <span class="status-code-pill" [class.ok]="u.existe">
+                      {{ u.status_code ? ('HTTP ' + u.status_code) : 'ERROR' }}
+                    </span>
+                  </div>
+                  @if (u.error) {
+                    <div class="url-err-msg">{{ u.error }}</div>
+                  } @else {
+                    <div class="url-timings-row">
+                      <span>Total: <strong>{{ u.latencia_ms }}ms</strong></span>
+                      <span>DNS: {{ u.dns_ms || 0 }}ms</span>
+                      <span>TCP: {{ u.tcp_ms || 0 }}ms</span>
+                      <span>TLS: {{ u.tls_ms || 0 }}ms</span>
+                      <span>TTFB: {{ u.ttfb_ms || 0 }}ms</span>
+                    </div>
+                    @if (u.tls_valido !== undefined) {
+                      <div class="tls-meta-line">
+                        <span [ngClass]="u.tls_valido ? 'text-success' : 'text-danger'">
+                          <i class="fa fa-lock"></i> TLS {{ u.tls_valido ? 'Válido' : 'Inválido' }}
+                        </span>
+                        @if (u.tls_expira) {
+                          <span class="text-muted">· Expira: {{ u.tls_expira | date:'dd/MM/yyyy' }}</span>
+                        }
+                      </div>
+                    }
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ===================================================================== -->
+  <!-- SUB-SECCIÓN 4: VELOCÍMETRO DE RED (CLIENTE <-> SANDRA)                -->
+  <!-- ===================================================================== -->
+  @if (subSeccion === 'velocidad') {
+    <div class="diag-panel-card">
+      <div class="panel-header flex-wrap">
+        <div class="d-flex align-items-center" style="gap: 0.5rem;">
+          <i class="fa fa-tachometer"></i>
+          <span>Velocímetro Directo Cliente ↔ Servidor Sandra</span>
+        </div>
+
+        <div class="d-flex align-items-center flex-wrap" style="gap: 0.5rem;">
+          <div class="size-selector-pills">
+            @for (mb of [2, 5, 10, 20]; track mb) {
+              <button type="button" class="mb-btn" [class.active]="speedTestMB === mb" (click)="speedTestMB = mb" [disabled]="isRunningSpeed">
+                {{ mb }} MB
+              </button>
+            }
+          </div>
+          <button type="button" class="btn-diag btn-diag-primary btn-sm" (click)="ejecutarPruebaVelocidad()" [disabled]="isRunningSpeed">
+            <i class="fa" [ngClass]="isRunningSpeed ? 'fa-spinner fa-spin' : 'fa-bolt'"></i>
+            <span>
+              {{ speedPhase === 'download' ? 'Midiendo Descarga...' : speedPhase === 'upload' ? 'Midiendo Subida...' : 'Iniciar Prueba' }}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel-body">
+        <div class="speed-meters-grid">
+          <div class="speed-gauge-card" [class.active-phase]="speedPhase === 'download'">
+            <div class="gauge-icon icon-down"><i class="fa fa-arrow-down"></i></div>
+            <span class="gauge-label">Velocidad de Descarga (Sandra → Cliente)</span>
+            <div class="gauge-value">
+              {{ downloadResult ? downloadResult.mbps : '—' }} <small>Mbps</small>
+            </div>
+            <div class="gauge-sub">
+              @if (downloadResult) {
+                {{ downloadResult.mbPerSec }} MB/s · {{ downloadResult.tamanoMB }} MB en {{ downloadResult.duracionMs }} ms
+              } @else {
+                Listo para medir flujo de {{ speedTestMB }} MB
+              }
+            </div>
+          </div>
+
+          <div class="speed-gauge-card" [class.active-phase]="speedPhase === 'upload'">
+            <div class="gauge-icon icon-up"><i class="fa fa-arrow-up"></i></div>
+            <span class="gauge-label">Velocidad de Subida (Cliente → Sandra)</span>
+            <div class="gauge-value">
+              {{ uploadResult ? uploadResult.mbps : '—' }} <small>Mbps</small>
+            </div>
+            <div class="gauge-sub">
+              @if (uploadResult) {
+                {{ uploadResult.mbPerSec }} MB/s · {{ uploadResult.tamanoHumano }} en {{ uploadResult.duracionMs }} ms
+              } @else {
+                Listo para enviar {{ speedTestMB }} MB en streaming
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>

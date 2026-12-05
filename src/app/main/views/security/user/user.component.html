@@ -1,38 +1,74 @@
-<div class="content-wrapper container-xxl p-0">
+<div class="content-wrapper container-xxl p-0 user-editor-studio">
   <div class="content-body">
     <!-- content-header component -->
     <app-content-header [contentHeader]="contentHeader"></app-content-header>
 
-
-    <!-- Invoice List -->
-    <section class="invoice-list-wrapper">
-      <div class="card">
-
-        <div class="card-body">
-          <div class="d-flex justify-content-between align-items-center flex-wrap gap-50">
-            <h4 class="card-title mb-0">Información de Acceso</h4>
-            @if (userLifeInfo; as life) {
-              <div class="user-life-badge" [ngClass]="life.statusClass"
-                [title]="'Activado: ' + (life.fechaInicio | date:'dd/MM/yyyy HH:mm') + ' | Vigencia: ' + life.diasVigencia + ' días'">
-                <div class="life-icon">
-                  <span [data-feather]="'clock'" [size]="'15'"></span>
-                </div>
-                <div class="life-details">
-                  <div class="d-flex align-items-center justify-content-between">
-                    <span class="life-status-text">{{ life.label }}</span>
-                    <span class="life-percent ml-75">{{ life.porcentaje }}%</span>
-                  </div>
-                  <div class="life-progress-track">
-                    <div class="life-progress-fill" [style.width.%]="life.porcentaje"></div>
-                  </div>
-                  <small class="life-dates">
-                    Inicio: {{ life.fechaInicio | date:'dd/MM/yyyy' }} • Vence: {{ life.fechaVencimiento | date:'dd/MM/yyyy' }} ({{ life.diasVigencia }}d)
-                  </small>
-                </div>
-              </div>
-            }
+    <!-- Monitor Hero Sandra Pastel Matte -->
+    <section class="ue-hero-banner mb-2">
+      <div class="hero-top-row">
+        <div class="hero-brand">
+          <div class="hero-icon-orb" [class.mode-edit]="usuarioSave">
+            <i class="fa" [ngClass]="usuarioSave ? 'fa-user' : 'fa-user-plus'"></i>
           </div>
-          <hr>
+          <div>
+            <div class="hero-title-line">
+              <h4 class="hero-title mb-0">
+                {{ usuarioSave ? (iUserNombreCtrl.value || 'Modificar Usuario') : 'Registrar Nuevo Usuario' }}
+              </h4>
+              @if (iUserLoginCtrl.value) {
+                <code class="login-pill">&#64;{{ iUserLoginCtrl.value }}</code>
+              }
+              <span class="mode-pill" [class.pill-mint]="!usuarioSave" [class.pill-lavender]="usuarioSave">
+                {{ usuarioSave ? 'Edición y Perfiles' : 'Nuevo Registro' }}
+              </span>
+            </div>
+            <p class="hero-subtitle mb-0">
+              {{ usuarioSave ? 'Actualiza datos de acceso, vigencia, trazabilidad y perfiles de aplicación asignados' : 'Completa credenciales, identidad y gobernanza de sesión para crear una nueva cuenta' }}
+            </p>
+          </div>
+        </div>
+
+        <div class="hero-right-group">
+          @if (userLifeInfo; as life) {
+            <div class="user-life-badge" [ngClass]="life.statusClass"
+              [title]="'Activado: ' + (life.fechaInicio | date:'dd/MM/yyyy HH:mm') + ' | Vigencia: ' + life.diasVigencia + ' días'">
+              <div class="life-icon">
+                <span [data-feather]="'clock'" [size]="'15'"></span>
+              </div>
+              <div class="life-details">
+                <div class="d-flex align-items-center justify-content-between">
+                  <span class="life-status-text">{{ life.label }}</span>
+                  <span class="life-percent ml-75">{{ life.porcentaje }}%</span>
+                </div>
+                <div class="life-progress-track">
+                  <div class="life-progress-fill" [style.width.%]="life.porcentaje"></div>
+                </div>
+                <small class="life-dates">
+                  Inicio: {{ life.fechaInicio | date:'dd/MM/yyyy' }} • Vence: {{ life.fechaVencimiento | date:'dd/MM/yyyy' }} ({{ life.diasVigencia }}d)
+                </small>
+              </div>
+            </div>
+          }
+
+          <button type="button" class="btn-ue btn-ue-soft" (click)="volverALista()">
+            <i class="fa fa-arrow-left"></i>
+            <span>Lista de Usuarios</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Formulario Principal -->
+    <section class="invoice-list-wrapper">
+      <div class="card ue-main-card">
+        <div class="card-body">
+          <div class="ue-section-heading">
+            <span class="sec-num">01</span>
+            <div>
+              <h5 class="sec-title mb-0">Credenciales, Acceso e Identidad</h5>
+              <small class="text-muted">Tipo de autenticación, usuario, datos personales, vigencia y trazabilidad</small>
+            </div>
+          </div>
             <div class="row">
               <div class="form-group" [ngClass]="ldap ? 'col-md-5' : 'col-md-3'">
                 <label class="form-label" for="descripcion">Tipo de acceso</label>
@@ -380,7 +416,7 @@
                 </div>
                 <div class="form-group col-lg-5 col-md-4">
                   <label class="form-label mb-50" for="oficinaSelect">Oficina / Departamento</label>
-                  <div class="input-group input-group-pastel align-items-start">
+                  <div class="input-group input-group-pastel">
                     <div class="input-group-prepend"><span class="input-group-text"><span
                     [data-feather]="'map'"></span></span></div>
                     <ng-select [items]="dataOficina" [addTag]="true" [formControl]="xoficinaCtrl"
@@ -406,22 +442,32 @@
               </div>
             }
 
-            <hr>
+            <hr class="ue-divider">
               @if (!usuarioSave) {
-                <div class="row mt-3" >
-                  <div class="form-group col-md-12 text-right">
-                    <button type="button" class="btn btn-success" [disabled]="!validateUserForm()"
-                      (click)="registrarUsuario()">
-                      <span [data-feather]="'edit-3'"></span>&nbsp;&nbsp;Registrar Usuario
-                    </button>
-                  </div>
+                <div class="ue-actions-footer">
+                  <button type="button" class="btn-ue btn-ue-soft" (click)="volverALista()">
+                    <i class="fa fa-times"></i>
+                    <span>Cancelar</span>
+                  </button>
+                  <button type="button" class="btn-ue btn-ue-primary" [disabled]="!validateUserForm()"
+                    (click)="registrarUsuario()">
+                    <i class="fa fa-user-plus"></i>
+                    <span>Registrar Usuario</span>
+                  </button>
                 </div>
               }
 
 
 
               @if (usuarioSave) {
-                <div class="row mt-2">
+                <div class="ue-section-heading mt-1">
+                  <span class="sec-num sec-mint">02</span>
+                  <div>
+                    <h5 class="sec-title mb-0">Aplicaciones y Perfiles Asociados</h5>
+                    <small class="text-muted">Asocia perfiles de autorización por aplicación y controla su estado activo</small>
+                  </div>
+                </div>
+                <div class="row mt-1">
                   <div class="form-group col-md-5">
                     <label class="form-label" for="descripcion">Seleccionar Aplicación</label>
                     <div class="input-group input-group-pastel">
@@ -572,15 +618,16 @@
                 }
 
                 @if (usuarioSave) {
-                  <div class="row mt-3">
-                    <div class="form-group col-md-8">
-                    </div>
-                    <div class="form-group col-md-4 text-right">
-                      <button type="button" [disabled]="dataUsers.length === 0 && !hasUnsavedChanges" class="btn btn-warning"
-                        (click)="agregarUsuario(2)">
-                        <span [data-feather]="'edit'"></span>&nbsp;&nbsp;Modificar Usuario
-                      </button>
-                    </div>
+                  <div class="ue-actions-footer mt-3">
+                    <button type="button" class="btn-ue btn-ue-soft" (click)="volverALista()">
+                      <i class="fa fa-arrow-left"></i>
+                      <span>Volver a la Lista</span>
+                    </button>
+                    <button type="button" [disabled]="dataUsers.length === 0 && !hasUnsavedChanges" class="btn-ue btn-ue-primary"
+                      (click)="agregarUsuario(2)">
+                      <i class="fa fa-save"></i>
+                      <span>Modificar Usuario</span>
+                    </button>
                   </div>
                 }
               </div>
@@ -595,73 +642,115 @@
 
 
       <ng-template #ProfileDetail let-modal>
-        <div class="modal-header">
-          <h5 class="modal-title">
-            <span [data-feather]="'award'" class="mr-1 text-primary"></span>
-            Detalles del Perfil: <span class="font-weight-bolder">{{ profileData.idper.nombre }}</span>
-          </h5>
-          <button type="button" class="close" aria-label="Close" (click)="modal.dismiss('Cross click')">
-            <span aria-hidden="true">&times;</span>
-          </button>
-        </div>
-
-        <div class="modal-body">
-          <div class="app-info mb-4">
-            <div class="info-item">
-              <span [data-feather]="'box'" class="icon" [size]="32"></span>
+        <div class="ue-modal-shell">
+          <div class="ue-modal-header">
+            <div class="modal-title-group">
+              <div class="modal-orb">
+                <i class="fa fa-shield"></i>
+              </div>
               <div>
-                <small>Aplicación</small>
-                <strong>{{ profileData.idapp.nombre }} ({{ profileData.idapp.id }})</strong>
+                <h5 class="modal-title mb-0">
+                  Detalles del Perfil · <strong>{{ profileData?.idper?.nombre }}</strong>
+                </h5>
+                <small class="text-muted">
+                  Matriz de módulos, submenús y privilegios autorizados
+                </small>
               </div>
             </div>
-            <div class="info-item">
-              <span [data-feather]="'git-branch'" class="icon" [size]="32"></span>
-              <div>
-                <small>Versión</small>
-                <strong>{{ profileData.idapp.version }}</strong>
-              </div>
-            </div>
+            <button type="button" class="close-modal-btn" aria-label="Cerrar" (click)="modal.dismiss('Cross click')">
+              <i class="fa fa-times"></i>
+            </button>
           </div>
-          <hr>
-            <div class="permissions-tree" style="max-height: 400px; overflow-y: auto;">
-              @for (menu of profileData.idper.Rol.Menu; track menu) {
-                <div class="menu-item">
-                  <div class="item-header" (click)="toggleExpand(menu)">
-                    <span [data-feather]="'grid'" class="item-icon"></span>
-                    <span class="item-name">{{ menu.nombre }}</span>
+
+          <div class="ue-modal-body">
+            <!-- Metadatos en chips limpios -->
+            <div class="pd-meta-grid mb-2">
+              <div class="pd-meta-chip">
+                <div class="pd-chip-icon icon-lavender">
+                  <i class="fa fa-cube"></i>
+                </div>
+                <div class="min-w-0">
+                  <span class="pd-chip-label">Aplicación</span>
+                  <strong class="pd-chip-val">{{ profileData?.idapp?.nombre }}</strong>
+                  <code class="pd-chip-code">{{ profileData?.idapp?.id }}</code>
+                </div>
+              </div>
+
+              <div class="pd-meta-chip">
+                <div class="pd-chip-icon icon-mint">
+                  <i class="fa fa-code-fork"></i>
+                </div>
+                <div class="min-w-0">
+                  <span class="pd-chip-label">Versión y Alcance</span>
+                  <strong class="pd-chip-val">v{{ profileData?.idapp?.version || '1.0.0' }}</strong>
+                  <span class="pd-chip-sub">{{ profileData?.idper?.Rol?.Menu?.length || 0 }} módulos asignados</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Árbol Moderno de Permisos -->
+            <div class="pd-tree-scroll">
+              @for (menu of profileData?.idper?.Rol?.Menu; track menu.nombre || $index) {
+                <div class="pd-module-card" [class.is-open]="menu.isExpanded">
+                  <div class="pd-module-header" (click)="toggleExpand(menu)">
+                    <div class="pd-mod-left">
+                      <span class="pd-chevron">
+                        <i class="fa" [ngClass]="menu.isExpanded ? 'fa-chevron-down' : 'fa-chevron-right'"></i>
+                      </span>
+                      <span class="pd-mod-icon">
+                        <i class="fa fa-th-large"></i>
+                      </span>
+                      <strong class="pd-mod-name">{{ menu.nombre }}</strong>
+                    </div>
+                    <span class="pd-count-pill">
+                      {{ menu.SubMenu?.length || 0 }} {{ (menu.SubMenu?.length || 0) === 1 ? 'submenú' : 'submenús' }}
+                    </span>
                   </div>
-                  <div class="sub-items-container" [ngClass]="{ 'expanded': menu.isExpanded }">
-                    @for (subMenu of menu.SubMenu; track subMenu) {
-                      <div class="sub-menu-item">
-                        <div class="item-header" (click)="toggleExpand(subMenu)">
-                          <span [data-feather]="'check'" class="item-icon sub-icon"></span>
-                          <span class="item-name">{{ subMenu.nombre }}</span>
-                          @if (subMenu.Privilegios?.length > 0) {
-                            <!-- Reemplazo para evitar error de renderizado -->
-                          }
-                        </div>
-                        <div class="sub-items-container" [ngClass]="{ 'expanded': subMenu.isExpanded }">
-                          @for (privilegio of subMenu.Privilegios; track privilegio) {
-                            <div class="privilege-item">
-                              <span [data-feather]="'shield'" class="item-icon privilege-icon"></span>
-                              &nbsp;&nbsp;<span class="item-name">{{ privilegio.descripcion }}</span>
+
+                  @if (menu.isExpanded && menu.SubMenu && menu.SubMenu.length > 0) {
+                    <div class="pd-submenus-wrap">
+                      @for (subMenu of menu.SubMenu; track subMenu.nombre || $index) {
+                        <div class="pd-submenu-card">
+                          <div class="pd-submenu-header" (click)="toggleExpand(subMenu)">
+                            <div class="pd-sub-left">
+                              <span class="pd-check-dot">
+                                <i class="fa fa-check"></i>
+                              </span>
+                              <span class="pd-sub-name">{{ subMenu.nombre }}</span>
+                            </div>
+                            @if (subMenu.Privilegios?.length > 0) {
+                              <span class="pd-priv-count">
+                                <i class="fa fa-key"></i> {{ subMenu.Privilegios.length }}
+                              </span>
+                            }
+                          </div>
+
+                          @if (subMenu.isExpanded && subMenu.Privilegios?.length > 0) {
+                            <div class="pd-privs-chips">
+                              @for (privilegio of subMenu.Privilegios; track privilegio.descripcion || $index) {
+                                <span class="pd-priv-chip">
+                                  <i class="fa fa-shield"></i>
+                                  <span>{{ privilegio.descripcion }}</span>
+                                </span>
+                              }
                             </div>
                           }
                         </div>
-                      </div>
-                    }
-                  </div>
+                      }
+                    </div>
+                  }
                 </div>
               }
             </div>
           </div>
 
-          <div class="modal-footer">
-            <button type="button" class="btn btn-danger" (click)="modal.close('Accept click')" rippleEffect>Cerrar</button>
-            <!-- <button type="button" class="btn btn-outline-secondary" (click)="modal.dismiss('Cross click')">Cerrar</button> -->
+          <div class="ue-modal-footer">
+            <button type="button" class="btn-ue-modal btn-ue-modal-primary" (click)="modal.close('Accept click')">
+              <i class="fa fa-check"></i> Cerrar
+            </button>
           </div>
-
-        </ng-template>
+        </div>
+      </ng-template>
 
       <!-- ========================================================================= -->
       <!-- MODAL: SELECTOR DE REGLAS POR APLICACIÓN (ACCESO LDAP / ACTIVE DIRECTORY) -->

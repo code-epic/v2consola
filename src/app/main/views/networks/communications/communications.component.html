@@ -1,208 +1,236 @@
-<div class="content-wrapper container-xxl p-0">
+<div class="content-wrapper container-xxl p-0 comm-studio-container">
   <div class="content-body">
-    <!-- content-header component -->
+    <!-- Encabezado de contenido -->
     <app-content-header [contentHeader]="contentHeader"></app-content-header>
 
-    <!-- Summary KPI Header Cards (Tonos Pasteles Serios y Corporativos) -->
-    <div class="row match-height mb-2">
-      <!-- Total Dispositivos -->
-      <div class="col-xl-4 col-md-4 col-sm-6">
-        <div class="card app-kpi-formal cursor-pointer"
-             [class.active-kpi]="selectedStatusFilter === 'all'"
-             (click)="setStatusFilter('all')"
-             ngbTooltip="Ver todos los dispositivos de red registrados">
-          <div class="card-body d-flex align-items-center justify-content-between p-2">
-            <div class="d-flex flex-column">
-              <span class="kpi-label">Total de Dispositivos</span>
-              <h3 class="kpi-value text-slate">{{ totalDispositivos }}</h3>
-              <span class="kpi-subtext">Equipos registrados en red</span>
-            </div>
-            <div class="kpi-icon-box kpi-box-neutral">
-              <span [data-feather]="'server'" [size]="18"></span>
-            </div>
+    <!-- Menú Adaptable: Dispositivos de Comunicaciones vs Diagnóstico del Servidor -->
+    <nav class="comm-adaptive-menu mb-2" aria-label="Secciones de Comunicaciones y Diagnóstico">
+      <button
+        type="button"
+        class="comm-menu-tab"
+        [class.active]="seccionActiva === 'dispositivos'"
+        (click)="seccionActiva = 'dispositivos'">
+        <div class="tab-icon-orb orb-devices">
+          <i class="fa fa-hdd-o"></i>
+        </div>
+        <div class="tab-copy">
+          <span class="tab-title">Dispositivos de Comunicaciones</span>
+          <span class="tab-subtitle">Inventario de red, validación MAC y diagnóstico Nmap</span>
+        </div>
+        <span class="tab-pill-badge">{{ totalDispositivos }} equipos</span>
+      </button>
+
+      <button
+        type="button"
+        class="comm-menu-tab"
+        [class.active]="seccionActiva === 'diagnostico'"
+        (click)="seccionActiva = 'diagnostico'">
+        <div class="tab-icon-orb orb-diag">
+          <i class="fa fa-heartbeat"></i>
+        </div>
+        <div class="tab-copy">
+          <span class="tab-title">Diagnóstico &amp; Salud del Servidor</span>
+          <span class="tab-subtitle">Sistema operativo, disco, RAM, comandos, escáner TCP y velocidad</span>
+        </div>
+        <span class="tab-pill-badge pill-mint">En vivo</span>
+      </button>
+    </nav>
+
+    <!-- SECCIÓN 2: DIAGNÓSTICO & SALUD DEL SERVIDOR -->
+    @if (seccionActiva === 'diagnostico') {
+      <app-server-diagnostics [dispositivosInventario]="ListaComunicaciones"></app-server-diagnostics>
+    }
+
+    <!-- SECCIÓN 1: DISPOSITIVOS DE COMUNICACIONES -->
+    @if (seccionActiva === 'dispositivos') {
+    <!-- ===================================================================== -->
+    <!-- MONITOR HERO SANDRA PASTEL MATTE (COMUNICACIONES DE RED)              -->
+    <!-- ===================================================================== -->
+    <section class="comm-hero-banner mb-2">
+      <div class="hero-top-row">
+        <div class="hero-brand">
+          <div class="hero-icon-orb">
+            <i class="fa fa-hdd-o"></i>
           </div>
+          <div>
+            <div class="hero-title-line">
+              <h4 class="hero-title mb-0">Directorio de Dispositivos de Comunicaciones</h4>
+              @if (isVerificandoRed) {
+                <span class="live-pill pill-scanning">
+                  <i class="fa fa-spinner fa-spin"></i>
+                  Verificando IPs TCP...
+                </span>
+              } @else {
+                <span class="live-pill">
+                  <span class="pulse-dot"></span>
+                  {{ totalActivos }} en línea
+                  @if (ultimaRevisionRed) {
+                    · TCP {{ ultimaRevisionRed.duracionMs }}ms
+                  }
+                </span>
+              }
+            </div>
+            <p class="hero-subtitle mb-0">
+              Inventario, diagnóstico Nmap, validación de direcciones MAC y descubrimiento de infraestructura de red
+            </p>
+          </div>
+        </div>
+
+        <div class="hero-actions">
+          <button type="button" class="btn-comm btn-comm-soft" (click)="verificarHostsInventario(false)" [disabled]="isVerificandoRed || isLoading" title="Verificar conectividad TCP de todas las IPs">
+            <i class="fa" [ngClass]="isVerificandoRed ? 'fa-spinner fa-spin' : 'fa-heartbeat'"></i>
+            <span>{{ isVerificandoRed ? 'Verificando...' : 'Verificar IPs' }}</span>
+          </button>
+          <button type="button" class="btn-comm btn-comm-soft" (click)="CargarLista()" [disabled]="isLoading" title="Sincronizar inventario">
+            <i class="fa fa-refresh" [class.fa-spin]="isLoading"></i>
+            <span>Actualizar</span>
+          </button>
+          <button type="button" class="btn-comm btn-comm-mint" (click)="ModalScanRed(ModalScanF)">
+            <i class="fa fa-wifi"></i>
+            <span>Escanear Red TCP</span>
+          </button>
+          <button type="button" class="btn-comm btn-comm-primary" (click)="ModalAdd(ModalAddDevice)">
+            <i class="fa fa-plus"></i>
+            <span>Agregar Dispositivo</span>
+          </button>
         </div>
       </div>
 
-      <!-- Dispositivos Activos -->
-      <div class="col-xl-4 col-md-4 col-sm-6">
-        <div class="card app-kpi-formal cursor-pointer"
-             [class.active-kpi]="selectedStatusFilter === 'activos'"
-             (click)="setStatusFilter('activos')"
-             ngbTooltip="Filtrar dispositivos con estatus activo">
-          <div class="card-body d-flex align-items-center justify-content-between p-2">
-            <div class="d-flex flex-column">
-              <span class="kpi-label">Dispositivos Activos</span>
-              <h3 class="kpi-value text-sage">{{ totalActivos }}</h3>
-              <span class="kpi-subtext">Equipos en línea y operativos</span>
-            </div>
-            <div class="kpi-icon-box kpi-box-sage">
-              <span [data-feather]="'check-circle'" [size]="18"></span>
-            </div>
-          </div>
+      <!-- KPIs Integrados Clickables -->
+      <div class="hero-kpi-strip">
+        <button type="button" class="kpi-chip" [class.selected]="selectedStatusFilter === 'all'" (click)="setStatusFilter('all')">
+          <span class="kpi-label">Total Dispositivos</span>
+          <strong class="kpi-value">{{ totalDispositivos }}</strong>
+          <span class="kpi-sub">Equipos registrados</span>
+        </button>
+
+        <button type="button" class="kpi-chip kpi-mint" [class.selected]="selectedStatusFilter === 'activos'" (click)="setStatusFilter('activos')">
+          <span class="kpi-label">Activos / En Línea</span>
+          <strong class="kpi-value">{{ totalActivos }}</strong>
+          <span class="kpi-sub">Operativos en red</span>
+        </button>
+
+        <button type="button" class="kpi-chip kpi-amber" [class.selected]="selectedStatusFilter === 'inactivos'" (click)="setStatusFilter('inactivos')">
+          <span class="kpi-label">Inactivos</span>
+          <strong class="kpi-value">{{ totalInactivos }}</strong>
+          <span class="kpi-sub">Desconectados o en pausa</span>
+        </button>
+
+        <div class="kpi-chip kpi-rose">
+          <span class="kpi-label">MAC Sin Formato</span>
+          <strong class="kpi-value">{{ totalMacInvalida }}</strong>
+          <span class="kpi-sub">Requieren verificación</span>
         </div>
       </div>
+    </section>
 
-      <!-- Dispositivos Inactivos -->
-      <div class="col-xl-4 col-md-4 col-sm-12">
-        <div class="card app-kpi-formal cursor-pointer"
-             [class.active-kpi]="selectedStatusFilter === 'inactivos'"
-             (click)="setStatusFilter('inactivos')"
-             ngbTooltip="Filtrar dispositivos inactivos">
-          <div class="card-body d-flex align-items-center justify-content-between p-2">
-            <div class="d-flex flex-column">
-              <span class="kpi-label">Dispositivos Inactivos</span>
-              <h3 class="kpi-value text-sand">{{ totalInactivos }}</h3>
-              <span class="kpi-subtext">Equipos desconectados o en pausa</span>
-            </div>
-            <div class="kpi-icon-box kpi-box-sand">
-              <span [data-feather]="'alert-circle'" [size]="18"></span>
-            </div>
+    <!-- ===================================================================== -->
+    <!-- BARRA DE FILTROS COMPACTA (38PX UNIFORMES)                            -->
+    <!-- ===================================================================== -->
+    <div class="comm-toolbar-card mb-2">
+      <div class="toolbar-filters-grid">
+        <div class="filter-col">
+          <label class="comm-field-label"><i class="fa fa-filter"></i> Tipo de Dispositivo</label>
+          <ng-select
+            class="comm-ng-select"
+            [items]="dispositivos"
+            [formControl]="sDispositivoCtrl"
+            bindLabel="descripcion"
+            bindValue="id"
+            [clearable]="true"
+            appendTo="body"
+            placeholder="Todos los tipos"
+            (change)="filterDispositivo($event)">
+          </ng-select>
+        </div>
+
+        <div class="filter-col">
+          <label class="comm-field-label"><i class="fa fa-search"></i> Buscar Dispositivo</label>
+          <div class="comm-search-box">
+            <i class="fa fa-search"></i>
+            <input
+              [formControl]="searchValueCtrl"
+              type="text"
+              class="form-control"
+              placeholder="Buscar por host IP, MAC, identificador o descripción..."
+              (keyup)="filterUpdate($event)"
+              (search)="filterUpdate($event)" />
+            @if (searchValueCtrl.value) {
+              <button type="button" class="clear-btn" (click)="clearSearch()" title="Limpiar">
+                <i class="fa fa-times"></i>
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="filter-col filter-actions-col">
+          <div class="status-pills-bar">
+            <button type="button" class="st-filter-pill" [class.active]="selectedStatusFilter === 'all'" (click)="setStatusFilter('all')">
+              Todos ({{ totalDispositivos }})
+            </button>
+            <button type="button" class="st-filter-pill" [class.active]="selectedStatusFilter === 'activos'" (click)="setStatusFilter('activos')">
+              Activos ({{ totalActivos }})
+            </button>
+            <button type="button" class="st-filter-pill" [class.active]="selectedStatusFilter === 'inactivos'" (click)="setStatusFilter('inactivos')">
+              Inactivos ({{ totalInactivos }})
+            </button>
+          </div>
+
+          <div class="view-segmented">
+            <button type="button" class="seg-btn" [class.active]="displayMode === 'table'" (click)="displayMode = 'table'" title="Vista Tabla">
+              <i class="fa fa-list"></i>
+            </button>
+            <button type="button" class="seg-btn" [class.active]="displayMode === 'cards'" (click)="displayMode = 'cards'" title="Vista Tarjetas">
+              <i class="fa fa-th-large"></i>
+            </button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Catálogo de Dispositivos y Tabla -->
-    <section class="invoice-list-wrapper">
-      <div class="card card-table-formal">
-
-        <!-- Header Formal de la Tarjeta con Título y Botón Agregar (SIN ICONOS) -->
-        <div class="card-header border-bottom py-1 px-2 bg-slate-subtle d-flex align-items-center justify-content-between flex-wrap gap-1">
-          <div class="d-flex align-items-center">
-            <span [data-feather]="'hard-drive'" class="text-slate mr-2" [size]="20"></span>
-            <div>
-              <h6 class="font-weight-bold mb-0 text-slate-800">Directorio de Dispositivos de Comunicaciones</h6>
-              <span class="text-muted font-small-1">Inventario, monitoreo y diagnóstico de infraestructura de red</span>
-            </div>
-          </div>
-
-          <div class="d-flex align-items-center gap-1">
-            <button type="button" class="btn btn-swal-purple" (click)="ModalAdd(ModalAddDevice)">
-              Agregar Dispositivo
-            </button>
-          </div>
-        </div>
-
-        <!-- Filter Controls Body (44px exactos, uniformes) -->
-        <div class="p-2 border-bottom bg-white">
-          <div class="row align-items-end g-2">
-
-            <!-- Cantidad por página (44px) -->
-            <div class="col-lg-2 col-md-3 col-sm-6">
-              <label class="form-label-formal">
-                <span [data-feather]="'hash'" [size]="12" class="mr-1 text-slate"></span>Mostrar
-              </label>
-              <div class="input-group-formal">
-                <select class="form-control" [formControl]="basicSelectedOptionCtrl">
-                  <option value="10">10 por página</option>
-                  <option value="25">25 por página</option>
-                  <option value="50">50 por página</option>
-                  <option value="100">100 por página</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- Búsqueda en Vivo (44px) -->
-            <div class="col-lg-4 col-md-5 col-sm-6">
-              <label class="form-label-formal">
-                <span [data-feather]="'search'" [size]="12" class="mr-1 text-slate"></span>Buscar Dispositivo
-              </label>
-              <div class="input-group input-group-merge input-group-formal">
-                <div class="input-group-prepend">
-                  <span class="input-group-text"><span [data-feather]="'search'" [size]="14"></span></span>
-                </div>
-                <input [formControl]="searchValueCtrl"
-                  type="text"
-                  class="form-control"
-                  placeholder="Buscar por host, mac, descripción..."
-                  (keyup)="filterUpdate($event)"
-                  (search)="filterUpdate($event)"
-                  ngbTooltip="Búsqueda instantánea en tiempo real"
-                  placement="top" />
-                @if (searchValueCtrl.value) {
-                  <div class="input-group-append">
-                    <button class="btn btn-link btn-sm text-muted p-1" type="button" (click)="clearSearch()" ngbTooltip="Limpiar texto">
-                      <span [data-feather]="'x'" [size]="13"></span>
-                    </button>
-                  </div>
-                }
-              </div>
-            </div>
-
-            <!-- Filtro por Tipo de Dispositivo (44px) -->
-            <div class="col-lg-3 col-md-4 col-sm-6">
-              <label class="form-label-formal">
-                <span [data-feather]="'filter'" [size]="12" class="mr-1 text-slate"></span>Tipo de Dispositivo
-              </label>
-              <ng-select [items]="dispositivos" [formControl]="sDispositivoCtrl" bindLabel="descripcion" bindValue="id"
-                placeholder="Todos los tipos" (change)="filterDispositivo($event)" class="custom-select-formal">
-              </ng-select>
-            </div>
-
-            <!-- Botones de Píldoras de Estado (44px exactos) -->
-            <div class="col-lg-3 col-md-12 col-sm-6 d-flex justify-content-lg-end mt-2 mt-lg-0">
-              <div class="btn-group w-100 w-lg-auto formal-pill-group" role="group">
-                <button type="button" class="btn"
-                  [ngClass]="selectedStatusFilter === 'all' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                  (click)="setStatusFilter('all')">
-                  Todas ({{ totalDispositivos }})
-                </button>
-                <button type="button" class="btn"
-                  [ngClass]="selectedStatusFilter === 'activos' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                  (click)="setStatusFilter('activos')">
-                  Activos ({{ totalActivos }})
-                </button>
-                <button type="button" class="btn"
-                  [ngClass]="selectedStatusFilter === 'inactivos' ? 'btn-formal-active' : 'btn-formal-inactive'"
-                  (click)="setStatusFilter('inactivos')">
-                  Inactivos ({{ totalInactivos }})
-                </button>
-              </div>
-            </div>
-
-          </div>
-        </div>
-
-        <!-- Datatable Table (64px rowHeight, Formal Enterprise) -->
-        <ngx-datatable [rows]="rowData" [rowHeight]="64" class="bootstrap core-bootstrap formal-enterprise-table"
-          [columnMode]="ColumnMode.force" [headerHeight]="44" [footerHeight]="44"
-          [scrollbarH]="true" [limit]="basicSelectedOptionCtrl.value" [count]="rowData.length"
-          [class.loading]="isLoading" [loadingIndicator]="isLoading"
+    <!-- ===================================================================== -->
+    <!-- VISTA TABLA MODERNA (SIN FOOTER NATIVO, DIFERENCIACIÓN POR ESTADO)    -->
+    <!-- ===================================================================== -->
+    @if (displayMode === 'table') {
+      <div class="comm-table-card">
+        <ngx-datatable
+          [rows]="dispositivosPaginados"
+          [rowHeight]="70"
+          class="bootstrap core-bootstrap comm-modern-datatable shadow-none"
+          [columnMode]="ColumnMode.force"
+          [headerHeight]="46"
+          [footerHeight]="0"
+          [scrollbarH]="true"
+          [class.loading]="isLoading"
+          [loadingIndicator]="isLoading"
           [rowClass]="getRowClass">
 
-          <!-- Columna: Host IP con Detalle de Estatus -->
-          <ngx-datatable-column name="HOST / IP" prop="host" [width]="220">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="d-flex align-items-center">
-                <span [data-feather]="'globe'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Host / IP</span>
-              </div>
-            </ng-template>
+          <!-- Host / IP -->
+          <ngx-datatable-column name="HOST / IP" prop="host" [width]="230">
             <ng-template let-row="row" ngx-datatable-cell-template>
-              <div class="d-flex align-items-center py-1">
-                <div class="position-relative mr-2 flex-shrink-0">
-                  <div class="avatar avatar-formal-initials" [ngClass]="{
-                    'avatar-active-glow': row.estatus === true || row.estatus == 1 || row.estatus === '1',
-                    'avatar-inactive-glow': row.estatus === false || row.estatus == 0 || row.estatus === '0'
-                  }">
-                    <span [data-feather]="'server'" [size]="14"></span>
-                  </div>
-                  <span class="status-indicator-dot" [ngClass]="{
-                    'dot-active': row.estatus === true || row.estatus == 1 || row.estatus === '1',
-                    'dot-inactive': row.estatus === false || row.estatus == 0 || row.estatus === '0'
-                  }"></span>
+              <div class="tbl-host-cell">
+                <div class="device-orb" [class.online]="esActivo(row)" [class.offline]="!esActivo(row)">
+                  <i class="fa" [ngClass]="iconoTipo(row.tipo)"></i>
                 </div>
-                <div class="d-flex flex-column text-truncate">
-                  <span class="font-weight-bold text-slate-800 text-truncate font-medium-1">{{ row.host }}</span>
-                  <div class="d-flex align-items-center mt-25">
-                    @if (row.estatus === true || row.estatus == 1 || row.estatus === '1') {
-                      <span class="badge-status-subtle badge-status-active">
-                        <span class="badge-dot-bullet dot-bullet-active"></span>En línea
+                <div class="tbl-stack">
+                  <span class="host-title" [title]="row.host">{{ row.host }}</span>
+                  <div class="live-status-row">
+                    @if (isVerificandoRed && !obtenerEstadoRed(row.host)) {
+                      <span class="st-pill st-scan"><i class="fa fa-spinner fa-spin"></i> Verificando</span>
+                    } @else if (obtenerEstadoRed(row.host); as tcp) {
+                      <span class="st-pill" [ngClass]="tcp.estado === 'activo' ? 'st-mint' : 'st-amber'">
+                        {{ tcp.estado === 'activo' ? ('En línea · ' + tcp.latencia_ms + 'ms') : 'Sin respuesta' }}
                       </span>
+                      @if (tcp.puertos_abiertos?.length > 0) {
+                        <span class="ports-mini" [title]="'Puertos abiertos en ' + row.host">
+                          @for (p of tcp.puertos_abiertos.slice(0, 3); track p.puerto) {
+                            <code>:{{ p.puerto }}</code>
+                          }
+                        </span>
+                      }
                     } @else {
-                      <span class="badge-status-subtle badge-status-inactive">
-                        <span class="badge-dot-bullet dot-bullet-inactive"></span>Inactivo
+                      <span class="st-pill" [ngClass]="esActivo(row) ? 'st-mint' : 'st-amber'">
+                        {{ esActivo(row) ? 'En línea' : 'Inactivo' }}
                       </span>
                     }
                   </div>
@@ -211,401 +239,476 @@
             </ng-template>
           </ngx-datatable-column>
 
-          <!-- Columna: MAC Address -->
-          <ngx-datatable-column name="MAC" prop="mac" [width]="180">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="d-flex align-items-center">
-                <span [data-feather]="'cpu'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Dirección MAC</span>
-              </div>
-            </ng-template>
+          <!-- MAC Address -->
+          <ngx-datatable-column name="DIRECCIÓN MAC" prop="mac" [width]="195">
             <ng-template let-row="row" ngx-datatable-cell-template>
-              <div class="badge-pastel-branch text-truncate"
-                   [ngClass]="{'badge-pastel-wine': !isValidMac(row.mac)}"
-                   [title]="!isValidMac(row.mac) ? 'Dirección MAC sin formato válido' : ''">
-                <span [data-feather]="!isValidMac(row.mac) ? 'alert-triangle' : 'cpu'" [size]="11" class="mr-1 flex-shrink-0"></span>
-                <span class="font-weight-bolder">{{ row.mac || 'SIN FORMATO' }}</span>
-              </div>
+              <code
+                class="mac-pill"
+                [class.mac-invalid]="!isValidMac(row.mac)"
+                [title]="!isValidMac(row.mac) ? 'Dirección MAC sin formato válido' : 'Clic para copiar'"
+                (click)="copiarTexto(row.mac)">
+                <i class="fa" [ngClass]="isValidMac(row.mac) ? 'fa-microchip' : 'fa-exclamation-triangle'"></i>
+                <span>{{ row.mac || 'SIN FORMATO' }}</span>
+              </code>
             </ng-template>
           </ngx-datatable-column>
 
-          <!-- Columna: Tipo de Dispositivo -->
+          <!-- Tipo -->
           <ngx-datatable-column name="TIPO" prop="tipo" [width]="160">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="d-flex align-items-center">
-                <span [data-feather]="'settings'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Tipo</span>
-              </div>
-            </ng-template>
             <ng-template let-row="row" ngx-datatable-cell-template>
-              <span class="badge badge-light-primary text-uppercase font-weight-bold" style="border-radius: 8px; padding: 5px 10px;">
-                {{ row.tipo }}
-              </span>
+              <span class="type-pill">{{ etiquetaTipo(row.tipo) }}</span>
             </ng-template>
           </ngx-datatable-column>
 
-          <!-- Columna: Identificador -->
-          <ngx-datatable-column name="IDENTIFICADOR" prop="id" [width]="180">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="d-flex align-items-center">
-                <span [data-feather]="'hash'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Identificador</span>
-              </div>
-            </ng-template>
+          <!-- Identificador -->
+          <ngx-datatable-column name="IDENTIFICADOR" prop="id" [width]="170">
             <ng-template let-row="row" ngx-datatable-cell-template>
-              <span class="font-weight-bold text-slate-700">{{ row.id ? row.id.toUpperCase() : '' }}</span>
+              <code class="id-pill">{{ row.id ? row.id.toUpperCase() : '—' }}</code>
             </ng-template>
           </ngx-datatable-column>
 
-          <!-- Columna: Descripción -->
-          <ngx-datatable-column name="DESCRIPCIÓN" prop="descripcion" [width]="260" [cellClass]="'description-cell'">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="d-flex align-items-center">
-                <span [data-feather]="'file-text'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Descripción</span>
-              </div>
-            </ng-template>
+          <!-- Descripción -->
+          <ngx-datatable-column name="DESCRIPCIÓN" prop="descripcion" [width]="250">
             <ng-template let-value="value" ngx-datatable-cell-template>
-              <div class="text-truncate" [title]="value || ''">
-                <span class="font-weight-normal text-muted">{{ value ? value.toUpperCase() : '' }}</span>
-              </div>
+              <span class="desc-text" [title]="value || ''">{{ value || 'Sin descripción' }}</span>
             </ng-template>
           </ngx-datatable-column>
 
-          <!-- Columna: Acciones Fluidas (34px nítidos) -->
-          <ngx-datatable-column name="ACCIONES" [width]="120" [sortable]="false" [canAutoResize]="false"
-            [cellClass]="'d-flex align-items-center justify-content-center'">
-            <ng-template let-column="column" ngx-datatable-header-template>
-              <div class="w-100 text-center d-flex align-items-center justify-content-center">
-                <span [data-feather]="'sliders'" class="mr-1 text-slate" [size]="13"></span>
-                <span class="table-header-title">Acciones</span>
-              </div>
-            </ng-template>
+          <!-- Acciones -->
+          <ngx-datatable-column name="ACCIONES" [width]="135" [sortable]="false" [canAutoResize]="false" cellClass="tbl-actions-col" headerClass="tbl-actions-header">
             <ng-template ngx-datatable-cell-template let-row="row">
-              <div class="table-actions-cell">
-                <!-- Editar Dispositivo -->
-                <button type="button"
-                  class="btn btn-formal-icon btn-action-slate"
-                  (click)="ModalEdit(ModalEditDevice, row)"
-                  ngbTooltip="Editar Dispositivo">
-                  <span [data-feather]="'edit'" [size]="15"></span>
+              <div class="tbl-actions-group">
+                <button type="button" class="tbl-action-btn action-edit" (click)="ModalEdit(ModalEditDevice, row)" title="Editar Dispositivo">
+                  <i class="fa fa-pencil"></i>
                 </button>
-
-                <!-- Diagnóstico / Escaneo Nmap -->
-                <button type="button"
-                  class="btn btn-formal-icon btn-action-purple"
-                  (click)="ModalEscaneo(ModalEscaneoNmap, row)"
-                  ngbTooltip="Diagnóstico Nmap">
-                  <span [data-feather]="'terminal'" [size]="15"></span>
+                <button type="button" class="tbl-action-btn action-nmap" (click)="ModalEscaneo(ModalEscaneoNmap, row)" title="Diagnóstico Nmap">
+                  <i class="fa fa-terminal"></i>
                 </button>
               </div>
             </ng-template>
           </ngx-datatable-column>
-
         </ngx-datatable>
       </div>
-    </section>
+    } @else {
+      <!-- VISTA TARJETAS PROPORCIONALES -->
+      <div class="comm-cards-grid">
+        @for (row of dispositivosPaginados; track row.id || row.host || $index) {
+          <article class="device-modern-card" [class.invalid-mac-card]="!isValidMac(row.mac)">
+            <div class="card-top">
+              <div class="device-orb lg" [class.online]="esActivo(row)" [class.offline]="!esActivo(row)">
+                <i class="fa" [ngClass]="iconoTipo(row.tipo)"></i>
+              </div>
+              <div class="device-identity">
+                <h6 class="host-title mb-0" [title]="row.host">{{ row.host }}</h6>
+                <code class="id-pill">{{ row.id ? row.id.toUpperCase() : 'SIN ID' }}</code>
+              </div>
+              <span class="st-pill" [ngClass]="esActivo(row) ? 'st-mint' : 'st-amber'">
+                @if (obtenerEstadoRed(row.host); as tcp) {
+                  {{ tcp.estado === 'activo' ? ('En línea · ' + tcp.latencia_ms + 'ms') : 'Sin respuesta' }}
+                } @else {
+                  {{ esActivo(row) ? 'En línea' : 'Inactivo' }}
+                }
+              </span>
+            </div>
+
+            <div class="card-details">
+              <div class="detail-line">
+                <i class="fa fa-microchip"></i>
+                <code class="mac-pill" [class.mac-invalid]="!isValidMac(row.mac)" (click)="copiarTexto(row.mac)">
+                  {{ row.mac || 'SIN FORMATO' }}
+                </code>
+              </div>
+              <div class="detail-line">
+                <i class="fa fa-tag"></i>
+                <span>{{ etiquetaTipo(row.tipo) }}</span>
+              </div>
+              <div class="detail-line">
+                <i class="fa fa-file-text-o"></i>
+                <span [title]="row.descripcion">{{ row.descripcion || 'Sin descripción' }}</span>
+              </div>
+            </div>
+
+            <div class="card-bottom">
+              <button type="button" class="btn-comm btn-comm-soft btn-xs" (click)="ModalEscaneo(ModalEscaneoNmap, row)">
+                <i class="fa fa-terminal"></i> Nmap
+              </button>
+              <button type="button" class="btn-comm btn-comm-primary btn-xs" (click)="ModalEdit(ModalEditDevice, row)">
+                <i class="fa fa-pencil"></i> Editar
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+    }
+
+    <!-- ===================================================================== -->
+    <!-- PAGINADOR ELEGANTE DE 3 ZONAS (UNIFICADO CON TOOLS/APPLICATIONS)      -->
+    <!-- ===================================================================== -->
+    @if (rowData.length > 0) {
+      <div class="comm-elegant-pagination mt-2">
+        <div class="pag-left-summary">
+          <i class="fa fa-bar-chart pag-icon"></i>
+          <span>
+            <strong>Mostrando {{ rangoInicio }}–{{ rangoFin }} de {{ rowData.length }}</strong>
+            <span class="sep">·</span>
+            <span class="txt-mint"><strong>{{ totalActivos }}</strong> activos</span>
+            <span class="sep">·</span>
+            <span class="txt-amber"><strong>{{ totalInactivos }}</strong> inactivos</span>
+          </span>
+        </div>
+
+        <div class="pag-center-controls">
+          <ngb-pagination
+            [(page)]="pageActual"
+            [pageSize]="basicSelectedOption"
+            [collectionSize]="rowData.length"
+            [maxSize]="5"
+            [rotate]="true"
+            [boundaryLinks]="true"
+            size="sm">
+          </ngb-pagination>
+        </div>
+
+        <div class="pag-right-size">
+          <span class="size-label">Por pág.:</span>
+          <div class="size-pill-group">
+            @for (sz of pageSizeOptions; track sz) {
+              <button
+                type="button"
+                class="size-btn"
+                [class.active]="basicSelectedOption === sz"
+                (click)="cambiarPageSize(sz)">
+                {{ sz }}
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    }
+    }
   </div>
 </div>
 
-<!-- ========================================================= -->
-<!-- MODAL: AGREGAR DISPOSITIVO                                 -->
-<!-- ========================================================= -->
+<!-- ========================================================================= -->
+<!-- MODAL: AGREGAR DISPOSITIVO                                                -->
+<!-- ========================================================================= -->
 <ng-template #ModalAddDevice let-modal>
-  <div class="modal-header modal-header-pastel">
-    <div class="d-flex align-items-center">
-      <div class="modal-icon-badge modal-icon-primary mr-1">
-        <span [data-feather]="'plus-circle'" [size]="20"></span>
+  <div class="comm-modal-shell">
+    <div class="comm-modal-header">
+      <div class="modal-title-group">
+        <div class="modal-orb">
+          <i class="fa fa-plus"></i>
+        </div>
+        <div>
+          <h5 class="modal-title mb-0">Agregar Dispositivo</h5>
+          <small class="text-muted">Registra un nuevo equipo para monitoreo y comunicaciones de red</small>
+        </div>
       </div>
-      <div>
-        <h5 class="modal-title mb-0" id="myModalLabel160">Agregar Dispositivo</h5>
-        <small class="text-muted">Registre un nuevo dispositivo para monitoreo y comunicaciones</small>
-      </div>
+      <button type="button" class="close-modal-btn" (click)="modal.dismiss('Cross click')" aria-label="Cerrar">
+        <i class="fa fa-times"></i>
+      </button>
     </div>
-    <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Close">
-      &times;
-    </button>
-  </div>
-  <form class="auth-login-form" [formGroup]="loginForm" (ngSubmit)="GuardarDispositivo()">
-    <div class="modal-body p-2" tabindex="0" ngbAutofocus>
-      <div class="row g-2">
 
-        <!-- Host / IP con opción de escaneo -->
-        <div class="col-md-6 col-12 form-group">
-          <div class="d-flex align-items-center justify-content-between mb-25">
-            <label class="form-label-formal mb-0">Dirección Host/IP</label>
-            @if (btnShowScan) {
-              <span class="badge badge-scan-pastel badge-warning cursor-pointer" (click)="ScanRedMac()">
-                <span [data-feather]="'search'" [size]="11" class="mr-25"></span> Escanear
-              </span>
-            }
-            @if (!btnShowScan) {
-              <span class="badge badge-scan-pastel badge-danger">
-                <span [data-feather]="'loader'" [size]="11" class="mr-25"></span> Buscando...
-              </span>
-            }
-          </div>
-          <div class="input-group-pastel">
-            <div class="input-group-prepend">
-              <span class="input-group-text"><span [data-feather]="'globe'" [size]="14"></span></span>
+    <form [formGroup]="loginForm" (ngSubmit)="GuardarDispositivo()">
+      <div class="comm-modal-body" tabindex="0" ngbAutofocus>
+        <div class="row">
+          <div class="col-md-6 mb-2">
+            <div class="d-flex align-items-center justify-content-between mb-25">
+              <label class="comm-field-label mb-0"><i class="fa fa-globe"></i> Dirección Host / IP *</label>
+              <button type="button" class="scan-mac-pill" (click)="ScanRedMac()" [disabled]="!btnShowScan">
+                <i class="fa" [ngClass]="btnShowScan ? 'fa-search' : 'fa-spinner fa-spin'"></i>
+                <span>{{ btnShowScan ? 'Detectar MAC' : 'Buscando...' }}</span>
+              </button>
             </div>
-            <input type="text" formControlName="host" class="form-control" placeholder="Ej: 192.168.1.10"
+            <input type="text" formControlName="host" class="form-control comm-input font-monospace" placeholder="Ej: 192.168.1.10"
               [ngClass]="{ 'is-invalid': submitted && f.host.errors }" />
+            @if (submitted && f.host.errors) {
+              <div class="invalid-feedback d-block">Dirección Host/IP es requerida</div>
+            }
           </div>
-          @if (submitted && f.host.errors) {
-            <div class="invalid-feedback d-block">Dirección Host/IP es requerida</div>
-          }
-        </div>
 
-        <!-- MAC Address -->
-        <div class="col-md-6 col-12 form-group">
-          <label class="form-label-formal">Dirección MAC</label>
-          <div class="input-group-pastel">
-            <div class="input-group-prepend">
-              <span class="input-group-text"><span [data-feather]="'cpu'" [size]="14"></span></span>
-            </div>
-            <input type="text" formControlName="mac" class="form-control" placeholder="Ej: 00:1A:2B:3C:4D:5E"
+          <div class="col-md-6 mb-2">
+            <label class="comm-field-label"><i class="fa fa-microchip"></i> Dirección MAC *</label>
+            <input type="text" formControlName="mac" class="form-control comm-input font-monospace" placeholder="Ej: 00:1A:2B:3C:4D:5E"
               [ngClass]="{ 'is-invalid': submitted && f.mac.errors }" />
+            @if (submitted && f.mac.errors) {
+              <div class="invalid-feedback d-block">Dirección MAC es requerida</div>
+            }
           </div>
-          @if (submitted && f.mac.errors) {
-            <div class="invalid-feedback d-block">Dirección MAC es requerida</div>
-          }
-        </div>
 
-        <!-- Descripción -->
-        <div class="col-md-6 col-12 form-group">
-          <label class="form-label-formal">Descripción</label>
-          <div class="input-group-pastel">
-            <div class="input-group-prepend">
-              <span class="input-group-text"><span [data-feather]="'file-text'" [size]="14"></span></span>
-            </div>
-            <input type="text" formControlName="descripcion" class="form-control" placeholder="Descripción del equipo"
+          <div class="col-md-6 mb-2">
+            <label class="comm-field-label"><i class="fa fa-file-text-o"></i> Descripción *</label>
+            <input type="text" formControlName="descripcion" class="form-control comm-input" placeholder="Descripción del equipo"
               [ngClass]="{ 'is-invalid': submitted && f.descripcion.errors }" />
+            @if (submitted && f.descripcion.errors) {
+              <div class="invalid-feedback d-block">Descripción es requerida</div>
+            }
           </div>
-          @if (submitted && f.descripcion.errors) {
-            <div class="invalid-feedback d-block">Descripción es requerida</div>
-          }
-        </div>
 
-        <!-- Identificador -->
-        <div class="col-md-6 col-12 form-group">
-          <label class="form-label-formal">Identificador</label>
-          <div class="input-group-pastel">
-            <div class="input-group-prepend">
-              <span class="input-group-text"><span [data-feather]="'hash'" [size]="14"></span></span>
-            </div>
-            <input type="text" formControlName="id" class="form-control" placeholder="Código o ID único"
+          <div class="col-md-6 mb-2">
+            <label class="comm-field-label"><i class="fa fa-hashtag"></i> Identificador *</label>
+            <input type="text" formControlName="id" class="form-control comm-input font-monospace" placeholder="Código o ID único"
               [ngClass]="{ 'is-invalid': submitted && f.id.errors }" />
+            @if (submitted && f.id.errors) {
+              <div class="invalid-feedback d-block">Identificador es requerido</div>
+            }
           </div>
-          @if (submitted && f.id.errors) {
-            <div class="invalid-feedback d-block">Identificador es requerido</div>
-          }
-        </div>
 
-        <!-- Tipo de Dispositivo -->
-        <div class="col-md-6 col-12 form-group">
-          <label class="form-label-formal">Tipo de Dispositivo</label>
-          <ng-select [items]="dispositivos" bindLabel="descripcion" formControlName="tipo"
-            placeholder="Seleccione Dispositivo" bindValue="id" class="custom-select-formal">
-          </ng-select>
-        </div>
+          <div class="col-md-6 mb-2 mb-md-0">
+            <label class="comm-field-label"><i class="fa fa-tag"></i> Tipo de Dispositivo</label>
+            <ng-select class="comm-ng-select" [items]="dispositivos" bindLabel="descripcion" bindValue="id"
+              formControlName="tipo" appendTo="body" placeholder="Seleccione tipo...">
+            </ng-select>
+          </div>
 
-        <!-- Estado -->
-        <div class="col-md-6 col-12 form-group">
-          <label class="form-label-formal">Estado</label>
-          <ng-select [items]="status" formControlName="estatus" bindLabel="name" placeholder="Seleccione Estado"
-            bindValue="id" class="custom-select-formal">
-          </ng-select>
+          <div class="col-md-6">
+            <label class="comm-field-label"><i class="fa fa-power-off"></i> Estado</label>
+            <ng-select class="comm-ng-select" [items]="status" bindLabel="name" bindValue="id"
+              formControlName="estatus" appendTo="body" placeholder="Seleccione estado...">
+            </ng-select>
+          </div>
         </div>
-
       </div>
-    </div>
-    <div class="modal-footer d-flex align-items-center justify-content-end p-2 border-top" style="gap: 0.85rem;">
-      <button type="button" class="btn btn-swal-neutral" (click)="modal.dismiss('Cancel')">
-        Cancelar
-      </button>
-      <button type="submit" class="btn btn-swal-purple" tabindex="4">
-        Guardar Dispositivo
-      </button>
-    </div>
-  </form>
+
+      <div class="comm-modal-footer">
+        <button type="button" class="btn-comm btn-comm-soft" (click)="modal.dismiss('Cancel')">Cancelar</button>
+        <button type="submit" class="btn-comm btn-comm-primary">
+          <i class="fa fa-save"></i> Guardar Dispositivo
+        </button>
+      </div>
+    </form>
+  </div>
 </ng-template>
 
-<!-- ========================================================= -->
-<!-- MODAL: EDITAR DISPOSITIVO                                  -->
-<!-- ========================================================= -->
+<!-- ========================================================================= -->
+<!-- MODAL: EDITAR DISPOSITIVO                                                 -->
+<!-- ========================================================================= -->
 <ng-template #ModalEditDevice let-modal>
-  <div class="modal-header modal-header-pastel">
-    <div class="d-flex align-items-center">
-      <div class="modal-icon-badge modal-icon-warning mr-1">
-        <span [data-feather]="'edit'" [size]="20"></span>
+  <div class="comm-modal-shell">
+    <div class="comm-modal-header">
+      <div class="modal-title-group">
+        <div class="modal-orb orb-amber">
+          <i class="fa fa-pencil"></i>
+        </div>
+        <div>
+          <h5 class="modal-title mb-0">Editar Dispositivo</h5>
+          <small class="text-muted">Actualiza los parámetros de red del equipo seleccionado</small>
+        </div>
       </div>
-      <div>
-        <h5 class="modal-title mb-0" id="myModalLabel160">Editar Dispositivo</h5>
-        <small class="text-muted">Actualice los parámetros del dispositivo en la red</small>
-      </div>
+      <button type="button" class="close-modal-btn" (click)="modal.dismiss('Cross click')" aria-label="Cerrar">
+        <i class="fa fa-times"></i>
+      </button>
     </div>
-    <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Close">
-      &times;
-    </button>
-  </div>
-  <form class="auth-login-form" [formGroup]="loginForm" (ngSubmit)="EditarDispositivo()">
-    <div class="modal-body p-2" tabindex="0" ngbAutofocus>
-      <div class="row g-2">
 
-        <div class="col-md-6 col-12 form-group">
-          <label class="form-label-formal">Dirección Host/IP</label>
-          <div class="input-group-pastel">
-            <div class="input-group-prepend">
-              <span class="input-group-text"><span [data-feather]="'globe'" [size]="14"></span></span>
-            </div>
-            <input type="text" formControlName="host" class="form-control" placeholder="Dirección Host/IP"
+    <form [formGroup]="loginForm" (ngSubmit)="EditarDispositivo()">
+      <div class="comm-modal-body" tabindex="0" ngbAutofocus>
+        <div class="row">
+          <div class="col-md-6 mb-2">
+            <label class="comm-field-label"><i class="fa fa-globe"></i> Dirección Host / IP *</label>
+            <input type="text" formControlName="host" class="form-control comm-input font-monospace" placeholder="Dirección Host/IP"
               [ngClass]="{ 'is-invalid': submitted && f.host.errors }" />
+            @if (submitted && f.host.errors) {
+              <div class="invalid-feedback d-block">Dirección Host/IP es requerida</div>
+            }
           </div>
-          @if (submitted && f.host.errors) {
-            <div class="invalid-feedback d-block">Dirección Host/IP es requerida</div>
-          }
-        </div>
 
-        <div class="col-md-6 col-12 form-group">
-          <label class="form-label-formal">Dirección MAC</label>
-          <div class="input-group-pastel">
-            <div class="input-group-prepend">
-              <span class="input-group-text"><span [data-feather]="'cpu'" [size]="14"></span></span>
-            </div>
-            <input type="text" formControlName="mac" class="form-control" placeholder="MAC Address"
+          <div class="col-md-6 mb-2">
+            <label class="comm-field-label"><i class="fa fa-microchip"></i> Dirección MAC *</label>
+            <input type="text" formControlName="mac" class="form-control comm-input font-monospace" placeholder="MAC Address"
               [ngClass]="{ 'is-invalid': submitted && f.mac.errors }" />
+            @if (submitted && f.mac.errors) {
+              <div class="invalid-feedback d-block">Dirección MAC es requerida</div>
+            }
           </div>
-          @if (submitted && f.mac.errors) {
-            <div class="invalid-feedback d-block">Dirección MAC es requerida</div>
-          }
-        </div>
 
-        <div class="col-md-6 col-12 form-group">
-          <label class="form-label-formal">Descripción</label>
-          <div class="input-group-pastel">
-            <div class="input-group-prepend">
-              <span class="input-group-text"><span [data-feather]="'file-text'" [size]="14"></span></span>
-            </div>
-            <input type="text" formControlName="descripcion" class="form-control" placeholder="Descripción"
+          <div class="col-md-6 mb-2">
+            <label class="comm-field-label"><i class="fa fa-file-text-o"></i> Descripción *</label>
+            <input type="text" formControlName="descripcion" class="form-control comm-input" placeholder="Descripción"
               [ngClass]="{ 'is-invalid': submitted && f.descripcion.errors }" />
+            @if (submitted && f.descripcion.errors) {
+              <div class="invalid-feedback d-block">Descripción es requerida</div>
+            }
           </div>
-          @if (submitted && f.descripcion.errors) {
-            <div class="invalid-feedback d-block">Descripción es requerida</div>
-          }
-        </div>
 
-        <div class="col-md-6 col-12 form-group">
-          <label class="form-label-formal">Identificador</label>
-          <div class="input-group-pastel">
-            <div class="input-group-prepend">
-              <span class="input-group-text"><span [data-feather]="'hash'" [size]="14"></span></span>
-            </div>
-            <input type="text" [readOnly]="true" formControlName="id" class="form-control" placeholder="Identificador"
-              [ngClass]="{ 'is-invalid': submitted && f.id.errors }" />
+          <div class="col-md-6 mb-2">
+            <label class="comm-field-label"><i class="fa fa-hashtag"></i> Identificador (Solo lectura)</label>
+            <input type="text" [readOnly]="true" formControlName="id" class="form-control comm-input readonly-input font-monospace" />
           </div>
-          @if (submitted && f.id.errors) {
-            <div class="invalid-feedback d-block">Identificador es requerido</div>
-          }
-        </div>
 
-        <div class="col-md-6 col-12 form-group">
-          <label class="form-label-formal">Tipo de Dispositivo</label>
-          <ng-select [items]="dispositivos" bindLabel="descripcion" formControlName="tipo"
-            placeholder="Seleccione Dispositivo" bindValue="id" class="custom-select-formal">
-          </ng-select>
-        </div>
+          <div class="col-md-6 mb-2 mb-md-0">
+            <label class="comm-field-label"><i class="fa fa-tag"></i> Tipo de Dispositivo</label>
+            <ng-select class="comm-ng-select" [items]="dispositivos" bindLabel="descripcion" bindValue="id"
+              formControlName="tipo" appendTo="body" placeholder="Seleccione tipo...">
+            </ng-select>
+          </div>
 
-        <div class="col-md-6 col-12 form-group">
-          <label class="form-label-formal">Estado</label>
-          <ng-select [items]="status" formControlName="estatus" bindLabel="name" placeholder="Seleccione Estado"
-            bindValue="id" class="custom-select-formal">
-          </ng-select>
+          <div class="col-md-6">
+            <label class="comm-field-label"><i class="fa fa-power-off"></i> Estado</label>
+            <ng-select class="comm-ng-select" [items]="status" bindLabel="name" bindValue="id"
+              formControlName="estatus" appendTo="body" placeholder="Seleccione estado...">
+            </ng-select>
+          </div>
         </div>
-
       </div>
-    </div>
-    <div class="modal-footer d-flex align-items-center justify-content-end p-2 border-top" style="gap: 0.85rem;">
-      <button type="button" class="btn btn-swal-neutral" (click)="modal.dismiss('Cancel')">
-        Cancelar
-      </button>
-      <button type="submit" class="btn btn-swal-purple" tabindex="4">
-        Actualizar Dispositivo
-      </button>
-    </div>
-  </form>
+
+      <div class="comm-modal-footer">
+        <button type="button" class="btn-comm btn-comm-soft" (click)="modal.dismiss('Cancel')">Cancelar</button>
+        <button type="submit" class="btn-comm btn-comm-primary">
+          <i class="fa fa-check"></i> Actualizar Dispositivo
+        </button>
+      </div>
+    </form>
+  </div>
 </ng-template>
 
-<!-- ========================================================= -->
-<!-- MODAL: DIAGNÓSTICO NMAP                                    -->
-<!-- ========================================================= -->
+<!-- ========================================================================= -->
+<!-- MODAL: DIAGNÓSTICO DEL HOST (ESCANEO TCP RÁPIDO + NMAP PROFUNDO)          -->
+<!-- ========================================================================= -->
 <ng-template #ModalEscaneoNmap let-modal>
-  <div class="modal-header modal-header-pastel">
-    <div class="d-flex align-items-center">
-      <div class="modal-icon-badge modal-icon-info mr-1">
-        <span [data-feather]="'terminal'" [size]="20"></span>
+  <div class="comm-modal-shell">
+    <div class="comm-modal-header">
+      <div class="modal-title-group">
+        <div class="modal-orb">
+          <i class="fa fa-terminal"></i>
+        </div>
+        <div>
+          <h5 class="modal-title mb-0">Diagnóstico TCP &amp; Nmap · <strong>{{ titleModal }}</strong></h5>
+          <small class="text-muted">Verificación TCP inmediata de puertos comunes y escaneo profundo Nmap</small>
+        </div>
       </div>
-      <div>
-        <h5 class="modal-title mb-0" id="myModalLabel160">Diagnóstico Nmap: <strong>{{titleModal}}</strong></h5>
-        <small class="text-muted">Escaneo de puertos activos y servicios remotos</small>
+      <button type="button" class="close-modal-btn" (click)="modal.dismiss('Cross click')" aria-label="Cerrar">
+        <i class="fa fa-times"></i>
+      </button>
+    </div>
+
+    <div class="comm-modal-body" tabindex="0" ngbAutofocus>
+      <!-- Bloque 1: Resultado TCP Rápido -->
+      <div class="tcp-quick-box mb-2">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="comm-field-label mb-0"><i class="fa fa-bolt"></i> Escaneo TCP Directo (19 puertos comunes)</span>
+          <button type="button" class="scan-mac-pill" (click)="ejecutarScanHostTcpRapido(hostIP)" [disabled]="isScanningHostTcp">
+            <i class="fa" [ngClass]="isScanningHostTcp ? 'fa-spinner fa-spin' : 'fa-refresh'"></i>
+            <span>{{ isScanningHostTcp ? 'Probando...' : 'Re-escanear TCP' }}</span>
+          </button>
+        </div>
+
+        @if (isScanningHostTcp) {
+          <div class="tcp-status-line text-muted small">
+            <i class="fa fa-spinner fa-spin mr-50"></i> Evaluando puertos TCP en <code>{{ hostIP }}</code>...
+          </div>
+        } @else if (hostTcpResult) {
+          <div class="tcp-res-summary">
+            <span class="st-pill" [ngClass]="hostTcpResult.estado === 'activo' ? 'st-mint' : 'st-amber'">
+              {{ hostTcpResult.estado === 'activo' ? ('Activo · ' + hostTcpResult.latencia_ms + ' ms') : 'Sin respuesta TCP' }}
+            </span>
+            @if (hostTcpResult.hostname) {
+              <code class="id-pill">{{ hostTcpResult.hostname }}</code>
+            }
+            <div class="tcp-ports-list">
+              @if (hostTcpResult.puertos_abiertos.length === 0) {
+                <span class="small text-muted">Ningún puerto común abierto</span>
+              } @else {
+                @for (p of hostTcpResult.puertos_abiertos; track p.puerto) {
+                  <span class="tcp-port-badge">:{{ p.puerto }} <small>{{ p.latencia_ms }}ms</small></span>
+                }
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- Bloque 2: Consola Nmap Profundo -->
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <label class="comm-field-label mb-0"><i class="fa fa-code"></i> Salida de Consola Nmap</label>
+        <button type="button" class="scan-mac-pill" (click)="copiarTexto(xrsCtrl.value)" [disabled]="!xrsCtrl.value">
+          <i class="fa fa-copy"></i> Copiar
+        </button>
+      </div>
+      <div class="console-output-box" style="height: 270px;">
+        <textarea id="xrs" [formControl]="xrsCtrl" readonly placeholder="Pulsa 'Ejecutar Nmap' para iniciar un análisis profundo de servicios y puertos..."></textarea>
       </div>
     </div>
-    <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Close" title="Cerrar ventana">
-      &times;
-    </button>
-  </div>
-  <div class="modal-body p-2" tabindex="0" ngbAutofocus>
-    <div class="form-group mb-0">
-      <label class="form-label-formal">Salida de Consola</label>
-      <div style="width:100%; height:380px; overflow: auto; border: 1.5px solid #ede9fe; border-radius: 12px; background: #0f172a; padding: 14px;">
-        <textarea id="xrs" style="font-family: 'Fira Code', 'Monaco', monospace; font-size:12px; width: 100%; height: 100%; background: transparent; color: #38bdf8; border: none; resize: none; outline: none;"
-          [formControl]="xrsCtrl"></textarea>
-      </div>
+
+    <div class="comm-modal-footer justify-content-between">
+      <button type="button" class="btn-comm btn-comm-soft" (click)="modal.dismiss('Cancel')">Salir</button>
+      <button type="button" class="btn-comm btn-comm-primary" (click)="Nmap()" [disabled]="!btnShow">
+        <i class="fa" [ngClass]="btnShow ? 'fa-play' : 'fa-spinner fa-spin'"></i>
+        <span>{{ btnShow ? 'Ejecutar Nmap' : 'Escaneando Nmap...' }}</span>
+      </button>
     </div>
-  </div>
-  <div class="modal-footer d-flex align-items-center justify-content-between p-2 border-top">
-    <button type="button" class="btn btn-swal-neutral" (click)="modal.dismiss('Cancel')">
-      Salir
-    </button>
-    <button type="button" class="btn btn-swal-purple" (click)="Nmap()" [disabled]="!btnShow">
-      {{ btnShow ? 'Re-Escanear' : 'Escaneando...' }}
-    </button>
   </div>
 </ng-template>
 
-<!-- ========================================================= -->
-<!-- MODAL: ESCANEO DE RED                                      -->
-<!-- ========================================================= -->
+<!-- ========================================================================= -->
+<!-- MODAL: ESCANEO DE RED TCP (CONCURRENTE POR IPs O CIDR)                    -->
+<!-- ========================================================================= -->
 <ng-template #ModalScanF let-modal>
-  <div class="modal-header modal-header-pastel">
-    <div class="d-flex align-items-center">
-      <div class="modal-icon-badge modal-icon-primary mr-1">
-        <span [data-feather]="'wifi'" [size]="20"></span>
+  <div class="comm-modal-shell">
+    <div class="comm-modal-header">
+      <div class="modal-title-group">
+        <div class="modal-orb orb-mint">
+          <i class="fa fa-wifi"></i>
+        </div>
+        <div>
+          <h5 class="modal-title mb-0">Escaneo de Red TCP Concurrente</h5>
+          <small class="text-muted">Verifica IPs del inventario o rangos CIDR y actualiza el estatus en vivo</small>
+        </div>
       </div>
-      <div>
-        <h5 class="modal-title mb-0" id="myModalLabel160">Escaneo de Red</h5>
-        <small class="text-muted">Descubrimiento automático de hosts en el segmento local</small>
-      </div>
+      <button type="button" class="close-modal-btn" (click)="modal.dismiss('Cross click')" aria-label="Cerrar">
+        <i class="fa fa-times"></i>
+      </button>
     </div>
-    <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Close">
-      &times;
-    </button>
-  </div>
-  <div class="modal-body p-2" tabindex="0" ngbAutofocus>
-    <div class="form-group mb-0">
-      <label class="form-label-formal">Resultado del Análisis</label>
-      <div style="width:100%; height:380px; overflow: auto; border: 1.5px solid #ede9fe; border-radius: 12px; background: #0f172a; padding: 14px;">
-        <textarea id="xrs" style="font-family: 'Fira Code', 'Monaco', monospace; font-size:12px; width: 100%; height: 100%; background: transparent; color: #38bdf8; border: none; resize: none; outline: none;"
-          [formControl]="xrsCtrl"></textarea>
+
+    <div class="comm-modal-body" tabindex="0" ngbAutofocus>
+      <div class="row mb-2">
+        <div class="col-md-7 mb-1 mb-md-0">
+          <label class="comm-field-label"><i class="fa fa-sitemap"></i> IPs, Hostnames o Rango CIDR</label>
+          <textarea rows="3" class="form-control comm-input-area font-monospace" [(ngModel)]="scanRedModalIps" placeholder="192.168.1.0/24 o una IP por línea"></textarea>
+        </div>
+        <div class="col-md-5">
+          <label class="comm-field-label"><i class="fa fa-plug"></i> Puertos TCP</label>
+          <input type="text" class="form-control comm-input font-monospace mb-1" [(ngModel)]="scanRedModalPuertos" />
+          <small class="text-muted d-block">Al finalizar se actualiza automáticamente el estatus en la tabla principal.</small>
+        </div>
       </div>
+
+      @if (scanRedModalResult) {
+        <div class="tcp-summary-strip mb-2">
+          <strong>{{ scanRedModalResult.activos }} activos</strong> · {{ scanRedModalResult.inactivos }} sin respuesta · {{ scanRedModalResult.duracion_ms }} ms
+        </div>
+        <div class="tcp-results-scroll">
+          @for (h of scanRedModalResult.resultados; track h.ip) {
+            <div class="tcp-host-row" [class.up]="h.estado === 'activo'" [class.down]="h.estado !== 'activo'">
+              <div>
+                <strong class="font-monospace">{{ h.ip }}</strong>
+                @if (h.hostname) {
+                  <small class="text-muted ml-1">({{ h.hostname }})</small>
+                }
+                <div class="tcp-ports-list mt-25">
+                  @if (h.puertos_abiertos.length === 0) {
+                    <span class="small text-muted">Sin puertos abiertos</span>
+                  } @else {
+                    @for (p of h.puertos_abiertos; track p.puerto) {
+                      <span class="tcp-port-badge">:{{ p.puerto }} <small>{{ p.latencia_ms }}ms</small></span>
+                    }
+                  }
+                </div>
+              </div>
+              <span class="st-pill" [ngClass]="h.estado === 'activo' ? 'st-mint' : 'st-amber'">
+                {{ h.estado === 'activo' ? (h.latencia_ms + ' ms') : 'Inactivo' }}
+              </span>
+            </div>
+          }
+        </div>
+      }
     </div>
-  </div>
-  <div class="modal-footer d-flex align-items-center justify-content-end p-2 border-top" style="gap: 0.85rem;">
-    <button type="button" class="btn btn-swal-neutral" (click)="modal.dismiss('Cancel')">
-      Cerrar
-    </button>
-    <button type="button" class="btn btn-swal-purple" (click)="ScanRed()">
-      Iniciar Escaneo
-    </button>
+
+    <div class="comm-modal-footer justify-content-between">
+      <button type="button" class="btn-comm btn-comm-soft" (click)="modal.dismiss('Cancel')">Cerrar</button>
+      <button type="button" class="btn-comm btn-comm-primary" (click)="ejecutarScanRedTcpModal()" [disabled]="isScanningRedModal">
+        <i class="fa" [ngClass]="isScanningRedModal ? 'fa-spinner fa-spin' : 'fa-wifi'"></i>
+        <span>{{ isScanningRedModal ? 'Escaneando Red...' : 'Iniciar Escaneo TCP' }}</span>
+      </button>
+    </div>
   </div>
 </ng-template>

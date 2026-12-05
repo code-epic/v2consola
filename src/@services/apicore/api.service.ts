@@ -802,6 +802,156 @@ export interface ForensicMutationResponse {
   error?: string;
 }
 
+// =========================================================================
+// Interfaces de Módulo de Diagnóstico de Red, Comandos y Servidor
+// =========================================================================
+
+export interface DiagnosticoPuertoResultado {
+  puerto: number;
+  estado: string;
+  latencia_ms?: number;
+}
+
+export interface DiagnosticoHostScanResultado {
+  ip: string;
+  hostname?: string;
+  estado: "activo" | "inactivo" | string;
+  latencia_ms?: number;
+  puertos_abiertos: DiagnosticoPuertoResultado[];
+  puertos_probados: number;
+}
+
+export interface DiagnosticoRedScanResponse {
+  total: number;
+  activos: number;
+  inactivos: number;
+  puertos: number[];
+  timeout_ms: number;
+  duracion_ms: number;
+  resultados: DiagnosticoHostScanResultado[];
+}
+
+export interface DiagnosticoURLCheckResultado {
+  url: string;
+  url_final?: string;
+  existe: boolean;
+  status_code?: number;
+  status_text?: string;
+  content_type?: string;
+  content_length?: number;
+  latencia_ms: number;
+  dns_ms?: number;
+  tcp_ms?: number;
+  tls_ms?: number;
+  ttfb_ms?: number;
+  tls_valido?: boolean;
+  tls_expira?: string;
+  error?: string;
+}
+
+export interface DiagnosticoComandoEstado {
+  nombre: string;
+  comando_resuelto?: string;
+  ruta?: string;
+  categoria: string;
+  criticidad: "critico" | "recomendado" | "opcional" | string;
+  modulo_sandra: string;
+  instalado: boolean;
+  ejecutable: boolean;
+  version?: string;
+  sugerencia_instalacion?: string;
+  error?: string;
+}
+
+export interface DiagnosticoComandosResponse {
+  fecha: string;
+  os: string;
+  arch: string;
+  nivel_funcionalidad: "OPTIMO" | "OPERATIVO" | "DEGRADADO" | "CRITICO" | string;
+  porcentaje_funcionalidad: number;
+  total_evaluados: number;
+  instalados: number;
+  faltantes_total: number;
+  criticos_total: number;
+  criticos_instalados: number;
+  clientes_ws_conectados: number;
+  duracion_ms: number;
+  por_categoria: Record<string, { total: number; instalados: number; faltantes: number }>;
+  faltantes: DiagnosticoComandoEstado[];
+  comandos: DiagnosticoComandoEstado[];
+}
+
+export interface DiagnosticoDiscoEstado {
+  ruta: string;
+  existe: boolean;
+  total_bytes: number;
+  total_humano: string;
+  usado_bytes: number;
+  usado_humano: string;
+  libre_bytes: number;
+  libre_humano: string;
+  porcentaje_uso: number;
+  estado: "ok" | "alerta" | "critico" | string;
+}
+
+export interface DiagnosticoCarpetaPeso {
+  nombre: string;
+  ruta: string;
+  existe: boolean;
+  peso_bytes: number;
+  peso_humano: string;
+  archivos: number;
+  truncado?: boolean;
+}
+
+export interface DiagnosticoMemoriaEstado {
+  disponible: boolean;
+  total_bytes: number;
+  total_humano: string;
+  usada_bytes: number;
+  usada_humano: string;
+  libre_bytes: number;
+  libre_humano: string;
+  porcentaje_uso: number;
+  estado: "ok" | "alerta" | "critico" | string;
+}
+
+export interface DiagnosticoSistemaResponse {
+  estado_general: "SALUDABLE" | "ALERTA" | "CRITICO" | string;
+  alertas: string[];
+  hora_servidor: string;
+  zona_horaria: string;
+  sistema_operativo: {
+    hostname: string;
+    os: string;
+    arch: string;
+    distribucion: string;
+    kernel: string;
+    directorio_trabajo: string;
+    uptime_so: string;
+    uptime_servidor_seg: number;
+    uptime_servidor: string;
+  };
+  disco: DiagnosticoDiscoEstado;
+  memoria: DiagnosticoMemoriaEstado;
+  carpetas: DiagnosticoCarpetaPeso[];
+  runtime_go: {
+    version: string;
+    num_cpu: number;
+    goroutines: number;
+    alloc_bytes: number;
+    alloc_humano: string;
+    heap_inuse_bytes: number;
+    sys_bytes: number;
+    num_gc: number;
+  };
+  sandra_servicios: {
+    clientes_ws_conectados: number;
+    pools_sql_activos: number;
+    pools_nosql_activos: number;
+  };
+}
+
 export function getHttpOptions(
   includeContentType: boolean = true,
   extraHeaders: Record<string, string> = {},
@@ -1907,5 +2057,109 @@ export class ApiService {
   ForensicReload(): Observable<ForensicMutationResponse> {
     const url = this._resolveUrl("forensic/reload");
     return this.http.post<ForensicMutationResponse>(url, {}, this.httpOptions);
+  }
+
+  // =========================================================================
+  // Módulo Diagnóstico de Red, Comandos y Salud del Servidor
+  // =========================================================================
+
+  /**
+   * Estado en caliente del sistema operativo, disco, RAM, carpetas Sandra y runtime Go
+   * Endpoint Go: GET /v1/api/diagnostico/sistema?incluir_carpetas=true
+   */
+  DiagnosticoSistema(incluirCarpetas: boolean = true): Observable<DiagnosticoSistemaResponse> {
+    const url = `${this._resolveUrl("diagnostico/sistema")}?incluir_carpetas=${incluirCarpetas ? "true" : "false"}`;
+    return this.http.get<DiagnosticoSistemaResponse>(url, this.httpOptions);
+  }
+
+  /**
+   * Evalúa los comandos requeridos por Sandra (mongodump, zip, git, openssl, etc.)
+   * Endpoint Go: GET /v1/api/diagnostico/comandos | POST /v1/api/diagnostico/comandos/escanear
+   */
+  DiagnosticoComandos(payload?: {
+    id?: string;
+    async?: boolean;
+    extra_comandos?: string[];
+  }): Observable<DiagnosticoComandosResponse> {
+    if (payload && (payload.extra_comandos?.length || payload.id || payload.async)) {
+      const url = this._resolveUrl("diagnostico/comandos/escanear");
+      return this.http.post<DiagnosticoComandosResponse>(url, payload, this.httpOptions);
+    }
+    const url = this._resolveUrl("diagnostico/comandos");
+    return this.http.get<DiagnosticoComandosResponse>(url, this.httpOptions);
+  }
+
+  /**
+   * Escanea concurrentemente IPs / hostnames / rangos CIDR y puertos TCP
+   * Endpoint Go: POST /v1/api/diagnostico/red/escanear
+   */
+  DiagnosticoEscanearRed(payload: {
+    id?: string;
+    ips: string[];
+    puertos?: number[];
+    timeout_ms?: number;
+    concurrencia?: number;
+    resolver_dns?: boolean;
+  }): Observable<DiagnosticoRedScanResponse> {
+    const url = this._resolveUrl("diagnostico/red/escanear");
+    return this.http.post<DiagnosticoRedScanResponse>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Verifica una o varias URLs midiendo DNS, TCP, TLS, TTFB y vigencia del certificado
+   * Endpoint Go: POST /v1/api/diagnostico/red/url
+   */
+  DiagnosticoVerificarURL(payload: {
+    url?: string;
+    urls?: string[];
+    metodo?: "GET" | "HEAD";
+    timeout_ms?: number;
+    seguir_redirecciones?: boolean;
+  }): Observable<any> {
+    const url = this._resolveUrl("diagnostico/red/url");
+    return this.http.post<any>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Descarga controlada (1..50 MB) para medir velocidad cliente <-> Sandra
+   * Endpoint Go: GET /v1/api/diagnostico/red/velocidad/download?mb=5
+   */
+  DiagnosticoVelocidadDownload(mb: number = 5): Observable<Blob> {
+    const clamped = Math.max(1, Math.min(50, Math.round(mb)));
+    const url = `${this._resolveUrl("diagnostico/red/velocidad/download")}?mb=${clamped}`;
+    return this.http.get(url, {
+      ...this.httpOptions,
+      responseType: "blob",
+    });
+  }
+
+  /**
+   * Subida controlada en streaming para medir Mbps cliente -> Sandra
+   * Endpoint Go: POST /v1/api/diagnostico/red/velocidad/upload
+   */
+  DiagnosticoVelocidadUpload(payload: Blob | Uint8Array): Observable<{
+    bytes_recibidos: number;
+    tamano_humano: string;
+    duracion_ms: number;
+    upload_mbps: number;
+    upload_mb_s: number;
+  }> {
+    const url = this._resolveUrl("diagnostico/red/velocidad/upload");
+    return this.http.post<any>(url, payload, getHttpOptions(false));
+  }
+
+  /**
+   * Mide velocidad desde el servidor Sandra hacia URLs destino
+   * Endpoint Go: POST /v1/api/diagnostico/red/velocidad
+   */
+  DiagnosticoVelocidadRed(payload: {
+    download_url?: string;
+    upload_url?: string;
+    upload_mb?: number;
+    max_download_mb?: number;
+    timeout_seg?: number;
+  }): Observable<any> {
+    const url = this._resolveUrl("diagnostico/red/velocidad");
+    return this.http.post<any>(url, payload, this.httpOptions);
   }
 }

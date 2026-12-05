@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, TemplateRef, ViewChild, ViewEncapsulation, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, NgZone, OnInit, TemplateRef, ViewChild, ViewEncapsulation, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -12,6 +12,7 @@ import { CoreDirectivesModule } from '@core/directives/directives';
 import { CorePipesModule } from '@core/pipes/pipes.module';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
 import { NgSelectModule } from '@ng-select/ng-select';
+import { CodemirrorModule } from '@ctrl/ngx-codemirror';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import Swal from 'sweetalert2';
@@ -86,6 +87,7 @@ export interface IAplicacionSchema {
     NgbModule,
     NgSelectModule,
     NgxDatatableModule,
+    CodemirrorModule,
     CoreCommonModule,
     CoreDirectivesModule,
     CorePipesModule,
@@ -99,8 +101,44 @@ export class MenuComponent implements OnInit {
   public contentHeader: object;
   public ColumnMode = ColumnMode;
 
-  // Control de Tabs: 1 = Listado, 2 = Diseñador, 3 = Editor JSON
-  public active: number = 1;
+  // Control de Tabs: 1 = Listado, 2 = Diseñador, 3 = Editor JSON (reactivo con signal)
+  private _active = signal<number>(1);
+  get active(): number {
+    return this._active();
+  }
+  set active(val: number) {
+    this._active.set(val);
+  }
+
+  // Vista inmersiva del catálogo y diseñador
+  public vistaCatalogo: 'tarjetas' | 'tabla' = 'tarjetas';
+  public pageCatalogo: number = 1;
+  public quickSearchSchemaId: string | null = null;
+  public filtroArbolTexto: string = '';
+  public mostrarMetadatosApp: boolean = true;
+  public simuladorColapsado: boolean = false;
+  public moduloSeleccionadoIdx: number = -1;
+
+  // CodeMirror para Editor JSON en Vivo
+  public jsonValido: boolean = true;
+  public jsonErrorMsg: string = '';
+  public codeMirrorJsonOptions: any = {
+    lineNumbers: true,
+    theme: 'default',
+    mode: { name: 'javascript', json: true },
+    lineWrapping: true,
+    tabSize: 2,
+  };
+
+  // Presets rápidos de privilegios CRUD para creación en 1 clic
+  public readonly privilegiosPresets = [
+    { metodo: 'agregar', descripcion: 'Agregar Registro', accion: 'Agregar()', directivas: '' },
+    { metodo: 'editar', descripcion: 'Editar Registro', accion: 'Editar()', directivas: '' },
+    { metodo: 'eliminar', descripcion: 'Eliminar Registro', accion: 'Eliminar()', directivas: '' },
+    { metodo: 'consultar', descripcion: 'Consultar / Ver', accion: 'Consultar()', directivas: '' },
+    { metodo: 'exportar', descripcion: 'Exportar Datos', accion: 'Exportar()', directivas: '' },
+    { metodo: 'imprimir', descripcion: 'Imprimir Reporte', accion: 'Imprimir()', directivas: '' },
+  ];
 
   // API Core para llamadas estándar
   public xAPI: IAPICore = {
@@ -188,7 +226,8 @@ export class MenuComponent implements OnInit {
     private apiService: ApiService,
     public utilservice: UtilService,
     private modalService: NgbModal,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private ngZone: NgZone
   ) {}
 
   ngOnInit(): void {
@@ -291,14 +330,18 @@ export class MenuComponent implements OnInit {
       text: `¿Desea cargar el esquema "${nombre}" en el Diseñador para su edición?`,
       icon: 'question',
       showCancelButton: true,
-      confirmButtonColor: '#577590',
-      cancelButtonColor: '#82909e',
+      confirmButtonColor: '#6e5fa8',
+      cancelButtonColor: '#8c85a6',
       confirmButtonText: 'Sí, editar',
       cancelButtonText: 'Cancelar',
       focusCancel: false,
     }).then((result) => {
       if (result.isConfirmed) {
-        this.seleccionarEsquema(row);
+        this.ngZone.run(() => {
+          this.seleccionarEsquema(row);
+          this.cdr.markForCheck();
+          this.cdr.detectChanges();
+        });
       }
     });
   }
@@ -368,29 +411,25 @@ export class MenuComponent implements OnInit {
     if (!this.aplicacion.Rol.Menu) {
       this.aplicacion.Rol.Menu = [];
     }
-    this.aplicacion.Rol.Menu.forEach((m) => {
-      // Si el módulo no tiene submenús, NO se despliega al inicio (vista limpia y compacta)
+    this.aplicacion.Rol.Menu.forEach((m: any, idx: number) => {
+      // Expandimos solo el primer módulo con submenús para apertura instantánea sin lag
       const tieneSubmenus = Array.isArray(m.SubMenu) && m.SubMenu.length > 0;
-      m.isExpanded = tieneSubmenus && m.clase === 'collapsible';
-      m.icono = this.sanitizarIcono(m.icono || (m as any).icon, 'layers');
+      m.isExpanded = idx === 0 && tieneSubmenus && m.clase === 'collapsible';
+      m.icono = this.sanitizarIcono(m.icono || m.icon, 'layers');
+      m._colorHex = this.obtenerHexColor(m.color);
       if (!m.SubMenu) m.SubMenu = [];
       if (!m.Privilegio) m.Privilegio = [];
-      m.SubMenu.forEach((s) => {
-        // Los submenús inician con sus acciones contraídas para no sobrecargar la vista
+      m.SubMenu.forEach((s: any) => {
         s.isExpanded = false;
-        s.icono = this.sanitizarIcono(s.icono || (s as any).icon, 'layout');
+        s.icono = this.sanitizarIcono(s.icono || s.icon, 'layout');
+        s._colorHex = this.obtenerHexColor(s.color);
         if (!s.Privilegios) s.Privilegios = [];
       });
     });
 
-    this.sincronizarTextoJSON();
+    this.moduloSeleccionadoIdx = this.aplicacion.Rol.Menu.length > 0 ? 0 : -1;
+    this.filtroArbolTexto = '';
     this.active = 2;
-    this.utilservice.AlertMini(
-      'top-end',
-      'info',
-      `Esquema "${this.aplicacion.nombre}" cargado en diseñador`,
-      2500
-    );
     this.cdr.detectChanges();
   }
 
@@ -468,15 +507,32 @@ export class MenuComponent implements OnInit {
       focusCancel: false,
     }).then((result) => {
       if (result.isConfirmed) {
-        this.ejecutarGuardado(tipo);
+        this.ngZone.run(() => {
+          this.ejecutarGuardado(tipo);
+        });
       }
     });
   }
 
   private ejecutarGuardado(tipo: number): void {
+    // Limpiar propiedades internas de UI (_colorHex, isExpanded) antes de persistir
+    const objetoLimpio = JSON.parse(JSON.stringify(this.aplicacion));
+    if (Array.isArray(objetoLimpio?.Rol?.Menu)) {
+      objetoLimpio.Rol.Menu.forEach((m: any) => {
+        delete m._colorHex;
+        delete m.isExpanded;
+        if (Array.isArray(m.SubMenu)) {
+          m.SubMenu.forEach((s: any) => {
+            delete s._colorHex;
+            delete s.isExpanded;
+          });
+        }
+      });
+    }
+
     const fnx = {
       coleccion: environment.colecciones.SYS_SCHEMA,
-      objeto: this.aplicacion,
+      objeto: objetoLimpio,
       donde: JSON.stringify({ id: this.aplicacion.id }),
       driver: environment.driver.PRINCIPAL,
       upsert: true,
@@ -531,9 +587,9 @@ export class MenuComponent implements OnInit {
 
     this.modalService.open(content, {
       centered: true,
-      size: 'xl',
-      backdrop: false,
-      keyboard: false,
+      size: 'lg',
+      backdrop: 'static',
+      keyboard: true,
       windowClass: 'fondo-modal',
     });
   }
@@ -557,18 +613,23 @@ export class MenuComponent implements OnInit {
       const privExistentes = this.aplicacion.Rol.Menu[this.editMenuIndex].Privilegio || [];
       this.aplicacion.Rol.Menu[this.editMenuIndex] = {
         ...this.tempMenu,
+        icono: this.sanitizarIcono(this.tempMenu.icono, 'layers'),
         SubMenu: subMenusExistentes,
         Privilegio: privExistentes,
       };
+      (this.aplicacion.Rol.Menu[this.editMenuIndex] as any)._colorHex = this.obtenerHexColor(this.tempMenu.color);
     } else {
-      this.aplicacion.Rol.Menu.push({
+      const nuevo: any = {
         ...this.tempMenu,
+        icono: this.sanitizarIcono(this.tempMenu.icono, 'layers'),
         SubMenu: [],
         Privilegio: [],
-      });
+        _colorHex: this.obtenerHexColor(this.tempMenu.color),
+      };
+      this.aplicacion.Rol.Menu.push(nuevo);
     }
 
-    this.sincronizarTextoJSON();
+    if (this.active === 3) this.sincronizarTextoJSON();
     this.modalService.dismissAll();
     this.utilservice.AlertMini('top-end', 'success', 'Módulo guardado en diseñador', 2000);
     this.cdr.detectChanges();
@@ -576,12 +637,28 @@ export class MenuComponent implements OnInit {
 
   eliminarMenu(index: number): void {
     const menu = this.aplicacion.Rol.Menu[index];
-    if (confirm(`¿Está seguro de eliminar el menú "${menu.nombre}" y todos sus submenús?`)) {
-      this.aplicacion.Rol.Menu.splice(index, 1);
-      this.sincronizarTextoJSON();
-      this.utilservice.AlertMini('top-end', 'info', 'Menú eliminado', 2000);
-      this.cdr.detectChanges();
-    }
+    Swal.fire({
+      title: `¿Eliminar módulo "${menu.nombre}"?`,
+      text: 'Se eliminará este módulo junto con todos sus submenús y acciones asociadas en el diseñador.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#c4546b',
+      cancelButtonColor: '#8c85a6',
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+      this.ngZone.run(() => {
+        this.aplicacion.Rol.Menu.splice(index, 1);
+        if (this.moduloSeleccionadoIdx === index) {
+          this.moduloSeleccionadoIdx = -1;
+        }
+        if (this.active === 3) this.sincronizarTextoJSON();
+        this.utilservice.AlertMini('top-end', 'info', 'Módulo eliminado del diseñador', 2000);
+        this.cdr.markForCheck();
+        this.cdr.detectChanges();
+      });
+    });
   }
 
   moverMenu(index: number, direccion: 'arriba' | 'abajo'): void {
@@ -615,9 +692,9 @@ export class MenuComponent implements OnInit {
 
     this.modalService.open(content, {
       centered: true,
-      size: 'xl',
-      backdrop: false,
-      keyboard: false,
+      size: 'lg',
+      backdrop: 'static',
+      keyboard: true,
       windowClass: 'fondo-modal',
     });
   }
@@ -647,16 +724,21 @@ export class MenuComponent implements OnInit {
       const privsExistentes = menuPadre.SubMenu[this.editSubMenuIndex].Privilegios || [];
       menuPadre.SubMenu[this.editSubMenuIndex] = {
         ...this.tempSubMenu,
+        icono: this.sanitizarIcono(this.tempSubMenu.icono, 'layout'),
         Privilegios: privsExistentes,
       };
+      (menuPadre.SubMenu[this.editSubMenuIndex] as any)._colorHex = this.obtenerHexColor(this.tempSubMenu.color);
     } else {
-      menuPadre.SubMenu.push({
+      const nuevoSub: any = {
         ...this.tempSubMenu,
+        icono: this.sanitizarIcono(this.tempSubMenu.icono, 'layout'),
         Privilegios: [],
-      });
+        _colorHex: this.obtenerHexColor(this.tempSubMenu.color),
+      };
+      menuPadre.SubMenu.push(nuevoSub);
     }
 
-    this.sincronizarTextoJSON();
+    if (this.active === 3) this.sincronizarTextoJSON();
     this.modalService.dismissAll();
     this.utilservice.AlertMini('top-end', 'success', 'SubMenú guardado en diseñador', 2000);
     this.cdr.detectChanges();
@@ -664,12 +746,25 @@ export class MenuComponent implements OnInit {
 
   eliminarSubMenu(menuIndex: number, subIndex: number): void {
     const sub = this.aplicacion.Rol.Menu[menuIndex].SubMenu[subIndex];
-    if (confirm(`¿Está seguro de eliminar el submenú "${sub.nombre}"?`)) {
-      this.aplicacion.Rol.Menu[menuIndex].SubMenu.splice(subIndex, 1);
-      this.sincronizarTextoJSON();
-      this.utilservice.AlertMini('top-end', 'info', 'SubMenú eliminado', 2000);
-      this.cdr.detectChanges();
-    }
+    Swal.fire({
+      title: `¿Eliminar submenú "${sub.nombre}"?`,
+      text: 'Se removerá este submenú y sus privilegios configurados.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#c4546b',
+      cancelButtonColor: '#8c85a6',
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+      this.ngZone.run(() => {
+        this.aplicacion.Rol.Menu[menuIndex].SubMenu.splice(subIndex, 1);
+        if (this.active === 3) this.sincronizarTextoJSON();
+        this.utilservice.AlertMini('top-end', 'info', 'SubMenú eliminado', 2000);
+        this.cdr.markForCheck();
+        this.cdr.detectChanges();
+      });
+    });
   }
 
   moverSubMenu(menuIndex: number, subIndex: number, direccion: 'arriba' | 'abajo'): void {
@@ -709,9 +804,9 @@ export class MenuComponent implements OnInit {
 
     this.modalService.open(content, {
       centered: true,
-      size: 'xl',
-      backdrop: false,
-      keyboard: false,
+      size: 'lg',
+      backdrop: 'static',
+      keyboard: true,
       windowClass: 'fondo-modal',
     });
   }
@@ -763,6 +858,129 @@ export class MenuComponent implements OnInit {
 
   sincronizarTextoJSON(): void {
     this.jsonEditorText = JSON.stringify(this.aplicacion, null, 2);
+    this.validarJsonEnVivo(this.jsonEditorText);
+  }
+
+  onJsonEditorChange(val: string): void {
+    this.jsonEditorText = val;
+    this.validarJsonEnVivo(val);
+  }
+
+  validarJsonEnVivo(text: string): void {
+    try {
+      JSON.parse(text || '{}');
+      this.jsonValido = true;
+      this.jsonErrorMsg = '';
+    } catch (e: any) {
+      this.jsonValido = false;
+      this.jsonErrorMsg = e?.message || 'Sintaxis JSON inválida';
+    }
+  }
+
+  formatearJSON(): void {
+    try {
+      const parsed = JSON.parse(this.jsonEditorText);
+      this.jsonEditorText = JSON.stringify(parsed, null, 2);
+      this.jsonValido = true;
+      this.jsonErrorMsg = '';
+      this.utilservice.AlertMini('top-end', 'success', 'JSON formateado', 1800);
+    } catch {
+      this.utilservice.AlertMini('top-end', 'error', 'No se puede formatear: JSON inválido', 2500);
+    }
+  }
+
+  // Helpers inmersivos para KPIs, catálogo, simulador y presets
+  get totalModulosCatalogo(): number {
+    return this.tempEsquemas.reduce((acc, s) => acc + (s?.Rol?.Menu?.length || 0), 0);
+  }
+
+  get totalSubmenusCatalogo(): number {
+    return this.tempEsquemas.reduce((acc, s) => {
+      const menus = s?.Rol?.Menu || [];
+      return acc + menus.reduce((mAcc: number, m: any) => mAcc + (m?.SubMenu?.length || 0), 0);
+    }, 0);
+  }
+
+  get totalAccionesActuales(): number {
+    const menus = this.aplicacion?.Rol?.Menu || [];
+    return menus.reduce((acc, m) => {
+      const subs = m?.SubMenu || [];
+      return acc + subs.reduce((sAcc, s) => sAcc + (s?.Privilegios?.length || 0), 0);
+    }, 0);
+  }
+
+  get totalSubmenusActuales(): number {
+    const menus = this.aplicacion?.Rol?.Menu || [];
+    return menus.reduce((acc, m) => acc + (m?.SubMenu?.length || 0), 0);
+  }
+
+  get esquemasPaginados(): any[] {
+    const limit = Number(this.basicSelectedOptionCtrl.value) || 10;
+    const start = (this.pageCatalogo - 1) * limit;
+    return this.lstEsquemas.slice(start, start + limit);
+  }
+
+  get jsonLineCount(): number {
+    return this.jsonEditorText ? this.jsonEditorText.split(/\r?\n/).length : 0;
+  }
+
+  onQuickSearchSchema(schemaId: string | null): void {
+    if (!schemaId) return;
+    const found = this.tempEsquemas.find((e) => e.id === schemaId);
+    if (found) {
+      this.seleccionarEsquema(found);
+      this.quickSearchSchemaId = null;
+    }
+  }
+
+  expandirContraerTodo(expandir: boolean): void {
+    for (const m of this.aplicacion?.Rol?.Menu || []) {
+      m.isExpanded = expandir && (m.SubMenu?.length || 0) > 0;
+      for (const s of m.SubMenu || []) {
+        s.isExpanded = expandir && (s.Privilegios?.length || 0) > 0;
+      }
+    }
+    this.cdr.detectChanges();
+  }
+
+  enfocarModuloDesdeSimulador(index: number): void {
+    this.moduloSeleccionadoIdx = index;
+    const menu = this.aplicacion?.Rol?.Menu?.[index];
+    if (menu && menu.SubMenu && menu.SubMenu.length > 0) {
+      menu.isExpanded = !menu.isExpanded;
+    }
+    this.cdr.detectChanges();
+  }
+
+  coincideFiltroArbol(menu: IMenuItem): boolean {
+    const q = (this.filtroArbolTexto || '').trim().toLowerCase();
+    if (!q) return true;
+    if (
+      (menu.nombre || '').toLowerCase().includes(q) ||
+      (menu.url || '').toLowerCase().includes(q) ||
+      (menu.descripcion || '').toLowerCase().includes(q)
+    ) {
+      return true;
+    }
+    return (menu.SubMenu || []).some(
+      (s) =>
+        (s.nombre || '').toLowerCase().includes(q) ||
+        (s.url || '').toLowerCase().includes(q) ||
+        (s.Privilegios || []).some(
+          (p) =>
+            (p.metodo || '').toLowerCase().includes(q) ||
+            (p.descripcion || '').toLowerCase().includes(q)
+        )
+    );
+  }
+
+  aplicarPresetPrivilegio(preset: { metodo: string; descripcion: string; accion: string; directivas: string }): void {
+    this.tempPrivilegio = { ...preset };
+  }
+
+  contarSubmenusEsquema(row: any): number {
+    const menus = row?.Rol?.Menu || [];
+    return menus.reduce((acc: number, m: any) => acc + (m?.SubMenu?.length || 0), 0);
   }
 
   aplicarJSONDesdeEditor(): void {
