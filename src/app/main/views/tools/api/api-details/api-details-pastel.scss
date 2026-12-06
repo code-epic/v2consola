@@ -512,3 +512,317 @@ $pastel-pink: #ffe8f5;
     margin-bottom: 0.5rem;
   }
 }
+
+/* =========================================================================
+   EJEMPLOS DE IMPLEMENTACIÓN MULTI-LENGUAJE (TS, PHP, JAVA, GO, FLUTTER)
+   ========================================================================= */
+.code-lang-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  background: #faf9fe;
+  border: 1px solid #e6e2f2;
+  border-radius: 12px;
+}
+
+.code-lang-pills {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+
+  &.code-lang-pills-compact {
+    gap: 0.3rem;
+
+    .code-lang-pill {
+      padding: 0.3rem 0.6rem;
+      font-size: 0.75rem;
+    }
+  }
+}
+
+.code-lang-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.38rem 0.78rem;
+  border-radius: 10px;
+  border: 1px solid #e4e0f2;
+  background: #ffffff;
+  color: #524b70;
+  font-size: 0.79rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+
+  &:hover:not(.active) {
+    background: #f4f2fb;
+    border-color: #cfc4ea;
+    color: #3f346b;
+    transform: translateY(-1px);
+  }
+
+  &.active {
+    background: #6e5fa8;
+    border-color: #6e5fa8;
+    color: #ffffff;
+    box-shadow: 0 3px 10px rgba(110, 95, 168, 0.25);
+
+    .lang-badge {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.32);
+    }
+  }
+
+  .lang-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.67rem;
+    font-weight: 800;
+    padding: 0.1rem 0.38rem;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    letter-spacing: 0.02em;
+
+    &.badge-ts {
+      background: #e8f1fc;
+      color: #2563eb;
+      border-color: #cfe0fa;
+    }
+
+    &.badge-php {
+      background: #efeafc;
+      color: #5b4c91;
+      border-color: #dcd4f2;
+    }
+
+    &.badge-java {
+      background: #fef3e8;
+      color: #b45309;
+      border-color: #f7dfc3;
+    }
+
+    &.badge-go {
+      background: #e6f6f8;
+      color: #0e7490;
+      border-color: #c4e8ee;
+    }
+
+    &.badge-flutter {
+      background: #e8f5ed;
+      color: #246845;
+      border-color: #c5e5d1;
+    }
+  }
+}
+
+.code-contract-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  max-width: 100%;
+
+  .contract-method-pill {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 0.2rem 0.5rem;
+    border-radius: 7px;
+    background: #e8f5ed;
+    border: 1px solid #c5e5d1;
+    color: #246845;
+  }
+
+  .contract-url-text {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.75rem;
+    color: #4b4466;
+    background: #ffffff;
+    border: 1px solid #e6e2f2;
+    padding: 0.2rem 0.55rem;
+    border-radius: 7px;
+    max-width: 340px;
+  }
+
+  .contract-auth-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #6e5fa8;
+    background: #f2eefb;
+    border: 1px solid #dcd4f2;
+    padding: 0.2rem 0.55rem;
+    border-radius: 7px;
+  }
+}
+
+.dark-json-console {
+  .console-topbar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+
+    .console-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .console-label {
+      font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.78rem;
+      color: #cbd5e1;
+      letter-spacing: 0.01em;
+    }
+
+    .console-lang-tag {
+      margin-left: auto;
+      font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #dcd4f7;
+      background: rgba(167, 139, 250, 0.16);
+      border: 1px solid rgba(167, 139, 250, 0.3);
+      padding: 0.14rem 0.52rem;
+      border-radius: 6px;
+    }
+  }
+}
+
+/* =========================================================================
+   VISOR DE CÓDIGO FUENTE CON RESALTADO DE SINTAXIS (IDE OSCURO PASTEL)
+   ========================================================================= */
+.code-ide-shell {
+  background: #141926 !important;
+  border: 1px solid #262f45 !important;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.code-viewer-scroll {
+  background: #141926;
+  color: #e2e8f0;
+  max-height: 560px;
+  overflow: auto;
+  padding: 0.9rem 0;
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8rem;
+  line-height: 1.62;
+  tab-size: 2;
+  -moz-tab-size: 2;
+
+  &.code-viewer-modal {
+    max-height: 400px;
+    border-radius: 0 0 8px 8px;
+  }
+
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: #141926;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: #2e3852;
+    border-radius: 999px;
+
+    &:hover {
+      background: #425075;
+    }
+  }
+}
+
+.code-viewer-lines {
+  display: table;
+  width: 100%;
+  min-width: max-content;
+}
+
+.code-line {
+  display: table-row;
+  transition: background 0.12s ease;
+
+  &:hover {
+    background: rgba(167, 139, 250, 0.08);
+  }
+}
+
+.code-ln {
+  display: table-cell;
+  width: 44px;
+  min-width: 44px;
+  padding: 0 0.85rem 0 0.75rem;
+  text-align: right;
+  color: #536280;
+  font-size: 0.74rem;
+  user-select: none;
+  -webkit-user-select: none;
+  border-right: 1px solid rgba(148, 163, 184, 0.12);
+  vertical-align: top;
+}
+
+.code-src {
+  display: table-cell;
+  padding: 0 1.25rem 0 1rem;
+  white-space: pre;
+  color: #e2e8f0;
+  vertical-align: top;
+
+  .tok-comment {
+    color: #6c7c9c;
+    font-style: italic;
+  }
+
+  .tok-string {
+    color: #86efac;
+  }
+
+  .tok-keyword {
+    color: #c4b5fd;
+    font-weight: 600;
+  }
+
+  .tok-type {
+    color: #7dd3fc;
+  }
+
+  .tok-number {
+    color: #fcd34d;
+  }
+
+  .tok-literal {
+    color: #fbbf24;
+    font-weight: 600;
+  }
+
+  .tok-var {
+    color: #fda4af;
+  }
+
+  .tok-decorator {
+    color: #f0abfc;
+    font-weight: 600;
+  }
+}
+
+.code-snippet-textarea {
+  font-family: 'Fira Code', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace !important;
+  font-size: 0.8rem !important;
+  line-height: 1.55 !important;
+  background: transparent !important;
+  color: #e2e8f0 !important;
+  padding: 1.25rem !important;
+  resize: vertical;
+  white-space: pre;
+  overflow-x: auto;
+}

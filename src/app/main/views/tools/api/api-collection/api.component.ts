@@ -179,6 +179,42 @@ export class ApiComponent implements OnInit, OnDestroy {
     { id: 'produccion', name: 'PRODUCCIÓN' },
   ];
 
+  public currentPage: number = 1;
+  public pageSize: number = 10;
+  public readonly pageSizeOptions: number[] = [10, 20, 35, 50];
+
+  get pagedRows(): any[] {
+    const list = this.rowData || [];
+    const start = (this.currentPage - 1) * this.pageSize;
+    return list.slice(start, start + this.pageSize);
+  }
+
+  get pageStart(): number {
+    return this.rowData && this.rowData.length > 0 ? (this.currentPage - 1) * this.pageSize + 1 : 0;
+  }
+
+  get pageEnd(): number {
+    return Math.min(this.currentPage * this.pageSize, this.rowData ? this.rowData.length : 0);
+  }
+
+  onPageChange(page: number): void {
+    this.currentPage = page;
+  }
+
+  setPageSize(size: number): void {
+    this.pageSize = size;
+    this.basicSelectedOptionCtrl.setValue(size, { emitEvent: false });
+    this.currentPage = 1;
+  }
+
+  isApiActive(row: any): boolean {
+    return row?.estatus === true || row?.estatus == 1 || row?.estatus === '1';
+  }
+
+  getRowClass = (row: any): string => {
+    return this.isApiActive(row) ? 'api-row-active' : 'api-row-inactive';
+  };
+
   get totalApis(): number {
     return this.tempData ? this.tempData.length : 0;
   }
@@ -867,6 +903,7 @@ export class ApiComponent implements OnInit, OnDestroy {
 
     this.rowData = filtered;
     this.count = this.rowData.length;
+    this.currentPage = 1;
     if (this.table) {
       this.table.offset = 0;
     }

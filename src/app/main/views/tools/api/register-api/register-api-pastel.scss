@@ -920,3 +920,149 @@ textarea.form-control {
   background-color: #ffffff !important;
 }
 
+/* =========================================================================
+   PIE DE PÁGINA: RESUMEN DE CONFIGURACIÓN (SANDRA PASTEL MATTE)
+   ========================================================================= */
+.tools-summary-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  background: linear-gradient(135deg, #ffffff 0%, #faf9fe 100%);
+  border: 1px solid #e4e0f2;
+  border-radius: 14px;
+  padding: 0.8rem 1.2rem;
+  box-shadow: 0 2px 10px rgba(72, 60, 118, 0.04);
+
+  .summary-left {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .summary-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #463a75;
+    margin-right: 0.35rem;
+
+    .summary-icon-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: #f2eefb;
+      border: 1px solid #dfd7f3;
+      color: #6e5fa8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+  }
+
+  .summary-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.28rem 0.68rem;
+    border-radius: 999px;
+    background: #f6f5fb;
+    border: 1px solid #e6e2f2;
+    font-size: 0.76rem;
+    color: #5b537d;
+    line-height: 1.25;
+
+    .pill-key {
+      color: #827b9e;
+      font-weight: 500;
+    }
+
+    strong {
+      color: #2f2a45;
+      font-weight: 700;
+    }
+
+    &.pill-driver {
+      background: #efeafc;
+      border-color: #dcd4f2;
+
+      strong {
+        color: #52438f;
+      }
+    }
+
+    &.pill-status-active {
+      background: #e8f5ed;
+      border-color: #c5e5d1;
+
+      .status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #2f9e66;
+        display: inline-block;
+      }
+
+      strong {
+        color: #246845;
+      }
+    }
+
+    &.pill-status-inactive {
+      background: #fef6ea;
+      border-color: #f2dfb8;
+
+      .status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #d98a2b;
+        display: inline-block;
+      }
+
+      strong {
+        color: #8c5a18;
+      }
+    }
+  }
+
+  .summary-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+
+    .version-label {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: #777092;
+    }
+
+    .version-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #52438f;
+      background: #f2eefb;
+      border: 1px solid #d9d0f0;
+      padding: 0.25rem 0.65rem;
+      border-radius: 9px;
+    }
+  }
+
+  @media (max-width: 767.98px) {
+    .summary-right {
+      margin-left: 0;
+      width: 100%;
+      justify-content: space-between;
+      padding-top: 0.5rem;
+      border-top: 1px solid #efecf7;
+    }
+  }
+}
+

@@ -1,0 +1,1449 @@
+<div class="content-wrapper container-xxl p-0">
+  <div class="content-body">
+    <app-content-header [contentHeader]="contentHeader"></app-content-header>
+
+    <div
+      #monitorRoot
+      class="ibs-monitor-shell"
+      [ngClass]="'theme-' + profile.theme"
+      [class.is-fullscreen]="isFullscreen"
+      [ngStyle]="themeStyleVars">
+
+      <!-- =================================================================== -->
+      <!-- BARRA DE MANDO COMPACTA Y DESPEJADA (SEMÁFORO + NAVEGACIÓN)         -->
+      <!-- =================================================================== -->
+      <header class="ibs-command-header">
+        <div class="cmd-brand-zone">
+          <!-- Semáforo Compacto 4 Luces -->
+          <div class="traffic-light-pillar compact-tl" [ngClass]="'signal-' + globalSignalLevel.toLowerCase()" title="Estado Global IBS">
+            <span class="tl-bulb bulb-red" [class.lit]="globalSignalLevel === 'RED'"></span>
+            <span class="tl-bulb bulb-orange" [class.lit]="globalSignalLevel === 'ORANGE'"></span>
+            <span class="tl-bulb bulb-yellow" [class.lit]="globalSignalLevel === 'YELLOW'"></span>
+            <span class="tl-bulb bulb-green" [class.lit]="globalSignalLevel === 'GREEN'"></span>
+          </div>
+
+          <div class="cmd-title-col">
+            <div class="cmd-title-row">
+              <h5 class="cmd-title mb-0">Monitor IBS AS400</h5>
+              <span class="engine-state-pill" [class.running]="engineRunning">
+                <span class="pulse-dot"></span>
+                {{ engineRunning ? 'Activo' : 'Detenido' }}
+              </span>
+              <span class="cmd-telemetry-inline">
+                {{ liveChannel }} · {{ countTotal }} canales · {{ snapshot?.cycle_duration_ms ?? 0 }}ms · {{ lastSyncAt || '--:--' }}
+              </span>
+            </div>
+            <div class="cmd-headline" [ngClass]="'headline-' + globalSignalLevel.toLowerCase()">
+              {{ globalStatusHeadline }}
+            </div>
+          </div>
+        </div>
+
+        <!-- Navegación limpia de 3 pestañas -->
+        <nav class="cmd-nav-pills" role="tablist">
+          <button type="button" [class.active]="activeTab === 'noc'" (click)="activeTab = 'noc'">
+            <span [data-feather]="'activity'" [size]="14"></span>
+            <span>Monitor NOC</span>
+          </button>
+          <button type="button" [class.active]="activeTab === 'rules'" (click)="activeTab = 'rules'; cargarListaReglas(false)">
+            <span [data-feather]="'sliders'" [size]="14"></span>
+            <span>Reglas ({{ ruleFiles.length }})</span>
+          </button>
+          <button type="button" [class.active]="activeTab === 'studio'" (click)="activeTab = 'studio'">
+            <span [data-feather]="'volume-2'" [size]="14"></span>
+            <span>Temas y Sonidos</span>
+          </button>
+        </nav>
+
+        <!-- Controles operativos esenciales en armonía -->
+        <div class="cmd-actions-zone">
+          <div class="ibs-toggle-cluster">
+            <button
+              type="button"
+              class="btn-ibs btn-ibs-sm btn-power-main"
+              [ngClass]="engineRunning ? 'btn-ibs-rose' : 'btn-ibs-mint'"
+              (click)="toggleMotorIBS()"
+              [disabled]="isEngineBusy"
+              ngbTooltip="Encender o apagar motor IBS en caliente">
+              <span [data-feather]="'power'" [size]="13"></span>
+              <span>{{ engineRunning ? 'Apagar' : 'Encender' }}</span>
+            </button>
+            <button
+              type="button"
+              class="btn-persist-pill"
+              [class.active]="persistirAutoStart"
+              (click)="persistirAutoStart = !persistirAutoStart"
+              ngbTooltip="Guardar estado en auto_start de targets.json al encender o apagar">
+              <span [data-feather]="persistirAutoStart ? 'check-square' : 'square'" [size]="12"></span>
+              <span>Persistir</span>
+            </button>
+          </div>
+
+          <div class="cmd-icon-group">
+            @if (activeTab === 'noc') {
+              <button
+                type="button"
+                class="btn-cmd-icon"
+                [class.active]="showCardConfigurator"
+                (click)="showCardConfigurator = !showCardConfigurator"
+                ngbTooltip="Configurar tarjetas y dominios visibles en pantalla">
+                <span [data-feather]="'layout'" [size]="14"></span>
+              </button>
+            }
+            <button type="button" class="btn-cmd-icon" (click)="recargarEnCaliente()" [disabled]="isReloading"
+              ngbTooltip="Recarga en caliente (./rules_ibs)">
+              <span [data-feather]="'zap'" [size]="14"></span>
+            </button>
+            <button type="button" class="btn-cmd-icon" (click)="cargarEstadoIBS(); cargarSaludIBS(false)" [disabled]="isLoadingHealth"
+              ngbTooltip="Sincronizar ahora">
+              <span [data-feather]="'refresh-cw'" [size]="14" [class.fa-spin]="isLoadingHealth"></span>
+            </button>
+            <button type="button" class="btn-cmd-icon" (click)="toggleMuteGlobal()"
+              [class.is-muted]="!profile.sound.enabled"
+              [ngbTooltip]="profile.sound.enabled ? 'Silenciar alertas' : 'Activar alertas'">
+              <span [data-feather]="profile.sound.enabled ? 'volume-2' : 'volume-x'" [size]="14"></span>
+            </button>
+            <button type="button" class="btn-cmd-icon" (click)="toggleFullscreen()"
+              [ngbTooltip]="isFullscreen ? 'Salir pantalla completa' : 'Pantalla completa NOC'">
+              <span [data-feather]="isFullscreen ? 'minimize-2' : 'maximize-2'" [size]="14"></span>
+            </button>
+          </div>
+
+          <button type="button" class="btn-ibs btn-ibs-primary btn-ibs-sm btn-cmd-add" (click)="abrirModalCrearTarget()">
+            <span [data-feather]="'plus'" [size]="13"></span>
+            <span>Canal</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- =================================================================== -->
+      <!-- CONFIGURADOR RÁPIDO DE TARJETAS Y DOMINIOS EN PANTALLA              -->
+      <!-- =================================================================== -->
+      @if (activeTab === 'noc' && showCardConfigurator) {
+        <section class="ibs-card-configurator">
+          <div class="cfg-panel-head">
+            <div class="d-flex align-items-center" style="gap: 0.45rem;">
+              <span [data-feather]="'layout'" [size]="14"></span>
+              <strong>Configurador de Tarjetas en Pantalla</strong>
+              <small>Elige qué bloques y dominios deseas mantener visibles (se guarda en tu perfil compartible)</small>
+            </div>
+            <button type="button" class="btn-link-clear" (click)="showCardConfigurator = false">Listo</button>
+          </div>
+
+          <div class="cfg-widgets-row">
+            <label class="widget-toggle-pill" [class.on]="profile.widgets.showKpis">
+              <input type="checkbox" [(ngModel)]="profile.widgets.showKpis" (ngModelChange)="onProfileChanged(false)" />
+              <span>Tarjetas KPI Semáforo</span>
+            </label>
+            <label class="widget-toggle-pill" [class.on]="profile.widgets.showCharts">
+              <input type="checkbox" [(ngModel)]="profile.widgets.showCharts" (ngModelChange)="onProfileChanged(false)" />
+              <span>Gráficas de Flota y Latencia</span>
+            </label>
+            <label class="widget-toggle-pill" [class.on]="profile.widgets.showAlertsBanner">
+              <input type="checkbox" [(ngModel)]="profile.widgets.showAlertsBanner" (ngModelChange)="onProfileChanged(false)" />
+              <span>Banner de Incidentes</span>
+            </label>
+            <label class="widget-toggle-pill" [class.on]="profile.widgets.showEventsLog">
+              <input type="checkbox" [(ngModel)]="profile.widgets.showEventsLog" (ngModelChange)="onProfileChanged(false)" />
+              <span>Bitácora en Vivo ({{ liveEvents.length }})</span>
+            </label>
+            <label class="widget-toggle-pill pill-warn" [class.on]="profile.widgets.onlyIncidents">
+              <input type="checkbox" [(ngModel)]="profile.widgets.onlyIncidents" (ngModelChange)="currentPage = 1; onProfileChanged(false)" />
+              <span>Solo Incidentes (ocultar verdes)</span>
+            </label>
+          </div>
+
+          @if (availableDomains.length > 0) {
+            <div class="cfg-domains-row">
+              <span class="cfg-dom-label">Dominios visibles:</span>
+              <div class="cfg-dom-chips">
+                @for (dom of availableDomains; track dom) {
+                  <button
+                    type="button"
+                    class="dom-vis-chip"
+                    [class.visible]="isDomainVisible(dom)"
+                    (click)="toggleDomainVisibility(dom)">
+                    <span [data-feather]="isDomainVisible(dom) ? 'check' : 'eye-off'" [size]="11"></span>
+                    <span>{{ dom }}</span>
+                  </button>
+                }
+                @if ((profile.widgets.hiddenDomains || []).length > 0) {
+                  <button type="button" class="btn-link-clear ml-50" (click)="mostrarTodosLosDominios()">Mostrar todos</button>
+                }
+              </div>
+            </div>
+          }
+        </section>
+      }
+
+      <!-- =================================================================== -->
+      <!-- VISTA 1: TABLERO NOC MULTI-VISTA PARA 60+ CANALES                   -->
+      <!-- =================================================================== -->
+      @if (activeTab === 'noc') {
+
+        <!-- Banner de Incidentes Activos Sin Reconocer (Configurable) -->
+        @if (profile.widgets.showAlertsBanner && unackedAlerts.length > 0) {
+          <div class="ibs-alerts-banner">
+            <div class="alerts-banner-left">
+              <span class="alerts-pulse-icon"><span [data-feather]="'alert-octagon'" [size]="15"></span></span>
+              <div>
+                <strong>{{ unackedAlerts.length }} Incidente(s) Activo(s) sin ACK</strong>
+                <div class="alerts-ticker">
+                  @for (al of unackedAlerts.slice(0, 3); track al.incident_id) {
+                    <span class="alert-chip-inline" [ngClass]="'al-' + (al.to_state || 'red').toLowerCase()">
+                      <strong>{{ al.service }}</strong>: {{ al.message }}
+                    </span>
+                  }
+                  @if (unackedAlerts.length > 3) {
+                    <span class="alert-more-pill">+{{ unackedAlerts.length - 3 }} más</span>
+                  }
+                </div>
+              </div>
+            </div>
+            <div class="alerts-banner-actions">
+              <button type="button" class="btn-ibs btn-ibs-amber btn-ibs-sm" (click)="ackMasivo(false)" [disabled]="isBulkRunning">
+                <span [data-feather]="'bell-off'" [size]="13"></span>
+                <span>ACK Todas ({{ unackedAlerts.length }})</span>
+              </button>
+            </div>
+          </div>
+        }
+
+        <!-- KPIs Semáforo Compactos (Configurable) -->
+        @if (profile.widgets.showKpis) {
+          <div class="ibs-kpi-grid kpi-cols-6 kpi-slim">
+            <button type="button" class="ibs-kpi-card" [class.active]="statusFilter === 'ALL'" (click)="statusFilter = 'ALL'; currentPage = 1">
+              <span class="kpi-indicator ind-all"></span>
+              <div class="kpi-info">
+                <span class="kpi-label">Flota</span>
+                <strong class="kpi-num">{{ countTotal }}</strong>
+              </div>
+              <span class="kpi-sub">{{ availabilityGlobalPct }}%</span>
+            </button>
+
+            <button type="button" class="ibs-kpi-card" [class.active]="statusFilter === 'GREEN'" (click)="statusFilter = 'GREEN'; currentPage = 1">
+              <span class="kpi-indicator ind-green"></span>
+              <div class="kpi-info">
+                <span class="kpi-label">Verde</span>
+                <strong class="kpi-num">{{ countGreen }}</strong>
+              </div>
+              <span class="kpi-sub">SLA OK</span>
+            </button>
+
+            <button type="button" class="ibs-kpi-card" [class.active]="statusFilter === 'YELLOW'" (click)="statusFilter = 'YELLOW'; currentPage = 1">
+              <span class="kpi-indicator ind-yellow"></span>
+              <div class="kpi-info">
+                <span class="kpi-label">Amarillo</span>
+                <strong class="kpi-num">{{ countYellow }}</strong>
+              </div>
+              <span class="kpi-sub">Lento</span>
+            </button>
+
+            <button type="button" class="ibs-kpi-card" [class.active]="statusFilter === 'ORANGE'" (click)="statusFilter = 'ORANGE'; currentPage = 1">
+              <span class="kpi-indicator ind-orange"></span>
+              <div class="kpi-info">
+                <span class="kpi-label">Naranja</span>
+                <strong class="kpi-num">{{ countOrange }}</strong>
+              </div>
+              <span class="kpi-sub">MSGW</span>
+            </button>
+
+            <button type="button" class="ibs-kpi-card" [class.active]="statusFilter === 'RED'" (click)="statusFilter = 'RED'; currentPage = 1">
+              <span class="kpi-indicator ind-red"></span>
+              <div class="kpi-info">
+                <span class="kpi-label">Rojo</span>
+                <strong class="kpi-num">{{ countRed }}</strong>
+              </div>
+              <span class="kpi-sub">Caído L4</span>
+            </button>
+
+            <button type="button" class="ibs-kpi-card" [class.active]="statusFilter === 'DOWN_OR_CB'" (click)="statusFilter = 'DOWN_OR_CB'; currentPage = 1">
+              <span class="kpi-indicator ind-down"></span>
+              <div class="kpi-info">
+                <span class="kpi-label">Bajas/CB</span>
+                <strong class="kpi-num">{{ countDownConfirmed }}</strong>
+              </div>
+              <span class="kpi-sub">{{ avgLatencyMs }}ms</span>
+            </button>
+          </div>
+        }
+
+        <!-- Gráficas Analíticas Consistentes con la Flota Actual (Configurable) -->
+        @if (profile.widgets.showCharts && countTotal > 0) {
+          <section class="ibs-analytics-row">
+            <!-- Gráfica 1: Dona SVG de Salud de Flota -->
+            <div class="ibs-chart-card">
+              <div class="chart-head">
+                <strong>Distribución de Salud</strong>
+                <small>{{ countTotal }} canales</small>
+              </div>
+              <div class="donut-layout">
+                <div class="donut-svg-wrap">
+                  <svg viewBox="0 0 110 110" class="ibs-donut-svg">
+                    <circle cx="55" cy="55" r="42" class="donut-track"></circle>
+                    @for (seg of donutSegments; track seg.level) {
+                      @if (seg.count > 0) {
+                        <circle
+                          cx="55" cy="55" r="42"
+                          class="donut-seg"
+                          [attr.stroke]="seg.color"
+                          [attr.stroke-dasharray]="seg.dashArray"
+                          [attr.stroke-dashoffset]="seg.dashOffset"
+                          (click)="statusFilter = seg.level; currentPage = 1">
+                        </circle>
+                      }
+                    }
+                  </svg>
+                  <div class="donut-center-label">
+                    <strong>{{ availabilityGlobalPct }}%</strong>
+                    <small>SLA</small>
+                  </div>
+                </div>
+
+                <div class="donut-legend">
+                  @for (seg of donutSegments; track seg.level) {
+                    <button type="button" class="legend-row" [class.active]="statusFilter === seg.level"
+                      (click)="statusFilter = statusFilter === seg.level ? 'ALL' : seg.level; currentPage = 1">
+                      <span class="leg-dot" [style.background]="seg.color"></span>
+                      <span class="leg-name">{{ seg.label }}</span>
+                      <strong>{{ seg.count }}</strong>
+                      <small>{{ seg.pct }}%</small>
+                    </button>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <!-- Gráfica 2: Latencia L7 por Dominio (Promedio vs Máxima) -->
+            <div class="ibs-chart-card">
+              <div class="chart-head">
+                <strong>Latencia L7 por Dominio</strong>
+                <small>Prom. vs Pico máx.</small>
+              </div>
+              <div class="bars-chart-list">
+                @for (d of domainLatencyChartData; track d.domain) {
+                  <button type="button" class="bar-chart-row" (click)="filtrarPorDominio(d.domain)"
+                    [title]="'Filtrar dominio ' + d.domain">
+                    <div class="bar-row-top">
+                      <span class="bar-name">{{ d.domain }}</span>
+                      <span class="bar-nums">{{ d.avg_l7_ms }}ms <small>/ máx {{ d.max_l7_ms }}ms</small></span>
+                    </div>
+                    <div class="bar-track-dual">
+                      <span class="bar-max-ghost" [style.width.%]="d.maxPct"></span>
+                      <span class="bar-avg-fill" [ngClass]="'fill-' + (d.state || 'green').toLowerCase()" [style.width.%]="d.avgPct"></span>
+                    </div>
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Gráfica 3: Top 6 Canales Críticos / Mayor Latencia -->
+            <div class="ibs-chart-card">
+              <div class="chart-head">
+                <strong>Top Canales en Atención</strong>
+                <small>Mayor severidad / L7</small>
+              </div>
+              <div class="bars-chart-list">
+                @for (item of topBottleneckServices; track getServiceName(item.svc)) {
+                  <button type="button" class="bar-chart-row" (click)="abrirInspectorCanal(item.svc)"
+                    [title]="'Inspeccionar ' + getServiceName(item.svc)">
+                    <div class="bar-row-top">
+                      <span class="bar-name">
+                        <span class="dot-xs" [ngClass]="'dot-' + item.level.toLowerCase()"></span>
+                        {{ getServiceName(item.svc) }}
+                        <small>:{{ getServicePort(item.svc) }}</small>
+                      </span>
+                      <span class="bar-nums">{{ item.lat }} ms</span>
+                    </div>
+                    <div class="bar-track-dual">
+                      <span class="bar-avg-fill" [ngClass]="'fill-' + item.level.toLowerCase()" [style.width.%]="item.pct"></span>
+                    </div>
+                  </button>
+                }
+              </div>
+            </div>
+          </section>
+        }
+
+        <!-- Barra de Controles: Selector de 4 Vistas + Filtros por Dominio/Puerto/Texto -->
+        <div class="ibs-toolbar-bar">
+          <!-- Selector de Vista NOC -->
+          <div class="noc-view-switcher" role="tablist">
+            <button type="button" [class.active]="profile.nocView === 'domains'" (click)="profile.nocView = 'domains'; onProfileChanged(false)"
+              ngbTooltip="Agrupado por dominio bancario">
+              <span [data-feather]="'pie-chart'" [size]="13"></span>
+              <span>Dominios</span>
+            </button>
+            <button type="button" [class.active]="profile.nocView === 'wall'" (click)="profile.nocView = 'wall'; onProfileChanged(false)"
+              ngbTooltip="Muro TV de alta densidad para 60+ canales">
+              <span [data-feather]="'grid'" [size]="13"></span>
+              <span>Muro 60+</span>
+            </button>
+            <button type="button" [class.active]="profile.nocView === 'table'" (click)="profile.nocView = 'table'; onProfileChanged(false)"
+              ngbTooltip="Tabla operativa con selección masiva y afirmaciones">
+              <span [data-feather]="'list'" [size]="13"></span>
+              <span>Tabla</span>
+            </button>
+            <button type="button" [class.active]="profile.nocView === 'cards'" (click)="profile.nocView = 'cards'; onProfileChanged(false)"
+              ngbTooltip="Tarjetas semáforo detalladas con sparkline">
+              <span [data-feather]="'columns'" [size]="13"></span>
+              <span>Tarjetas</span>
+            </button>
+          </div>
+
+          <div class="toolbar-search">
+            <span [data-feather]="'search'" [size]="14"></span>
+            <input
+              type="text"
+              [(ngModel)]="searchTerm"
+              (ngModelChange)="currentPage = 1"
+              placeholder="Buscar canal, descripción, host, clasificación o etiqueta..." />
+            @if (searchTerm) {
+              <button type="button" class="btn-clear-x" (click)="searchTerm = ''; currentPage = 1">
+                <span [data-feather]="'x'" [size]="13"></span>
+              </button>
+            }
+          </div>
+
+          <div class="toolbar-right-controls">
+            <input
+              type="text"
+              class="ibs-port-input"
+              [(ngModel)]="portFilter"
+              (ngModelChange)="currentPage = 1"
+              placeholder="Puerto"
+              title="Filtrar por puerto TCP/TLS" />
+
+            @if (availableDomains.length > 0) {
+              <select class="ibs-select-sm" [(ngModel)]="selectedDomainFilter" (ngModelChange)="currentPage = 1">
+                <option value="">Todos los dominios ({{ availableDomains.length }})</option>
+                @for (dom of availableDomains; track dom) {
+                  <option [value]="dom">{{ dom }}</option>
+                }
+              </select>
+            }
+
+            <select class="ibs-select-sm" [(ngModel)]="profile.sortBy" (ngModelChange)="onProfileChanged(false)">
+              <option value="severity">Orden: Criticidad</option>
+              <option value="latency">Orden: Latencia L7</option>
+              <option value="domain">Orden: Dominio</option>
+              <option value="port">Orden: Puerto</option>
+              <option value="name">Orden: Canal A-Z</option>
+            </select>
+
+            @if (statusFilter !== 'ALL' || searchTerm || selectedDomainFilter || selectedTagFilter || portFilter) {
+              <button type="button" class="btn-ibs btn-ibs-rose btn-ibs-sm" (click)="limpiarFiltrosNoc()">
+                <span [data-feather]="'x-circle'" [size]="12"></span>
+                <span>Limpiar</span>
+              </button>
+            }
+
+            <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" (click)="abrirNocEmbebido()"
+              ngbTooltip="Abrir panel NOC nativo (/v1/api/ibs/noc)">
+              <span [data-feather]="'external-link'" [size]="13"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Barra de Acciones Masivas (cuando hay canales seleccionados o proceso bulk en curso) -->
+        @if (selectedServices.size > 0 || isBulkRunning) {
+          <div class="ibs-bulk-bar">
+            <div class="d-flex align-items-center" style="gap: 0.6rem;">
+              <span class="bulk-count-pill">{{ selectedServices.size }} canal(es) seleccionado(s)</span>
+              @if (bulkProgressText) {
+                <span class="bulk-progress-label">{{ bulkProgressText }}</span>
+              }
+            </div>
+            <div class="d-flex align-items-center" style="gap: 0.45rem;">
+              <button type="button" class="btn-ibs btn-ibs-primary btn-ibs-sm" (click)="sondearSeleccionados()" [disabled]="isBulkRunning">
+                <span [data-feather]="'crosshair'" [size]="13"></span>
+                <span>Sondear Seleccionados</span>
+              </button>
+              <button type="button" class="btn-ibs btn-ibs-amber btn-ibs-sm" (click)="ackMasivo(true)" [disabled]="isBulkRunning">
+                <span [data-feather]="'bell-off'" [size]="13"></span>
+                <span>ACK Seleccionados</span>
+              </button>
+              <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" (click)="selectedServices.clear()" [disabled]="isBulkRunning">
+                Deseleccionar
+              </button>
+            </div>
+          </div>
+        }
+
+        <!-- =============================================================== -->
+        <!-- MODO A: MATRIZ DE DOMINIOS BANCARIOS                            -->
+        <!-- =============================================================== -->
+        @if (profile.nocView === 'domains') {
+          <div class="ibs-domains-grid">
+            @for (dom of visibleDomainSummaries; track dom.domain) {
+              <article class="ibs-domain-card" [ngClass]="'dom-level-' + (dom.state || 'green').toLowerCase()" (click)="filtrarPorDominio(dom.domain)">
+                <div class="dom-head">
+                  <div>
+                    <h6 class="mb-0">{{ dom.domain }}</h6>
+                    <small>{{ dom.total }} canal(es) monitoreados</small>
+                  </div>
+                  <span class="dom-avail-pill" [ngClass]="'pill-' + (dom.state || 'green').toLowerCase()">
+                    {{ dom.availability_pct }}%
+                  </span>
+                </div>
+
+                <!-- Barra proporcional Verde / Amarillo / Naranja / Rojo -->
+                <div class="dom-stacked-bar">
+                  @if (dom.green > 0) {
+                    <span class="seg-g" [style.width.%]="(dom.green / dom.total) * 100" title="Verde: {{ dom.green }}"></span>
+                  }
+                  @if (dom.yellow > 0) {
+                    <span class="seg-y" [style.width.%]="(dom.yellow / dom.total) * 100" title="Amarillo: {{ dom.yellow }}"></span>
+                  }
+                  @if (dom.orange > 0) {
+                    <span class="seg-o" [style.width.%]="(dom.orange / dom.total) * 100" title="Naranja MSGW: {{ dom.orange }}"></span>
+                  }
+                  @if (dom.red > 0) {
+                    <span class="seg-r" [style.width.%]="(dom.red / dom.total) * 100" title="Rojo L4: {{ dom.red }}"></span>
+                  }
+                </div>
+
+                <div class="dom-counts-row">
+                  <span class="dc-g"><strong>{{ dom.green }}</strong> Verde</span>
+                  <span class="dc-y"><strong>{{ dom.yellow }}</strong> SLA</span>
+                  <span class="dc-o"><strong>{{ dom.orange }}</strong> MSGW</span>
+                  <span class="dc-r"><strong>{{ dom.red }}</strong> Rojo</span>
+                </div>
+
+                <div class="dom-footer">
+                  <span>Prom L7: <strong>{{ dom.avg_l7_ms }} ms</strong></span>
+                  <span>Máx L7: <strong>{{ dom.max_l7_ms }} ms</strong></span>
+                </div>
+              </article>
+            } @empty {
+              <div class="ibs-empty-card w-100">Sin dominios disponibles.</div>
+            }
+          </div>
+        }
+
+        <!-- =============================================================== -->
+        <!-- MODO B: MURO TV DE ALTA DENSIDAD (60–120 CANALES DE UN VISTAZO) -->
+        <!-- =============================================================== -->
+        @if (profile.nocView === 'wall') {
+          @if (filteredServices.length > 0) {
+            <div class="ibs-wall-grid">
+              @for (svc of filteredServices; track getServiceName(svc)) {
+                @let lvl = normalizeState(svc);
+                @let assertion = getDownAssertion(svc);
+                <button
+                  type="button"
+                  class="ibs-wall-tile"
+                  [ngClass]="['tile-' + lvl.toLowerCase(), assertion.severity === 'disabled' ? 'tile-disabled' : '']"
+                  (click)="abrirInspectorCanal(svc)"
+                  [title]="getServiceName(svc) + ' · ' + (getServiceTitle(svc) || getServiceDomain(svc)) + ' · ' + assertion.label">
+                  <div class="tile-top">
+                    <span class="tile-dot" [ngClass]="'dot-' + lvl.toLowerCase()"></span>
+                    <strong class="tile-name">{{ getServiceName(svc) }}</strong>
+                    <span class="tile-port">:{{ getServicePort(svc) }}</span>
+                  </div>
+                  <div class="tile-title">{{ getServiceTitle(svc) || getServiceDomain(svc) }}</div>
+                  <div class="tile-bottom">
+                    <span class="tile-lat">{{ getL7Latency(svc) }}ms</span>
+                    <span class="tile-tag">
+                      @if (svc.circuit_breaker_open) {
+                        CB
+                      } @else if (lvl === 'ORANGE') {
+                        MSGW
+                      } @else if (isServiceAcked(svc)) {
+                        ACK
+                      } @else if (svc.pending_state) {
+                        {{ svc.consecutive_failures }}×
+                      } @else {
+                        {{ isServiceTls(svc) ? 'TLS' : 'TCP' }}
+                      }
+                    </span>
+                  </div>
+                </button>
+              }
+            </div>
+          } @else {
+            <div class="ibs-empty-card">
+              <h5>Sin canales visibles con el filtro actual</h5>
+              <button type="button" class="btn-ibs btn-ibs-soft mt-1" (click)="limpiarFiltrosNoc()">Limpiar filtros</button>
+            </div>
+          }
+        }
+
+        <!-- =============================================================== -->
+        <!-- MODO C: TABLA OPERATIVA DE ALTA DENSIDAD (SELECCIÓN + BAJAS)    -->
+        <!-- =============================================================== -->
+        @if (profile.nocView === 'table') {
+          <div class="ibs-table-card">
+            <div class="table-responsive">
+              <table class="ibs-ops-table">
+                <thead>
+                  <tr>
+                    <th style="width: 36px;">
+                      <input type="checkbox" [checked]="allVisibleSelected" (change)="toggleSelectAllVisible()" />
+                    </th>
+                    <th style="width: 112px;">Semáforo</th>
+                    <th>Canal / Descripción</th>
+                    <th>Dominio</th>
+                    <th>Host : Puerto</th>
+                    <th>Latencia L4 / L7</th>
+                    <th>Afirmación / Diagnóstico de Baja</th>
+                    <th class="text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (svc of pagedServices; track getServiceName(svc)) {
+                    @let lvl = normalizeState(svc);
+                    @let svcName = getServiceName(svc);
+                    @let assertion = getDownAssertion(svc);
+                    <tr [ngClass]="'row-level-' + lvl.toLowerCase()">
+                      <td>
+                        <input
+                          type="checkbox"
+                          [checked]="selectedServices.has(svcName)"
+                          (change)="toggleSelectService(svcName)" />
+                      </td>
+                      <td>
+                        <span class="table-state-pill" [ngClass]="'pill-' + lvl.toLowerCase()">
+                          <span class="dot-sm"></span>
+                          {{ lvl === 'GREEN' ? 'VERDE' : lvl === 'YELLOW' ? 'LENTO' : lvl === 'ORANGE' ? 'MSGW' : 'CAÍDO' }}
+                        </span>
+                      </td>
+                      <td>
+                        <button type="button" class="btn-row-title" (click)="abrirInspectorCanal(svc)">
+                          <strong>{{ svcName }}</strong>
+                          @if (getServiceTitle(svc)) {
+                            <small>{{ getServiceTitle(svc) }}</small>
+                          }
+                        </button>
+                      </td>
+                      <td>
+                        <span class="dom-badge-sm">{{ getServiceDomain(svc) }}</span>
+                      </td>
+                      <td>
+                        <code class="addr-mono">{{ getServiceAddress(svc) }}</code>
+                        <span class="svc-proto-badge ml-25" [class.is-tls]="isServiceTls(svc)">
+                          {{ isServiceTls(svc) ? 'TLS' : 'TCP' }}
+                        </span>
+                      </td>
+                      <td>
+                        <div class="lat-cell">
+                          <strong>L7 {{ getL7Latency(svc) }}ms</strong>
+                          <small>L4 {{ getL4Latency(svc) }}ms</small>
+                        </div>
+                      </td>
+                      <td>
+                        <span class="assertion-pill" [ngClass]="'as-' + assertion.severity" [title]="assertion.detail">
+                          {{ assertion.label }}
+                        </span>
+                        @if (isServiceAcked(svc)) {
+                          <span class="svc-ack-chip ml-25">ACK {{ getAckedBy(svc) }}</span>
+                        }
+                      </td>
+                      <td class="text-right">
+                        <div class="svc-card-actions justify-content-end">
+                          <button type="button" class="btn-svc-icon btn-probe" (click)="ejecutarSonda(svcName)"
+                            [disabled]="probingServices.has(svcName)" ngbTooltip="Sonda L4/L7">
+                            <span [data-feather]="'crosshair'" [size]="13" [class.fa-spin]="probingServices.has(svcName)"></span>
+                          </button>
+                          @if (lvl !== 'GREEN' && !isServiceAcked(svc)) {
+                            <button type="button" class="btn-svc-icon btn-ack" (click)="reconocerAlerta(svcName)"
+                              [disabled]="ackingServices.has(svcName)" ngbTooltip="Reconocer Alerta (ACK)">
+                              <span [data-feather]="'bell-off'" [size]="13"></span>
+                            </button>
+                          }
+                          <button type="button" class="btn-svc-icon btn-edit" (click)="abrirInspectorCanal(svc)"
+                            ngbTooltip="Inspeccionar historial y baja">
+                            <span [data-feather]="'eye'" [size]="13"></span>
+                          </button>
+                          <button type="button" class="btn-svc-icon btn-edit" (click)="abrirModalEditarTarget(svc)"
+                            ngbTooltip="Editar target">
+                            <span [data-feather]="'edit-3'" [size]="13"></span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr>
+                      <td colspan="8" class="text-center py-3 text-muted">No hay canales que coincidan con los filtros.</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+
+        <!-- =============================================================== -->
+        <!-- MODO D: TARJETAS SEMÁFORO DETALLADAS (CON SPARKLINE)            -->
+        <!-- =============================================================== -->
+        @if (profile.nocView === 'cards') {
+          @if (pagedServices.length > 0) {
+            <div class="ibs-semaphore-grid" [ngClass]="['cols-' + profile.columns, 'density-' + profile.density]">
+              @for (svc of pagedServices; track getServiceName(svc)) {
+                @let lvl = normalizeState(svc);
+                @let svcName = getServiceName(svc);
+                @let acked = isServiceAcked(svc);
+                @let assertion = getDownAssertion(svc);
+                <article class="ibs-service-card" [ngClass]="['card-level-' + lvl.toLowerCase(), acked ? 'is-acked' : '']">
+                  <div class="card-top-accent"></div>
+
+                  <div class="card-header-row">
+                    <div class="mini-traffic-light">
+                      <span class="ml-bulb ml-red" [class.lit]="lvl === 'RED'"></span>
+                      <span class="ml-bulb ml-orange" [class.lit]="lvl === 'ORANGE'"></span>
+                      <span class="ml-bulb ml-yellow" [class.lit]="lvl === 'YELLOW'"></span>
+                      <span class="ml-bulb ml-green" [class.lit]="lvl === 'GREEN'"></span>
+                    </div>
+
+                    <div class="svc-title-block" (click)="abrirInspectorCanal(svc)" style="cursor: pointer;">
+                      <div class="svc-name-line">
+                        <h6 class="svc-name mb-0" [title]="svcName">{{ svcName }}</h6>
+                        <span class="svc-proto-badge" [class.is-tls]="isServiceTls(svc)">{{ isServiceTls(svc) ? 'TLS' : 'TCP' }}</span>
+                      </div>
+                      @if (getServiceTitle(svc)) {
+                        <div class="svc-desc-text">{{ getServiceTitle(svc) }}</div>
+                      }
+                      <code class="svc-address">{{ getServiceDomain(svc) }} · {{ getServiceAddress(svc) }}</code>
+                    </div>
+
+                    <span class="svc-state-pill" [ngClass]="'pill-' + lvl.toLowerCase()">
+                      {{ lvl === 'GREEN' ? 'OK' : lvl === 'YELLOW' ? 'LENTO' : lvl === 'ORANGE' ? 'MSGW' : 'CAÍDO' }}
+                    </span>
+                  </div>
+
+                  <!-- Afirmación de Estado / Baja -->
+                  <div class="card-assertion-row">
+                    <span class="assertion-pill" [ngClass]="'as-' + assertion.severity">{{ assertion.label }}</span>
+                    @if (getServiceHistory(svc).length > 0) {
+                      <div class="mini-sparkline" title="Últimos pulsos">
+                        @for (h of getServiceHistory(svc); track $index) {
+                          <span class="spark-bar" [ngClass]="'sb-' + (h.raw_state || 'green').toLowerCase()"></span>
+                        }
+                      </div>
+                    }
+                  </div>
+
+                  <!-- Latencias L4 / L7 -->
+                  <div class="svc-latency-block">
+                    <div class="latency-row">
+                      <span class="latency-label">L4: <strong>{{ getL4Latency(svc) }}ms</strong> · L7:</span>
+                      <strong class="latency-val">{{ getL7Latency(svc) }} ms</strong>
+                    </div>
+                    <div class="latency-bar-track">
+                      <div class="latency-bar-fill" [ngClass]="'fill-' + lvl.toLowerCase()" [style.width.%]="getLatencyBarPercent(svc)"></div>
+                    </div>
+                  </div>
+
+                  <div class="svc-meta-footer">
+                    <div class="svc-tags-wrap">
+                      @for (tg of getServiceTags(svc).slice(0, 3); track tg) {
+                        <span class="svc-tag-chip">{{ tg }}</span>
+                      }
+                      @if (acked) {
+                        <span class="svc-ack-chip">ACK {{ getAckedBy(svc) }}</span>
+                      }
+                    </div>
+
+                    <div class="svc-card-actions">
+                      <button type="button" class="btn-svc-icon btn-probe" (click)="ejecutarSonda(svcName)"
+                        [disabled]="probingServices.has(svcName)" ngbTooltip="Sonda L4/L7">
+                        <span [data-feather]="'crosshair'" [size]="13" [class.fa-spin]="probingServices.has(svcName)"></span>
+                      </button>
+                      @if (lvl !== 'GREEN' && !acked) {
+                        <button type="button" class="btn-svc-icon btn-ack" (click)="reconocerAlerta(svcName)"
+                          [disabled]="ackingServices.has(svcName)" ngbTooltip="Reconocer (ACK)">
+                          <span [data-feather]="'bell-off'" [size]="13"></span>
+                        </button>
+                      }
+                      <button type="button" class="btn-svc-icon btn-edit" (click)="abrirInspectorCanal(svc)" ngbTooltip="Inspeccionar">
+                        <span [data-feather]="'eye'" [size]="13"></span>
+                      </button>
+                      <button type="button" class="btn-svc-icon btn-edit" (click)="abrirModalEditarTarget(svc)" ngbTooltip="Editar">
+                        <span [data-feather]="'edit-3'" [size]="13"></span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="ibs-empty-card">
+              <h5>No hay canales IBS con el filtro actual</h5>
+              <button type="button" class="btn-ibs btn-ibs-soft mt-1" (click)="limpiarFiltrosNoc()">Limpiar filtros</button>
+            </div>
+          }
+        }
+
+        <!-- Paginación 3 Zonas para Vistas Tabla y Tarjetas (60+ canales) -->
+        @if ((profile.nocView === 'table' || profile.nocView === 'cards') && filteredServices.length > 0) {
+          <div class="ibs-pagination-bar">
+            <div class="pag-summary">
+              Mostrando <strong>{{ pageStart }}–{{ pageEnd }}</strong> de <strong>{{ filteredServices.length }}</strong> canales
+            </div>
+            <div class="pag-center">
+              <ngb-pagination
+                [collectionSize]="filteredServices.length"
+                [(page)]="currentPage"
+                [pageSize]="pageSize"
+                [maxSize]="5"
+                [rotate]="true"
+                [boundaryLinks]="true"
+                class="ibs-ngb-pagination">
+              </ngb-pagination>
+            </div>
+            <div class="pag-size">
+              <span>Por pág.:</span>
+              <div class="segmented-pills">
+                @for (sz of pageSizeOptions; track sz) {
+                  <button type="button" [class.active]="pageSize === sz" (click)="setPageSize(sz)">{{ sz }}</button>
+                }
+              </div>
+            </div>
+          </div>
+        }
+
+        <!-- Bitácora de Eventos NOC en Vivo (Configurable en Tarjetas) -->
+        @if (profile.widgets.showEventsLog) {
+          <section class="ibs-events-panel">
+            <div class="events-header">
+              <div class="d-flex align-items-center" style="gap: 0.5rem;">
+                <span [data-feather]="'terminal'" [size]="15"></span>
+                <strong>Bitácora de Eventos NOC en Vivo</strong>
+                <span class="events-count">{{ liveEvents.length }}</span>
+              </div>
+              <div class="d-flex align-items-center" style="gap: 0.75rem;">
+                @if (liveEvents.length > 0) {
+                  <button type="button" class="btn-link-clear" (click)="liveEvents = []">Limpiar</button>
+                }
+                <button type="button" class="btn-link-clear" (click)="profile.widgets.showEventsLog = false; onProfileChanged(false)">Ocultar</button>
+              </div>
+            </div>
+
+            @if (liveEvents.length > 0) {
+              <div class="events-list">
+                @for (ev of liveEvents; track $index) {
+                  <div class="event-row">
+                    <span class="ev-time">{{ ev.timestamp }}</span>
+                    <span class="ev-badge" [ngClass]="'ev-' + ev.level.toLowerCase()">{{ ev.level }}</span>
+                    <span class="ev-src">{{ ev.source }}</span>
+                    <strong class="ev-svc">{{ ev.service }}</strong>
+                    <span class="ev-msg">{{ ev.message }}</span>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="events-empty">Sin transiciones recientes. Los eventos de baja, MSGW, sondas y ACKs aparecerán aquí automáticamente.</div>
+            }
+          </section>
+        }
+      }
+
+      <!-- =================================================================== -->
+      <!-- VISTA 2: EDITOR DE REGLAS ./rules_ibs/* (CON TITLE Y DOMAIN)        -->
+      <!-- =================================================================== -->
+      @if (activeTab === 'rules') {
+        <div class="ibs-rules-workspace">
+          <aside class="rules-sidebar-card">
+            <div class="sidebar-head">
+              <div>
+                <h6 class="mb-0">Archivos en <code>{{ rulesListResponse?.directorio || './rules_ibs' }}</code></h6>
+                <small>{{ rulesListResponse?.total_archivos || ruleFiles.length }} archivo(s) · {{ rulesListResponse?.peso_total_humano || '0 B' }}</small>
+              </div>
+              <button type="button" class="btn-ibs btn-ibs-primary btn-ibs-sm" (click)="abrirModalNuevoArchivo()">
+                <span [data-feather]="'file-plus'" [size]="13"></span>
+                <span>Nuevo</span>
+              </button>
+            </div>
+
+            <div class="sidebar-search">
+              <span [data-feather]="'search'" [size]="13"></span>
+              <input type="text" [(ngModel)]="ruleSearchTerm" (keyup.enter)="cargarListaReglas(false)" placeholder="Filtrar archivos..." />
+            </div>
+
+            <div class="rules-file-list">
+              @for (file of ruleFiles; track file.nombre) {
+                <div class="rule-file-item" [class.active]="selectedRuleFile === file.nombre" (click)="leerArchivoRegla(file.nombre)">
+                  <div class="file-item-top">
+                    <span class="file-icon-box"><span [data-feather]="'file-text'" [size]="14"></span></span>
+                    <div class="file-texts">
+                      <strong>{{ file.nombre }}</strong>
+                      <small>{{ file.total_targets }} canales · {{ file.peso_humano }}</small>
+                    </div>
+                    @if (file.nombre.toLowerCase() === 'targets.json') {
+                      <span class="protected-pill">BASE</span>
+                    } @else {
+                      <button type="button" class="btn-file-del" (click)="eliminarArchivoRegla(file.nombre, $event)" ngbTooltip="Eliminar">
+                        <span [data-feather]="'trash-2'" [size]="13"></span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              } @empty {
+                <div class="rules-empty-side">Sin archivos JSON en <code>./rules_ibs</code>.</div>
+              }
+            </div>
+          </aside>
+
+          <section class="rules-editor-card">
+            <div class="editor-head">
+              <div>
+                <div class="d-flex align-items-center" style="gap: 0.5rem;">
+                  <h5 class="mb-0">{{ selectedRuleFile || 'Seleccione un archivo' }}</h5>
+                  @if (activeRuleRead) {
+                    <span class="editor-meta-pill">{{ activeRuleRead.total_targets }} canales</span>
+                    <span class="editor-meta-pill">{{ activeRuleRead.peso_humano }}</span>
+                  }
+                </div>
+                <small>Edición atómica con recarga en caliente sin reiniciar Sandra</small>
+              </div>
+
+              <div class="editor-mode-group">
+                <div class="segmented-pills">
+                  <button type="button" [class.active]="ruleEditorMode === 'visual'" (click)="ruleEditorMode = 'visual'">Modo Visual</button>
+                  <button type="button" [class.active]="ruleEditorMode === 'json'" (click)="ruleEditorMode = 'json'">Editor JSON</button>
+                </div>
+
+                <button type="button" class="btn-ibs btn-ibs-primary btn-ibs-sm" (click)="abrirModalCrearTarget(selectedRuleFile)">
+                  <span [data-feather]="'plus'" [size]="13"></span>
+                  <span>Agregar Canal</span>
+                </button>
+              </div>
+            </div>
+
+            @if (ruleEditorMode === 'visual') {
+              <div class="visual-config-strip">
+                <label class="cfg-switch">
+                  <input type="checkbox" [(ngModel)]="visualConfig.auto_start" />
+                  <span>Auto-arranque 24/7</span>
+                </label>
+                <label class="cfg-switch">
+                  <input type="checkbox" [(ngModel)]="visualConfig.ws_broadcast_enabled" />
+                  <span>Broadcast WebSocket Sandra</span>
+                </label>
+                <div class="cfg-interval">
+                  <span>Intervalo (ms):</span>
+                  <input type="number" min="1000" step="500" [(ngModel)]="visualConfig.interval_ms" />
+                </div>
+                <button type="button" class="btn-ibs btn-ibs-mint btn-ibs-sm" (click)="guardarParametrosVisuales()" [disabled]="isSavingRule">
+                  <span [data-feather]="'save'" [size]="13"></span>
+                  <span>{{ isSavingRule ? 'Guardando...' : 'Guardar Parámetros' }}</span>
+                </button>
+              </div>
+
+              <div class="targets-search-row d-flex align-items-center flex-wrap" style="gap: 0.5rem;">
+                <div class="toolbar-search">
+                  <span [data-feather]="'search'" [size]="13"></span>
+                  <input type="text" [(ngModel)]="ruleTargetSearch" placeholder="Buscar canal, descripción, dominio o puerto..." />
+                </div>
+                @if (ruleDomains.length > 0) {
+                  <select class="ibs-select-sm" [(ngModel)]="ruleDomainFilter">
+                    <option value="">Todos los dominios ({{ ruleDomains.length }})</option>
+                    @for (rd of ruleDomains; track rd) {
+                      <option [value]="rd">{{ rd }}</option>
+                    }
+                  </select>
+                }
+              </div>
+
+              <div class="targets-crud-list">
+                @for (t of filteredRuleTargets; track t.name) {
+                  <div class="target-crud-row" [class.is-disabled]="t.enabled === false">
+                    <div class="target-main">
+                      <div class="d-flex align-items-center flex-wrap" style="gap: 0.4rem;">
+                        <strong>{{ t.name }}</strong>
+                        <span class="dom-badge-sm">{{ t.domain || 'General' }}</span>
+                        <span class="svc-proto-badge" [class.is-tls]="t.tls">{{ t.tls ? 'TLS' : 'TCP' }}</span>
+                        @if (t.enabled === false) {
+                          <span class="disabled-tag">BAJA / DESHABILITADO</span>
+                        }
+                      </div>
+                      @if (t.title) {
+                        <div class="target-desc-line">{{ t.title }}</div>
+                      }
+                      <code class="target-addr">{{ t.host }}:{{ t.port }}</code>
+                    </div>
+
+                    <div class="target-slas">
+                      <span class="sla-chip chip-g">Verde ≤ {{ t.sla_green_ms || 300 }}ms</span>
+                      <span class="sla-chip chip-y">Amarillo ≤ {{ t.sla_yellow_ms || 1000 }}ms</span>
+                      <span class="sla-chip chip-t">L4 {{ t.l4_timeout_ms || 2000 }}ms · L7 {{ t.l7_timeout_ms || 4000 }}ms</span>
+                    </div>
+
+                    <div class="target-actions">
+                      <button type="button" class="btn-svc-icon btn-probe" (click)="ejecutarSonda(t.name)" ngbTooltip="Probar sonda ahora">
+                        <span [data-feather]="'crosshair'" [size]="13"></span>
+                      </button>
+                      <button type="button" class="btn-svc-icon btn-edit" (click)="abrirModalEditarTarget(t, selectedRuleFile)" ngbTooltip="Editar canal">
+                        <span [data-feather]="'edit-3'" [size]="13"></span>
+                      </button>
+                      <button type="button" class="btn-svc-icon btn-del" (click)="eliminarTarget(t.name)" ngbTooltip="Eliminar canal">
+                        <span [data-feather]="'trash-2'" [size]="13"></span>
+                      </button>
+                    </div>
+                  </div>
+                } @empty {
+                  <div class="rules-empty-side py-3">Sin canales en este filtro. Haz clic en <strong>Agregar Canal</strong>.</div>
+                }
+              </div>
+            } @else {
+              <div class="json-editor-toolbar">
+                <span class="json-hint">Edición directa de <code>./rules_ibs/{{ selectedRuleFile }}</code></span>
+                <div class="d-flex align-items-center" style="gap: 0.45rem;">
+                  <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" (click)="formatearRuleJson()">
+                    <span [data-feather]="'align-left'" [size]="13"></span>
+                    <span>Formatear JSON</span>
+                  </button>
+                  <button type="button" class="btn-ibs btn-ibs-primary btn-ibs-sm" (click)="guardarRuleJson()" [disabled]="isSavingRule">
+                    <span [data-feather]="'save'" [size]="13"></span>
+                    <span>{{ isSavingRule ? 'Guardando...' : 'Guardar y Recargar en Caliente' }}</span>
+                  </button>
+                </div>
+              </div>
+              <div class="rule-codemirror-wrap">
+                <ngx-codemirror [(ngModel)]="ruleJsonText" (ngModelChange)="isDirtyJson = true" [options]="codeMirrorOptions"></ngx-codemirror>
+              </div>
+            }
+          </section>
+        </div>
+      }
+
+      <!-- =================================================================== -->
+      <!-- VISTA 3: TEMAS, 4 TONOS WAV Y PERFILES COMPARTIDOS / HEREDADOS      -->
+      <!-- =================================================================== -->
+      @if (activeTab === 'studio') {
+        <div class="ibs-studio-grid">
+          <div class="studio-card">
+            <div class="studio-card-head">
+              <span class="studio-icon"><span [data-feather]="'eye'" [size]="16"></span></span>
+              <div>
+                <h6 class="mb-0">Temas Visuales y Colores de Semáforo (4 Niveles)</h6>
+                <small>Adapta el monitor a oficina, sala NOC nocturna o muro TV de 60+ canales</small>
+              </div>
+            </div>
+
+            <div class="theme-cards-list">
+              @for (th of themeOptions; track th.id) {
+                <button type="button" class="theme-choice-card" [class.active]="profile.theme === th.id"
+                  (click)="profile.theme = th.id; onProfileChanged(false)">
+                  <span class="theme-swatch" [style.background]="th.previewBg">
+                    <span class="swatch-inner" [style.background]="th.previewCard"></span>
+                  </span>
+                  <span class="theme-texts">
+                    <strong>{{ th.name }}</strong>
+                    <small>{{ th.desc }}</small>
+                  </span>
+                </button>
+              }
+            </div>
+
+            <div class="studio-divider"></div>
+
+            <div class="d-flex align-items-center justify-content-between mb-75">
+              <label class="studio-sub-label mb-0">Paleta de Semáforo (Verde · Amarillo · Naranja MSGW · Rojo)</label>
+              <button type="button" class="btn-link-clear" (click)="restaurarColoresSemaforo()">Restaurar</button>
+            </div>
+
+            <div class="color-pickers-row cols-4">
+              <label class="color-picker-box">
+                <span>Verde</span>
+                <div class="picker-input-wrap">
+                  <input type="color" [(ngModel)]="profile.colors.green" (ngModelChange)="onProfileChanged(false)" />
+                  <code>{{ profile.colors.green }}</code>
+                </div>
+              </label>
+              <label class="color-picker-box">
+                <span>Amarillo</span>
+                <div class="picker-input-wrap">
+                  <input type="color" [(ngModel)]="profile.colors.yellow" (ngModelChange)="onProfileChanged(false)" />
+                  <code>{{ profile.colors.yellow }}</code>
+                </div>
+              </label>
+              <label class="color-picker-box">
+                <span>Naranja MSGW</span>
+                <div class="picker-input-wrap">
+                  <input type="color" [(ngModel)]="profile.colors.orange" (ngModelChange)="onProfileChanged(false)" />
+                  <code>{{ profile.colors.orange }}</code>
+                </div>
+              </label>
+              <label class="color-picker-box">
+                <span>Rojo L4</span>
+                <div class="picker-input-wrap">
+                  <input type="color" [(ngModel)]="profile.colors.red" (ngModelChange)="onProfileChanged(false)" />
+                  <code>{{ profile.colors.red }}</code>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="studio-card">
+            <div class="studio-card-head">
+              <span class="studio-icon icon-amber"><span [data-feather]="'volume-2'" [size]="16"></span></span>
+              <div>
+                <h6 class="mb-0">Alertas Sonoras &amp; Descarga de Tonos (.WAV)</h6>
+                <small>Síntesis Web Audio en vivo y descarga de tonos PCM para los 4 estados</small>
+              </div>
+            </div>
+
+            <div class="sound-master-row">
+              <label class="cfg-switch">
+                <input type="checkbox" [(ngModel)]="profile.sound.enabled" (ngModelChange)="onProfileChanged(false)" />
+                <strong>Alertas sonoras habilitadas</strong>
+              </label>
+              <div class="volume-control">
+                <span [data-feather]="'volume-1'" [size]="14"></span>
+                <input type="range" min="10" max="100" [(ngModel)]="profile.sound.volume" (ngModelChange)="onProfileChanged(false)" />
+                <strong>{{ profile.sound.volume }}%</strong>
+              </div>
+            </div>
+
+            <div class="form-group mt-1">
+              <label class="studio-sub-label">Perfil Acústico</label>
+              <div class="sound-pack-grid">
+                @for (pk of soundPacks; track pk.id) {
+                  <button type="button" class="sound-pack-btn" [class.active]="profile.sound.pack === pk.id"
+                    (click)="profile.sound.pack = pk.id; onProfileChanged(false)">
+                    <strong>{{ pk.name }}</strong>
+                    <small>{{ pk.desc }}</small>
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="sound-levels-list">
+              <div class="sound-level-row">
+                <label class="cfg-switch">
+                  <input type="checkbox" [(ngModel)]="profile.sound.alertOnGreen" (ngModelChange)="onProfileChanged(false)" />
+                  <span><span class="dot-inline dot-g"></span> Recuperación (Verde)</span>
+                </label>
+                <div class="sound-btns">
+                  <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" (click)="probarSonido('GREEN')"><span [data-feather]="'play'" [size]="12"></span> Probar</button>
+                  <button type="button" class="btn-ibs btn-ibs-mint btn-ibs-sm" (click)="descargarSonido('GREEN')"><span [data-feather]="'download'" [size]="12"></span> .WAV</button>
+                </div>
+              </div>
+
+              <div class="sound-level-row">
+                <label class="cfg-switch">
+                  <input type="checkbox" [(ngModel)]="profile.sound.alertOnYellow" (ngModelChange)="onProfileChanged(false)" />
+                  <span><span class="dot-inline dot-y"></span> Advertencia SLA (Amarillo)</span>
+                </label>
+                <div class="sound-btns">
+                  <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" (click)="probarSonido('YELLOW')"><span [data-feather]="'play'" [size]="12"></span> Probar</button>
+                  <button type="button" class="btn-ibs btn-ibs-amber btn-ibs-sm" (click)="descargarSonido('YELLOW')"><span [data-feather]="'download'" [size]="12"></span> .WAV</button>
+                </div>
+              </div>
+
+              <div class="sound-level-row">
+                <label class="cfg-switch">
+                  <input type="checkbox" [(ngModel)]="profile.sound.alertOnOrange" (ngModelChange)="onProfileChanged(false)" />
+                  <span><span class="dot-inline dot-o"></span> Bloqueo MSGW / L7 (Naranja)</span>
+                </label>
+                <div class="sound-btns">
+                  <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" (click)="probarSonido('ORANGE')"><span [data-feather]="'play'" [size]="12"></span> Probar</button>
+                  <button type="button" class="btn-ibs btn-ibs-orange btn-ibs-sm" (click)="descargarSonido('ORANGE')"><span [data-feather]="'download'" [size]="12"></span> .WAV</button>
+                </div>
+              </div>
+
+              <div class="sound-level-row">
+                <label class="cfg-switch">
+                  <input type="checkbox" [(ngModel)]="profile.sound.alertOnRed" (ngModelChange)="onProfileChanged(false)" />
+                  <span><span class="dot-inline dot-r"></span> Caída Crítica L4 (Rojo)</span>
+                </label>
+                <div class="sound-btns">
+                  <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" (click)="probarSonido('RED')"><span [data-feather]="'play'" [size]="12"></span> Probar</button>
+                  <button type="button" class="btn-ibs btn-ibs-rose btn-ibs-sm" (click)="descargarSonido('RED')"><span [data-feather]="'download'" [size]="12"></span> .WAV</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="studio-card studio-card-full">
+            <div class="studio-card-head">
+              <span class="studio-icon icon-mint"><span [data-feather]="'share-2'" [size]="16"></span></span>
+              <div>
+                <h6 class="mb-0">Configuración Compartida y Heredada de Monitores</h6>
+                <small>Fija un perfil base heredable para toda la sala NOC o comparte este tablero por enlace / JSON</small>
+              </div>
+              <span class="inheritance-badge">
+                {{ inheritanceSource === 'shared-url' ? 'Heredado de Enlace' : inheritanceSource === 'inherited-base' ? 'Heredado de Base' : 'Personalizado' }}
+              </span>
+            </div>
+
+            <div class="share-profile-body">
+              <div class="profile-name-field">
+                <label class="studio-sub-label">Nombre del Perfil NOC</label>
+                <input type="text" class="ibs-text-input" [(ngModel)]="profile.profileName" (ngModelChange)="onProfileChanged(false)" />
+              </div>
+
+              <div class="share-actions-wrap">
+                <button type="button" class="btn-ibs btn-ibs-primary" (click)="copiarEnlaceCompartible()">
+                  <span [data-feather]="'link'" [size]="14"></span>
+                  <span>Copiar Enlace Compartible</span>
+                </button>
+                <button type="button" class="btn-ibs btn-ibs-mint" (click)="guardarComoPerfilBaseHeredable()">
+                  <span [data-feather]="'layers'" [size]="14"></span>
+                  <span>Fijar como Base Heredable</span>
+                </button>
+                <button type="button" class="btn-ibs btn-ibs-soft" (click)="exportarPerfilJson()">
+                  <span [data-feather]="'download'" [size]="14"></span>
+                  <span>Exportar JSON</span>
+                </button>
+                <label class="btn-ibs btn-ibs-soft mb-0">
+                  <span [data-feather]="'upload'" [size]="14"></span>
+                  <span>Importar JSON</span>
+                  <input type="file" accept=".json" hidden (change)="importarPerfilJson($event)" />
+                </label>
+                <button type="button" class="btn-ibs btn-ibs-soft" (click)="restaurarHerenciaBase()">
+                  <span [data-feather]="'rotate-ccw'" [size]="14"></span>
+                  <span>Restaurar Base</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL INSPECTOR DE CANAL (AFIRMACIÓN DE BAJA + HISTORIAL + ACCIONES)      -->
+<!-- ========================================================================= -->
+<ng-template #modalInspectTemplate let-modal>
+  @if (inspectedService) {
+    @let svc = inspectedService;
+    @let lvl = normalizeState(svc);
+    @let assertion = getDownAssertion(svc);
+    <div class="ibs-modal-header">
+      <div class="d-flex align-items-center" style="gap: 0.75rem;">
+        <span class="modal-orb" [ngClass]="'orb-lvl-' + lvl.toLowerCase()">
+          <span [data-feather]="'server'" [size]="18"></span>
+        </span>
+        <div>
+          <h5 class="mb-0">{{ getServiceName(svc) }} · {{ getServiceTitle(svc) || getServiceDomain(svc) }}</h5>
+          <small>Dominio: <strong>{{ getServiceDomain(svc) }}</strong> · <code>{{ getServiceAddress(svc) }}</code> ({{ isServiceTls(svc) ? 'TLS' : 'TCP' }})</small>
+        </div>
+      </div>
+      <button type="button" class="btn-modal-x" (click)="modal.dismiss()">&times;</button>
+    </div>
+
+    <div class="ibs-modal-body">
+      <!-- Afirmación de Estado / Baja -->
+      <div class="inspect-assertion-box" [ngClass]="'box-' + assertion.severity">
+        <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 0.5rem;">
+          <strong>{{ assertion.label }}</strong>
+          <span class="code-badge-mono">{{ assertion.code }}</span>
+        </div>
+        <p class="mb-0 mt-50">{{ assertion.detail }}</p>
+      </div>
+
+      <!-- Métricas L4 / TLS / L7 / Histéresis -->
+      <div class="inspect-metrics-grid mt-1">
+        <div class="im-card">
+          <span>Latencia L4 (TCP)</span>
+          <strong>{{ getL4Latency(svc) }} ms</strong>
+        </div>
+        <div class="im-card">
+          <span>Latencia TLS</span>
+          <strong>{{ getTlsLatency(svc) }} ms</strong>
+        </div>
+        <div class="im-card">
+          <span>Latencia L7 (App)</span>
+          <strong>{{ getL7Latency(svc) }} ms</strong>
+        </div>
+        <div class="im-card">
+          <span>Fallos / Ciclos Rojo</span>
+          <strong>{{ svc.consecutive_failures ?? 0 }} / {{ svc.red_cycles ?? 0 }}</strong>
+        </div>
+      </div>
+
+      <!-- Alerta Activa -->
+      @if (svc.active_alert) {
+        <div class="inspect-alert-meta mt-1">
+          <div>
+            <strong>Incidente:</strong> <code>{{ svc.active_alert.incident_id }}</code> ·
+            <strong>Severidad:</strong> {{ svc.active_alert.severity }}
+          </div>
+          <div>{{ svc.active_alert.message }}</div>
+          @if (svc.active_alert.acknowledged) {
+            <div class="text-success font-weight-bold mt-25">
+              Reconocido (ACK) por {{ svc.active_alert.acknowledged_by || 'operador' }}
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Historial de Pulsos -->
+      @if (getServiceHistory(svc).length > 0) {
+        <div class="mt-125">
+          <label class="ibs-field-label">Últimos Pulsos Registrados ({{ getServiceHistory(svc).length }})</label>
+          <div class="inspect-history-strip">
+            @for (h of getServiceHistory(svc); track $index) {
+              <div class="hist-pill" [ngClass]="'hp-' + (h.raw_state || 'green').toLowerCase()" [title]="h.classification || ''">
+                <strong>{{ h.raw_state || 'OK' }}</strong>
+                <small>{{ (h.l7_latency_ms || h.l4_latency_ms || 0) | number:'1.0-0' }}ms</small>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="ibs-modal-footer justify-content-between">
+      <button type="button" class="btn-ibs" [ngClass]="isServiceEnabled(svc) ? 'btn-ibs-rose' : 'btn-ibs-mint'"
+        (click)="toggleDarDeBajaTarget(svc)">
+        <span [data-feather]="isServiceEnabled(svc) ? 'slash' : 'check-circle'" [size]="14"></span>
+        <span>{{ isServiceEnabled(svc) ? 'Dar de Baja (Deshabilitar)' : 'Rehabilitar Canal' }}</span>
+      </button>
+
+      <div class="d-flex align-items-center" style="gap: 0.45rem;">
+        <button type="button" class="btn-ibs btn-ibs-soft" (click)="ejecutarSonda(getServiceName(svc))">
+          <span [data-feather]="'crosshair'" [size]="14"></span>
+          <span>Sonda L4/L7</span>
+        </button>
+        @if (lvl !== 'GREEN' && !isServiceAcked(svc)) {
+          <button type="button" class="btn-ibs btn-ibs-amber" (click)="reconocerAlerta(getServiceName(svc))">
+            <span [data-feather]="'bell-off'" [size]="14"></span>
+            <span>ACK</span>
+          </button>
+        }
+        <button type="button" class="btn-ibs btn-ibs-primary" (click)="modal.dismiss(); abrirModalEditarTarget(svc)">
+          <span [data-feather]="'edit-3'" [size]="14"></span>
+          <span>Editar</span>
+        </button>
+      </div>
+    </div>
+  }
+</ng-template>
+
+<!-- ========================================================================= -->
+<!-- MODAL: CREAR / EDITAR CANAL IBS (CON TITLE Y DOMAIN)                      -->
+<!-- ========================================================================= -->
+<ng-template #modalTargetTemplate let-modal>
+  <div class="ibs-modal-header">
+    <div class="d-flex align-items-center" style="gap: 0.7rem;">
+      <span class="modal-orb"><span [data-feather]="'server'" [size]="18"></span></span>
+      <div>
+        <h5 class="mb-0">{{ isEditingTarget ? 'Editar Canal IBS' : 'Nuevo Canal IBS AS400' }}</h5>
+        <small>Archivo destino: <code>./rules_ibs/{{ modalTargetArchivo }}</code></small>
+      </div>
+    </div>
+    <button type="button" class="btn-modal-x" (click)="modal.dismiss()">&times;</button>
+  </div>
+
+  <div class="ibs-modal-body">
+    <div class="row">
+      <div class="form-group col-md-4">
+        <label class="ibs-field-label">Código del Canal *</label>
+        <input type="text" class="form-control ibs-input font-monospace" [(ngModel)]="targetForm.name" [readonly]="isEditingTarget" placeholder="Ej: IBS_CORE_01" />
+      </div>
+      <div class="form-group col-md-5">
+        <label class="ibs-field-label">Descripción / Título del Servicio</label>
+        <input type="text" class="form-control ibs-input" [(ngModel)]="targetForm.title" placeholder="Ej: Consulta de Saldos y Movimientos" />
+      </div>
+      <div class="form-group col-md-3">
+        <label class="ibs-field-label">Dominio Bancario</label>
+        <input type="text" class="form-control ibs-input" [(ngModel)]="targetForm.domain" placeholder="Ej: Core Bancario" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="form-group col-md-7">
+        <label class="ibs-field-label">Host / IP *</label>
+        <input type="text" class="form-control ibs-input font-monospace" [(ngModel)]="targetForm.host" placeholder="Ej: 10.10.20.15" />
+      </div>
+      <div class="form-group col-md-5">
+        <label class="ibs-field-label">Puerto TCP / TLS *</label>
+        <input type="number" class="form-control ibs-input font-monospace" [(ngModel)]="targetForm.port" placeholder="8471" />
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="form-group col-md-3">
+        <label class="ibs-field-label">SLA Verde (ms)</label>
+        <input type="number" class="form-control ibs-input" [(ngModel)]="targetForm.sla_green_ms" />
+      </div>
+      <div class="form-group col-md-3">
+        <label class="ibs-field-label">SLA Amarillo (ms)</label>
+        <input type="number" class="form-control ibs-input" [(ngModel)]="targetForm.sla_yellow_ms" />
+      </div>
+      <div class="form-group col-md-3">
+        <label class="ibs-field-label">Timeout L4 (ms)</label>
+        <input type="number" class="form-control ibs-input" [(ngModel)]="targetForm.l4_timeout_ms" />
+      </div>
+      <div class="form-group col-md-3">
+        <label class="ibs-field-label">Timeout L7 (ms)</label>
+        <input type="number" class="form-control ibs-input" [(ngModel)]="targetForm.l7_timeout_ms" />
+      </div>
+    </div>
+
+    <div class="row align-items-center">
+      <div class="form-group col-md-7 mb-0">
+        <label class="ibs-field-label">Etiquetas (separadas por coma)</label>
+        <input type="text" class="form-control ibs-input" [(ngModel)]="targetTagsText" placeholder="AS400, CORE, BANCA" />
+      </div>
+      <div class="form-group col-md-5 mb-0 d-flex align-items-center pt-1" style="gap: 1.2rem;">
+        <label class="cfg-switch mb-0">
+          <input type="checkbox" [(ngModel)]="targetForm.tls" />
+          <span>Usar TLS</span>
+        </label>
+        <label class="cfg-switch mb-0">
+          <input type="checkbox" [(ngModel)]="targetForm.enabled" />
+          <span>Activo (En servicio)</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="ibs-modal-footer">
+    <button type="button" class="btn-ibs btn-ibs-soft" (click)="modal.dismiss()">Cancelar</button>
+    <button type="button" class="btn-ibs btn-ibs-primary" (click)="guardarTargetModal()" [disabled]="isSavingTarget">
+      <span [data-feather]="'save'" [size]="14"></span>
+      <span>{{ isSavingTarget ? 'Guardando...' : 'Guardar en Caliente' }}</span>
+    </button>
+  </div>
+</ng-template>
+
+<!-- ========================================================================= -->
+<!-- MODAL: NUEVO ARCHIVO JSON EN ./rules_ibs/                                 -->
+<!-- ========================================================================= -->
+<ng-template #modalNewFileTemplate let-modal>
+  <div class="ibs-modal-header">
+    <div class="d-flex align-items-center" style="gap: 0.7rem;">
+      <span class="modal-orb orb-mint"><span [data-feather]="'file-plus'" [size]="18"></span></span>
+      <div>
+        <h5 class="mb-0">Nuevo Archivo de Reglas IBS</h5>
+        <small>Se creará en <code>./rules_ibs/</code> con validación atómica</small>
+      </div>
+    </div>
+    <button type="button" class="btn-modal-x" (click)="modal.dismiss()">&times;</button>
+  </div>
+
+  <div class="ibs-modal-body">
+    <div class="form-group">
+      <label class="ibs-field-label">Nombre del Archivo (.json) *</label>
+      <input type="text" class="form-control ibs-input font-monospace" [(ngModel)]="newFileName" placeholder="Ej: canales_pagos.json" />
+    </div>
+    <div class="form-group">
+      <label class="ibs-field-label">Intervalo de Sondeo (ms)</label>
+      <input type="number" min="1000" step="500" class="form-control ibs-input" [(ngModel)]="newFileIntervalMs" />
+    </div>
+    <div class="d-flex align-items-center" style="gap: 1.25rem;">
+      <label class="cfg-switch mb-0">
+        <input type="checkbox" [(ngModel)]="newFileAutoStart" />
+        <span>Auto-arranque</span>
+      </label>
+      <label class="cfg-switch mb-0">
+        <input type="checkbox" [(ngModel)]="newFileWsBroadcast" />
+        <span>WebSocket Broadcast</span>
+      </label>
+    </div>
+  </div>
+
+  <div class="ibs-modal-footer">
+    <button type="button" class="btn-ibs btn-ibs-soft" (click)="modal.dismiss()">Cancelar</button>
+    <button type="button" class="btn-ibs btn-ibs-primary" (click)="crearNuevoArchivoRegla()" [disabled]="isCreatingFile">
+      <span [data-feather]="'check'" [size]="14"></span>
+      <span>{{ isCreatingFile ? 'Creando...' : 'Crear Archivo' }}</span>
+    </button>
+  </div>
+</ng-template>

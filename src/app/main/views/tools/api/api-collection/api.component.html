@@ -65,9 +65,9 @@
     <!-- ===================================================================== -->
     <section class="invoice-list-wrapper">
       <div class="card card-table-formal">
-        <!-- Barra superior de filtros: Contadores + Mostrar -->
-        <div class="card-body p-2 border-bottom bg-white">
-          <div class="d-flex align-items-center justify-content-between flex-wrap pb-1 mb-1 border-bottom" style="gap: 0.65rem;">
+        <!-- Barra superior de filtros y estado -->
+        <div class="api-status-toolbar">
+          <div class="api-toolbar-top">
             <div class="inline-metrics-bar">
               <button type="button" class="metric-chip chip-total"
                 [class.active]="selectedStatusFilter === 'all'"
@@ -95,27 +95,31 @@
               </button>
             </div>
 
-            <div class="d-flex align-items-center" style="gap: 0.5rem;">
+            <div class="api-toolbar-meta">
+              @if (appName) {
+                <span class="api-context-pill">
+                  <span [data-feather]="'box'" [size]="12"></span>
+                  <span>{{ appName }}</span>
+                </span>
+              }
+              <span class="api-context-pill pill-driver">
+                <span [data-feather]="'database'" [size]="12"></span>
+                <strong>{{ driversAPP || 'N/A' }}</strong>
+              </span>
               @if (hasActiveFilters()) {
-                <button type="button" class="btn btn-sm btn-link text-danger font-weight-bold p-0 mr-50" (click)="verTodos()">
-                  Limpiar filtros
+                <button type="button" class="btn-clear-filters-pill" (click)="verTodos()">
+                  <span [data-feather]="'x-circle'" [size]="13"></span>
+                  <span>Limpiar filtros</span>
                 </button>
               }
-              <span class="text-muted font-small-1 font-weight-bold">Por pág.:</span>
-              <select class="form-control form-control-sm" style="width: 82px;" [formControl]="basicSelectedOptionCtrl">
-                <option [ngValue]="10">10</option>
-                <option [ngValue]="25">25</option>
-                <option [ngValue]="50">50</option>
-                <option [ngValue]="100">100</option>
-              </select>
             </div>
           </div>
 
-          <div class="row align-items-end g-2">
+          <div class="row align-items-end g-2 mt-75">
             <!-- Búsqueda en Vivo -->
             <div class="col-lg-8 col-md-7 col-sm-12">
               <label class="form-label-formal">
-                <span [data-feather]="'search'" [size]="12" class="mr-1 text-slate"></span>Buscar Endpoint API
+                <span [data-feather]="'search'" [size]="12" class="mr-50 text-lavender"></span>Buscar Endpoint API
               </label>
               <div class="input-group input-group-merge input-group-formal">
                 <div class="input-group-prepend">
@@ -140,7 +144,7 @@
             <!-- Filtro por Entorno -->
             <div class="col-lg-4 col-md-5 col-sm-12">
               <label class="form-label-formal">
-                <span [data-feather]="'globe'" [size]="12" class="mr-1 text-slate"></span>Entorno
+                <span [data-feather]="'globe'" [size]="12" class="mr-50 text-lavender"></span>Entorno
               </label>
               <ng-select [items]="entornos"
                 bindLabel="name"
@@ -157,8 +161,8 @@
 
         <!-- Datatable -->
         <ngx-datatable #tableRowDetails class="bootstrap core-bootstrap formal-enterprise-table"
-          [columnMode]="ColumnMode.force" [headerHeight]="44" [footerHeight]="44" [rowHeight]="64"
-          [limit]="basicSelectedOptionCtrl.value" [rows]="rowData" [scrollbarH]="true"
+          [columnMode]="ColumnMode.force" [headerHeight]="44" [footerHeight]="0" [rowHeight]="64"
+          [rows]="pagedRows" [rowClass]="getRowClass" [scrollbarH]="true"
           [class.loading]="isLoading" [loadingIndicator]="isLoading">
 
           <!-- Acordeón de Detalles Técnicos -->
@@ -231,12 +235,17 @@
           </ngx-datatable-row-detail>
 
           <!-- Expansión -->
-          <ngx-datatable-column [width]="44" [resizeable]="false" [sortable]="false" [draggable]="false" [canAutoResize]="false">
+          <ngx-datatable-column [width]="50" [resizeable]="false" [sortable]="false" [draggable]="false" [canAutoResize]="false"
+            [cellClass]="'d-flex align-items-center justify-content-center'">
             <ng-template let-row="row" let-expanded="expanded" ngx-datatable-cell-template>
-              <a href="javascript:void(0)" [class.datatable-icon-right]="!expanded"
-                [class.datatable-icon-down]="expanded" title="Ver detalles técnicos"
-                (click)="rowDetailsToggleExpand(row)">
-              </a>
+              <button type="button"
+                class="btn-expand-chevron"
+                [class.is-expanded]="expanded"
+                (click)="rowDetailsToggleExpand(row)"
+                [ngbTooltip]="expanded ? 'Ocultar detalles' : 'Ver detalles técnicos'"
+                placement="right" container="body">
+                <span [data-feather]="expanded ? 'chevron-down' : 'chevron-right'" [size]="14"></span>
+              </button>
             </ng-template>
           </ngx-datatable-column>
 
@@ -314,7 +323,7 @@
           </ngx-datatable-column>
 
           <!-- Acciones -->
-          <ngx-datatable-column name="ACCIONES" [width]="110" [sortable]="false" [canAutoResize]="false"
+          <ngx-datatable-column name="ACCIONES" [width]="146" [sortable]="false" [canAutoResize]="false"
             [cellClass]="'d-flex align-items-center justify-content-center'">
             <ng-template ngx-datatable-header-template>
               <div class="w-100 text-center d-flex align-items-center justify-content-center">
@@ -323,15 +332,21 @@
               </div>
             </ng-template>
             <ng-template ngx-datatable-cell-template let-row="row">
-              <div class="d-flex align-items-center justify-content-center" style="gap: 6px;">
+              <div class="api-row-actions">
                 <button [routerLink]="'/tools/applications/api-details/' + row.funcion + '/' + urlControl"
                   type="button"
-                  class="btn btn-formal-icon btn-action-slate"
+                  class="btn btn-formal-icon btn-action-lab"
                   ngbTooltip="Abrir en Laboratorio API" placement="top" container="body">
                   <span [data-feather]="'play'" [size]="14"></span>
                 </button>
+                <button [routerLink]="'/tools/applications/update-api/' + row.funcion + '/' + urlControl"
+                  type="button"
+                  class="btn btn-formal-icon btn-action-edit"
+                  ngbTooltip="Editar configuración" placement="top" container="body">
+                  <span [data-feather]="'edit-3'" [size]="14"></span>
+                </button>
                 <button type="button"
-                  class="btn btn-formal-icon"
+                  class="btn btn-formal-icon btn-action-copy"
                   (click)="copiarNombreApi(row.funcion)"
                   ngbTooltip="Copiar nombre de función" placement="top" container="body">
                   <span [data-feather]="'copy'" [size]="13"></span>
@@ -342,26 +357,45 @@
         </ngx-datatable>
       </div>
 
-      <!-- Resumen Inferior Compacto -->
-      <div class="matte-summary-footer mt-150">
-        <div class="summary-stats-group">
-          <span class="summary-title">
-            <span [data-feather]="'layers'" [size]="14" class="mr-50"></span>
-            Catálogo ({{ driversAPP }}):
-          </span>
-          <span class="summary-item">
-            Mostrando <strong>{{ rowData.length }}</strong> de <strong>{{ totalApis }}</strong> APIs
-          </span>
-          <span class="summary-sep">•</span>
-          <span class="summary-item text-sage"><strong>{{ totalActivas }}</strong> activas</span>
-          <span class="summary-sep">•</span>
-          <span class="summary-item text-sand"><strong>{{ totalInactivas }}</strong> inactivas</span>
-        </div>
+      <!-- Barra de Paginación Elegante 3 Zonas (Estilo tools/applications) -->
+      @if (rowData.length > 0) {
+        <div class="api-elegant-pagination mt-125">
+          <div class="pagination-summary">
+            <span [data-feather]="'layers'" [size]="14" class="text-lavender"></span>
+            <span>Mostrando <strong>{{ pageStart }}–{{ pageEnd }}</strong> de <strong>{{ rowData.length }}</strong></span>
+            <span class="summary-dot">·</span>
+            <span class="summary-active"><strong>{{ totalActivas }}</strong> activas</span>
+            <span class="summary-dot">·</span>
+            <span class="summary-inactive"><strong>{{ totalInactivas }}</strong> inactivas</span>
+          </div>
 
-        @if (appName) {
-          <span class="text-muted font-small-2">Aplicación: <strong>{{ appName }}</strong></span>
-        }
-      </div>
+          <div class="pagination-center">
+            <ngb-pagination
+              [collectionSize]="rowData.length"
+              [page]="currentPage"
+              [pageSize]="pageSize"
+              [maxSize]="5"
+              [rotate]="true"
+              [boundaryLinks]="true"
+              (pageChange)="onPageChange($event)"
+              class="sandra-ngb-pagination">
+            </ngb-pagination>
+          </div>
+
+          <div class="pagination-size-selector">
+            <span class="size-label">Por pág.:</span>
+            <div class="size-pills">
+              @for (size of pageSizeOptions; track size) {
+                <button type="button" class="size-pill-btn"
+                  [class.active]="pageSize === size"
+                  (click)="setPageSize(size)">
+                  {{ size }}
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+      }
     </section>
   </div>
 </div>

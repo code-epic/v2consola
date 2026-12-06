@@ -952,6 +952,204 @@ export interface DiagnosticoSistemaResponse {
   };
 }
 
+// =========================================================================
+// Interfaces de Módulo IBS Monitor AS400 (SSE + WebSocket Sandra + NOC)
+// =========================================================================
+
+export type IBSSemaphoreState = "GREEN" | "YELLOW" | "ORANGE" | "RED" | string;
+
+export interface IBSTargetConfig {
+  name: string;
+  title?: string;
+  domain?: string;
+  host: string;
+  port: number;
+  tls?: boolean;
+  sla_green_ms?: number;
+  sla_yellow_ms?: number;
+  l4_timeout_ms?: number;
+  l7_timeout_ms?: number;
+  enabled?: boolean;
+  tags?: string[];
+}
+
+export interface IBSConfig {
+  auto_start?: boolean;
+  interval_ms?: number;
+  max_concurrency?: number;
+  failure_threshold?: number;
+  circuit_breaker_cycles?: number;
+  circuit_breaker_backoff_ms?: number;
+  history_size?: number;
+  ws_broadcast_enabled?: boolean;
+  targets: IBSTargetConfig[];
+  [key: string]: any;
+}
+
+export interface IBSProbeResult {
+  target?: string;
+  raw_state?: IBSSemaphoreState;
+  classification?: string;
+  l4_latency_ms?: number;
+  tls_latency_ms?: number;
+  l7_latency_ms?: number;
+  error?: string;
+  timestamp?: string;
+  [key: string]: any;
+}
+
+export interface IBSAlertEvent {
+  incident_id: string;
+  service: string;
+  from_state: IBSSemaphoreState;
+  to_state: IBSSemaphoreState;
+  severity: "WARNING" | "CRITICAL" | "RECOVERY" | string;
+  play_sound: boolean;
+  message: string;
+  timestamp: string;
+  acknowledged: boolean;
+  acknowledged_by?: string;
+  acknowledged_at?: string;
+}
+
+export interface IBSDomainSummary {
+  domain: string;
+  state: IBSSemaphoreState;
+  total: number;
+  green: number;
+  yellow: number;
+  orange: number;
+  red: number;
+  avg_l7_ms: number;
+  max_l7_ms: number;
+  availability_pct: number;
+}
+
+export interface IBSServiceHealth {
+  // Estructura real de core/ibs.ServiceStatus
+  target?: IBSTargetConfig;
+  state?: IBSSemaphoreState;
+  pending_state?: IBSSemaphoreState;
+  classification?: string;
+  l4_latency_ms?: number;
+  tls_latency_ms?: number;
+  l7_latency_ms?: number;
+  consecutive_failures?: number;
+  red_cycles?: number;
+  circuit_breaker_open?: boolean;
+  last_check?: string;
+  last_error?: string;
+  active_alert?: IBSAlertEvent | null;
+  history?: IBSProbeResult[];
+  // Campos planos opcionales de compatibilidad
+  name?: string;
+  service?: string;
+  title?: string;
+  domain?: string;
+  host?: string;
+  port?: number;
+  address?: string;
+  tls?: boolean;
+  status?: IBSSemaphoreState;
+  color?: string;
+  latency_ms?: number;
+  l4_ms?: number;
+  l7_ms?: number;
+  sla_green_ms?: number;
+  sla_yellow_ms?: number;
+  acknowledged?: boolean;
+  acked?: boolean;
+  acked_by?: string;
+  acked_at?: string;
+  error?: string;
+  enabled?: boolean;
+  tags?: string[];
+  [key: string]: any;
+}
+
+export interface IBSHealthSnapshot {
+  timestamp?: string;
+  updated_at?: string;
+  running?: boolean;
+  active?: boolean;
+  interval_ms?: number;
+  global_state?: IBSSemaphoreState;
+  overall?: string;
+  status?: string;
+  total_services?: number;
+  in_flight?: number;
+  cycle_duration_ms?: number;
+  compact?: boolean;
+  summary?: Record<string, number>;
+  domains?: IBSDomainSummary[];
+  services?: IBSServiceHealth[];
+  targets?: IBSServiceHealth[];
+  items?: IBSServiceHealth[];
+  active_alerts?: IBSAlertEvent[];
+  memory_alloc_mb?: number;
+  goroutines?: number;
+  [key: string]: any;
+}
+
+export interface IBSRuleFileSummary {
+  nombre: string;
+  peso_bytes: number;
+  peso_humano: string;
+  fecha_modificacion: string;
+  total_targets: number;
+  interval_ms?: number;
+  muestreo: IBSTargetConfig[];
+}
+
+export interface IBSRulesListResponse {
+  directorio: string;
+  existe: boolean;
+  total_archivos: number;
+  peso_total_bytes: number;
+  peso_total_humano: string;
+  archivos: IBSRuleFileSummary[];
+}
+
+export interface IBSRuleReadResponse {
+  nombre: string;
+  peso_bytes: number;
+  peso_humano: string;
+  fecha_modificacion: string;
+  total_targets: number;
+  total_filtrado: number;
+  targets: IBSTargetConfig[];
+  config: IBSConfig;
+  contenido: string;
+}
+
+export interface IBSEstadoResponse {
+  activo: boolean;
+  running: boolean;
+  auto_start: boolean;
+  interval_ms: number;
+  global_state: string;
+  total_services: number;
+}
+
+export interface IBSToggleResponse {
+  message: string;
+  activo: boolean;
+  running: boolean;
+  persistido: boolean;
+  snapshot?: IBSHealthSnapshot;
+}
+
+export interface IBSMutationResponse {
+  message?: string;
+  nombre?: string;
+  total_targets?: number;
+  agregados?: string[];
+  eliminados?: string[];
+  config?: IBSConfig;
+  snapshot?: IBSHealthSnapshot;
+  error?: string;
+}
+
 export function getHttpOptions(
   includeContentType: boolean = true,
   extraHeaders: Record<string, string> = {},
@@ -2161,5 +2359,181 @@ export class ApiService {
   }): Observable<any> {
     const url = this._resolveUrl("diagnostico/red/velocidad");
     return this.http.post<any>(url, payload, this.httpOptions);
+  }
+
+  // =========================================================================
+  // Módulo IBS Monitor AS400 (Telemetría, Control y CRUD ./rules_ibs/*)
+  // =========================================================================
+
+  /**
+   * Consulta si el monitor IBS está encendido o apagado en caliente
+   * Endpoint Go: GET /v1/api/ibs/estado
+   */
+  IBSEstado(): Observable<IBSEstadoResponse> {
+    const url = this._resolveUrl("ibs/estado");
+    return this.http.get<IBSEstadoResponse>(url, this.httpOptions);
+  }
+
+  /**
+   * Activa o desactiva el monitor IBS en caliente bajo demanda (con persistencia opcional de auto_start)
+   * Endpoint Go: POST /v1/api/ibs/estado
+   */
+  IBSToggle(activo?: boolean, persistir: boolean = false): Observable<IBSToggleResponse> {
+    const url = this._resolveUrl("ibs/estado");
+    const body: { activo?: boolean; persistir: boolean } = { persistir };
+    if (activo !== undefined) {
+      body.activo = activo;
+    }
+    return this.http.post<IBSToggleResponse>(url, body, this.httpOptions);
+  }
+
+  /**
+   * Snapshot JSON de todos los semáforos IBS
+   * Endpoint Go: GET /v1/api/ibs/health
+   */
+  IBSHealth(): Observable<IBSHealthSnapshot> {
+    const url = this._resolveUrl("ibs/health");
+    return this.http.get<IBSHealthSnapshot>(url, this.httpOptions);
+  }
+
+  /**
+   * URL del canal SSE en tiempo real para el NOC IBS
+   * Endpoint Go: GET /v1/api/ibs/stream
+   */
+  IBSStreamUrl(): string {
+    return this._resolveUrl("ibs/stream");
+  }
+
+  /**
+   * URL del panel NOC embebido servido por Sandra
+   * Endpoint Go: GET /v1/api/ibs/noc
+   */
+  IBSNocUrl(): string {
+    return this._resolveUrl("ibs/noc");
+  }
+
+  /**
+   * Reconoce y silencia la alerta sonora activa de un servicio IBS
+   * Endpoint Go: POST /v1/api/ibs/ack/{service}
+   */
+  IBSAck(service: string): Observable<any> {
+    const url = this._resolveUrl(`ibs/ack/${encodeURIComponent(service)}`);
+    return this.http.post<any>(url, {}, this.httpOptions);
+  }
+
+  /**
+   * Dispara una sonda inmediata L4/L7 bajo demanda para un servicio IBS
+   * Endpoint Go: POST /v1/api/ibs/probe/{service}
+   */
+  IBSProbe(service: string): Observable<IBSServiceHealth> {
+    const url = this._resolveUrl(`ibs/probe/${encodeURIComponent(service)}`);
+    return this.http.post<IBSServiceHealth>(url, {}, this.httpOptions);
+  }
+
+  /**
+   * Inicia el motor de monitoreo pasivo IBS 24/7 en caliente
+   * Endpoint Go: POST /v1/api/ibs/start
+   */
+  IBSStart(): Observable<IBSMutationResponse> {
+    const url = this._resolveUrl("ibs/start");
+    return this.http.post<IBSMutationResponse>(url, {}, this.httpOptions);
+  }
+
+  /**
+   * Detiene el motor de monitoreo pasivo IBS
+   * Endpoint Go: POST /v1/api/ibs/stop
+   */
+  IBSStop(): Observable<IBSMutationResponse> {
+    const url = this._resolveUrl("ibs/stop");
+    return this.http.post<IBSMutationResponse>(url, {}, this.httpOptions);
+  }
+
+  /**
+   * Recarga en caliente ./rules_ibs/*.json sin reiniciar Sandra
+   * Endpoint Go: POST /v1/api/ibs/reload
+   */
+  IBSReload(): Observable<IBSMutationResponse> {
+    const url = this._resolveUrl("ibs/reload");
+    return this.http.post<IBSMutationResponse>(url, {}, this.httpOptions);
+  }
+
+  /**
+   * Lista y filtra los archivos JSON de ./rules_ibs/
+   * Endpoint Go: GET /v1/api/ibs/rules?q=&muestra=
+   */
+  IBSRulesList(q?: string, muestra: number = 10): Observable<IBSRulesListResponse> {
+    const params: string[] = [];
+    if (q && q.trim()) params.push(`q=${encodeURIComponent(q.trim())}`);
+    if (muestra >= 0) params.push(`muestra=${muestra}`);
+    const query = params.length ? `?${params.join("&")}` : "";
+    const url = `${this._resolveUrl("ibs/rules")}${query}`;
+    return this.http.get<IBSRulesListResponse>(url, this.httpOptions);
+  }
+
+  /**
+   * Lee un archivo de ./rules_ibs/{archivo} con filtrado opcional
+   * Endpoint Go: GET /v1/api/ibs/rules/{archivo}
+   */
+  IBSRulesRead(
+    archivo: string,
+    q?: string,
+    tag?: string,
+    muestra?: number,
+  ): Observable<IBSRuleReadResponse> {
+    const params: string[] = [];
+    if (q && q.trim()) params.push(`q=${encodeURIComponent(q.trim())}`);
+    if (tag && tag.trim()) params.push(`tag=${encodeURIComponent(tag.trim())}`);
+    if (muestra && muestra > 0) params.push(`muestra=${muestra}`);
+    const query = params.length ? `?${params.join("&")}` : "";
+    const url = `${this._resolveUrl(`ibs/rules/${encodeURIComponent(archivo)}`)}${query}`;
+    return this.http.get<IBSRuleReadResponse>(url, this.httpOptions);
+  }
+
+  /**
+   * Edita o crea un archivo JSON en ./rules_ibs/{archivo} con recarga atómica en caliente
+   * Endpoint Go: PUT /v1/api/ibs/rules/{archivo}
+   */
+  IBSRulesEdit(
+    archivo: string,
+    payload: { contenido: string } | IBSConfig,
+  ): Observable<IBSMutationResponse> {
+    const url = this._resolveUrl(`ibs/rules/${encodeURIComponent(archivo)}`);
+    return this.http.put<IBSMutationResponse>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Elimina un archivo personalizado de ./rules_ibs/{archivo} (targets.json está protegido)
+   * Endpoint Go: DELETE /v1/api/ibs/rules/{archivo}
+   */
+  IBSRulesDeleteFile(archivo: string): Observable<IBSMutationResponse> {
+    const url = this._resolveUrl(`ibs/rules/${encodeURIComponent(archivo)}`);
+    return this.http.delete<IBSMutationResponse>(url, this.httpOptions);
+  }
+
+  /**
+   * Agrega o actualiza uno o varios targets IBS en caliente
+   * Endpoint Go: POST /v1/api/ibs/rules/{archivo}/targets
+   */
+  IBSRulesAddTarget(
+    archivo: string,
+    payload: { target?: IBSTargetConfig; targets?: IBSTargetConfig[] } | IBSTargetConfig,
+  ): Observable<IBSMutationResponse> {
+    const url = this._resolveUrl(`ibs/rules/${encodeURIComponent(archivo)}/targets`);
+    return this.http.post<IBSMutationResponse>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Elimina uno o varios targets IBS en caliente
+   * Endpoint Go: DELETE /v1/api/ibs/rules/{archivo}/targets
+   */
+  IBSRulesDeleteTarget(
+    archivo: string,
+    payload: { name?: string; names?: string[] },
+  ): Observable<IBSMutationResponse> {
+    const url = this._resolveUrl(`ibs/rules/${encodeURIComponent(archivo)}/targets`);
+    return this.http.delete<IBSMutationResponse>(url, {
+      ...this.httpOptions,
+      body: payload,
+    });
   }
 }

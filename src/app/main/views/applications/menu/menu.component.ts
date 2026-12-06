@@ -434,11 +434,18 @@ export class MenuComponent implements OnInit {
   }
 
   sanitizarIcono(icono: any, fallback: string = 'layers'): string {
-    if (!icono || typeof icono !== 'string') return fallback;
-    let clean = icono.trim().toLowerCase();
+    const raw =
+      typeof icono === 'string'
+        ? icono
+        : icono && typeof icono === 'object'
+          ? icono.label || icono.name || icono.id || ''
+          : '';
+    if (!raw || typeof raw !== 'string') return fallback;
+    let clean = raw.trim().toLowerCase();
     clean = clean.replace(/^(feather-|icon-|fa-|ti-)/, '');
     if (clean === 'edit') clean = 'edit-2';
-    if (!(Feather as any).icons || !(Feather as any).icons[clean]) {
+    const iconsMap = (Feather as any)?.icons || (Feather as any)?.default?.icons;
+    if (!iconsMap || !iconsMap[clean]) {
       return fallback;
     }
     return clean;

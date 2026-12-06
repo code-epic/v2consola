@@ -1701,3 +1701,97 @@
     transform: translateY(0);
   }
 }
+
+// -------------------------------------------------------------------------
+// Selector de Ícono Distintivo (ng-select + dropdown montado en body)
+// -------------------------------------------------------------------------
+.studio-icon-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+
+  .studio-icon-pill {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    &.pill-lavender {
+      background: #f2eefb;
+      color: #6e5fa8;
+      border: 1px solid #e1d8f4;
+    }
+
+    &.pill-mint {
+      background: #e8f5ed;
+      color: #2d8a5e;
+      border: 1px solid #c6e6d3;
+    }
+  }
+
+  .studio-icon-name {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #3f3858;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+}
+
+.fondo-modal .studio-icon-select.ng-select {
+  .ng-select-container {
+    min-height: 40px;
+    border-radius: 10px;
+    border: 1px solid #dcd5f2;
+    background: #ffffff;
+    transition: all 0.18s ease;
+
+    .ng-value-container {
+      padding-left: 0.5rem;
+    }
+  }
+
+  &.ng-select-focused .ng-select-container {
+    border-color: #6e5fa8;
+    box-shadow: 0 0 0 3px rgba(110, 95, 168, 0.14);
+  }
+}
+
+.ng-dropdown-panel.studio-icon-select {
+  z-index: 2050 !important;
+  background: #ffffff !important;
+  border: 1px solid #dcd5f2 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 14px 34px rgba(63, 56, 88, 0.16) !important;
+  margin-top: 4px !important;
+  overflow: hidden;
+
+  .ng-dropdown-panel-items {
+    max-height: 260px;
+    padding: 0.35rem;
+
+    .ng-option {
+      border-radius: 8px;
+      padding: 0.42rem 0.6rem !important;
+      margin-bottom: 2px;
+      background: transparent;
+      color: #3f3858;
+      transition: background 0.15s ease;
+
+      &.ng-option-marked {
+        background: #f4f2fb !important;
+      }
+
+      &.ng-option-selected {
+        background: #efeafc !important;
+
+        .studio-icon-name {
+          color: #4f4187;
+        }
+      }
+    }
+  }
+}

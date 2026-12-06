@@ -170,7 +170,7 @@
               [class.active]="activeSection === 'codigo'"
               (click)="setSection('codigo')">
               <span [data-feather]="'code'" [size]="15" class="mr-50"></span>
-              Código TypeScript / JS
+              Código Fuente
             </button>
           </div>
 
@@ -708,7 +708,7 @@
     }
 
     <!-- =================================================================== -->
-    <!-- SECCIÓN 4 (LAZY): FRAGMENTO DE CÓDIGO (TYPESCRIPT / ANGULAR)        -->
+    <!-- SECCIÓN 4 (LAZY): EJEMPLOS DE IMPLEMENTACIÓN MULTI-LENGUAJE         -->
     <!-- =================================================================== -->
     @if (activeSection === 'codigo') {
       <div class="api-section-card mb-2">
@@ -718,30 +718,68 @@
               <span [data-feather]="'code'" [size]="16"></span>
             </span>
             <div>
-              <h6 class="section-title mb-0">Ejemplo de Implementación (Angular / ApiService)</h6>
-              <small class="section-subtitle">Fragmento autogenerado con los parámetros actuales de {{ xAPI.funcion }}</small>
+              <h6 class="section-title mb-0">Ejemplos de Implementación & Consumo · {{ activeCodeLangOption.label }}</h6>
+              <small class="section-subtitle">{{ activeCodeLangOption.subtitle }} · Autogenerado desde IAPICore y el esquema de {{ xAPI.funcion || rutaURL }}</small>
             </div>
           </div>
-          <button type="button" class="btn-matte-copy" (click)="copyToClipboard(codeTypeJs)">
-            <span [data-feather]="'copy'" [size]="13"></span>
-            <span>Copiar Código</span>
-          </button>
+          <div class="d-flex align-items-center flex-wrap" style="gap: 0.45rem;">
+            <button type="button" class="btn-lab-tool" (click)="descargarCodigoEjemplo()" ngbTooltip="Descargar archivo {{ activeCodeFilename }}">
+              <span [data-feather]="'download'" [size]="13"></span>
+              <span>Descargar</span>
+            </button>
+            <button type="button" class="btn-matte-copy" (click)="copyToClipboard(codeTypeJs)">
+              <span [data-feather]="'copy'" [size]="13"></span>
+              <span>Copiar Código</span>
+            </button>
+          </div>
         </div>
+
         <div class="section-card-body">
-          <div class="dark-json-console">
+          <!-- Selector de Lenguajes (TS, PHP, Java, Go, Flutter) -->
+          <div class="code-lang-toolbar mb-125">
+            <div class="code-lang-pills" role="tablist" aria-label="Lenguaje de implementación">
+              @for (lang of codeLangOptions; track lang.id) {
+                <button type="button"
+                  class="code-lang-pill"
+                  [class.active]="selectedCodeLang === lang.id"
+                  (click)="setCodeLang(lang.id)">
+                  <span class="lang-badge" [ngClass]="'badge-' + lang.id">{{ lang.badge }}</span>
+                  <span class="lang-name">{{ lang.shortLabel }}</span>
+                </button>
+              }
+            </div>
+
+            <div class="code-contract-meta">
+              <span class="contract-method-pill">POST</span>
+              <span class="contract-url-text text-truncate" [title]="fullEndpointUrl">{{ fullEndpointUrl }}</span>
+              <span class="contract-auth-pill">
+                <span [data-feather]="'lock'" [size]="11"></span>
+                <span>Bearer JWT</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Consola de Código con Resaltado de Sintaxis -->
+          <div class="dark-json-console code-ide-shell">
             <div class="console-topbar">
               <div class="console-dots">
                 <span class="dot dot-red"></span>
                 <span class="dot dot-yellow"></span>
                 <span class="dot dot-green"></span>
               </div>
-              <span class="console-label">{{ xAPI.funcion || 'api' }}.service.ts</span>
+              <span class="console-label">{{ activeCodeFilename }}</span>
+              <span class="console-lang-tag">{{ activeCodeLangOption.badge }}</span>
             </div>
-            <textarea [formControl]="codeTypeJsCtrl"
-              class="form-control border-0 font-small-2"
-              rows="16"
-              style="font-family: 'Fira Code', 'JetBrains Mono', monospace; font-size: 0.8rem !important; background: transparent; color: #e2e8f0; padding: 1.25rem;"
-              readonly></textarea>
+            <div class="code-viewer-scroll">
+              <div class="code-viewer-lines">
+                @for (lineHtml of highlightedCodeLines; track $index) {
+                  <div class="code-line">
+                    <span class="code-ln">{{ $index + 1 }}</span>
+                    <span class="code-src" [innerHTML]="lineHtml"></span>
+                  </div>
+                }
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -887,22 +925,44 @@
           <li ngbNavItem>
             <a ngbNavLink class="nav-link-pastel small font-weight-bold d-flex align-items-center">
               <span [data-feather]="'code'" [size]="14" class="mr-50"></span>
-              FRAGMENTO DE CÓDIGO (JS)
+              EJEMPLOS DE CONSUMO
             </a>
             <ng-template ngbNavContent>
               <div class="card shadow-none border rounded-lg mt-1 overflow-hidden">
-                <div class="card-header bg-white p-50 border-bottom d-flex justify-content-between align-items-center">
-                  <h6 class="mb-0 font-weight-bolder small text-secondary">EJEMPLO DE IMPLEMENTACIÓN</h6>
-                  <button class="btn btn-sm btn-flat-secondary py-0 px-1 font-small-2"
-                    (click)="copyToClipboard(codeTypeJs)">
-                    COPIAR CÓDIGO
-                  </button>
+                <div class="card-header bg-white p-75 border-bottom d-flex justify-content-between align-items-center flex-wrap" style="gap: 0.5rem;">
+                  <div class="code-lang-pills code-lang-pills-compact">
+                    @for (lang of codeLangOptions; track lang.id) {
+                      <button type="button"
+                        class="code-lang-pill"
+                        [class.active]="selectedCodeLang === lang.id"
+                        (click)="setCodeLang(lang.id)">
+                        <span class="lang-badge" [ngClass]="'badge-' + lang.id">{{ lang.badge }}</span>
+                        <span class="lang-name">{{ lang.shortLabel }}</span>
+                      </button>
+                    }
+                  </div>
+                  <div class="d-flex align-items-center" style="gap: 0.4rem;">
+                    <button type="button" class="btn btn-sm btn-flat-secondary py-25 px-75 font-small-2"
+                      (click)="descargarCodigoEjemplo()">
+                      DESCARGAR
+                    </button>
+                    <button type="button" class="btn btn-sm btn-flat-primary py-25 px-75 font-small-2 font-weight-bold"
+                      (click)="copyToClipboard(codeTypeJs)">
+                      COPIAR CÓDIGO
+                    </button>
+                  </div>
                 </div>
                 <div class="card-body p-0">
-                  <textarea [formControl]="codeTypeJsCtrl" class="form-control border-0 font-small-2 bg-light-analysis"
-                    rows="15"
-                    style="font-family: 'JetBrains Mono', monospace; font-size: 0.75rem !important; color: #5e5873;"
-                    readonly></textarea>
+                  <div class="code-viewer-scroll code-viewer-modal">
+                    <div class="code-viewer-lines">
+                      @for (lineHtml of highlightedCodeLines; track $index) {
+                        <div class="code-line">
+                          <span class="code-ln">{{ $index + 1 }}</span>
+                          <span class="code-src" [innerHTML]="lineHtml"></span>
+                        </div>
+                      }
+                    </div>
+                  </div>
                 </div>
               </div>
             </ng-template>

@@ -95,9 +95,9 @@ export class RegisterApiComponent implements OnInit {
   };
 
   public xAPIDB: IAPI = {
-    puertohttp: 8012,
-    puertohttps: 2286,
-    tipo: "",
+    puertohttp: 80,
+    puertohttps: 443,
+    tipo: "CONSULTA",
     distribucion: 0,
     aplicacion: "",
     funcion: "",
@@ -177,10 +177,12 @@ export class RegisterApiComponent implements OnInit {
   ];
 
   public http = [
+    { id: 80, name: "80 (HTTP)" },
     { id: 8012, name: "8012" },
     { id: 8013, name: "8013" },
   ];
   public https = [
+    { id: 443, name: "443 (HTTPS)" },
     { id: 2286, name: "2286" },
     { id: 2385, name: "2385" },
   ];
@@ -191,12 +193,17 @@ export class RegisterApiComponent implements OnInit {
   ];
 
   public tipo = [
-    { id: "CODIGO", name: "GENERAR CODIGO" },
-    { id: "LOGICA", name: "LOGICA DE NEGOCIO" },
-    { id: "CONSULTA", name: "CONSULTA SLQ / NOSQL" },
-    { id: "INTERFAZ", name: "INTERFAZ" },
-    { id: "ARCHIVO", name: "ARCHIVO" },
+    { id: "CODIGO", name: "GENERAR CODIGO", hidden: true },
+    { id: "LOGICA", name: "LOGICA DE NEGOCIO", hidden: true },
+    { id: "CONSULTA", name: "CONSULTA SQL / NOSQL", hidden: false },
+    { id: "INTERFAZ", name: "INTERFAZ", hidden: true },
+    { id: "ARCHIVO", name: "ARCHIVO", hidden: true },
   ];
+
+  get tipoVisibles() {
+    const current = this.tipoCtrl?.value;
+    return this.tipo.filter((t) => !t.hidden || t.id === current);
+  }
 
   public lsttipodato = [
     { id: "boo", name: "LOGICO" },
@@ -360,9 +367,9 @@ export class RegisterApiComponent implements OnInit {
   ];
 
   // --- Reactive FormControls ---
-  puertohttpCtrl = new FormControl(8012, Validators.required);
-  puertohttpsCtrl = new FormControl(2286, Validators.required);
-  tipoCtrl = new FormControl("", Validators.required);
+  puertohttpCtrl = new FormControl(80, Validators.required);
+  puertohttpsCtrl = new FormControl(443, Validators.required);
+  tipoCtrl = new FormControl("CONSULTA", Validators.required);
   distribucionCtrl = new FormControl(0, Validators.required);
   aplicacionCtrl = new FormControl("", Validators.required);
   funcionCtrl = new FormControl("", Validators.required);
@@ -487,7 +494,11 @@ export class RegisterApiComponent implements OnInit {
         this.xAPIDB.driver = this.driversAPP as any;
         this.driverCtrl.setValue(this.driversAPP, { emitEvent: false });
       }
+      this.xAPIDB.tipo = "CONSULTA";
+      this.xAPIDB.puertohttp = 80;
+      this.xAPIDB.puertohttps = 443;
       this.syncFromModel(this.xAPIDB);
+      this.onTipo(this.xAPIDB.tipo);
       this.resolverAplicacion();
     }
     let funcion = this.rutaActiva.snapshot.url[3].path;
@@ -662,9 +673,23 @@ export class RegisterApiComponent implements OnInit {
   }
 
   syncFromModel(data: IAPI) {
-    this.puertohttpCtrl.setValue(data.puertohttp, { emitEvent: false });
-    this.puertohttpsCtrl.setValue(data.puertohttps, { emitEvent: false });
-    this.tipoCtrl.setValue(data.tipo, { emitEvent: false });
+    const pHttp =
+      data.puertohttp != null && (data.puertohttp as any) !== ""
+        ? Number(data.puertohttp)
+        : 80;
+    const pHttps =
+      data.puertohttps != null && (data.puertohttps as any) !== ""
+        ? Number(data.puertohttps)
+        : 443;
+    if (!isNaN(pHttp) && !this.http.some((p) => p.id === pHttp)) {
+      this.http = [...this.http, { id: pHttp, name: String(pHttp) }];
+    }
+    if (!isNaN(pHttps) && !this.https.some((p) => p.id === pHttps)) {
+      this.https = [...this.https, { id: pHttps, name: String(pHttps) }];
+    }
+    this.puertohttpCtrl.setValue(isNaN(pHttp) ? 80 : pHttp, { emitEvent: false });
+    this.puertohttpsCtrl.setValue(isNaN(pHttps) ? 443 : pHttps, { emitEvent: false });
+    this.tipoCtrl.setValue(data.tipo || "CONSULTA", { emitEvent: false });
     this.distribucionCtrl.setValue(data.distribucion, { emitEvent: false });
 
     // Normalizar aplicacion inicial asegurando compatibilidad con string u objeto y fallback a la URL

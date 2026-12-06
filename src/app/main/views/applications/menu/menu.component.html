@@ -912,17 +912,21 @@
         <h6 class="modal-section-title">Aspecto Visual y Vista Previa</h6>
         <div class="form-group">
           <label class="studio-field-label">Ícono Distintivo</label>
-          <ng-select class="studio-ng-select" [items]="iconosSugeridos" [(ngModel)]="tempMenu.icono" placeholder="Seleccionar ícono..." [addTag]="true" appendTo="body">
+          <ng-select class="studio-ng-select studio-icon-select" [items]="iconosSugeridos" [(ngModel)]="tempMenu.icono" placeholder="Seleccionar ícono..." [addTag]="true" appendTo="body">
             <ng-template ng-label-tmp let-item="item">
-              <div class="d-flex align-items-center">
-                <span [data-feather]="sanitizarIcono(item, 'layers')" [size]="15" [inner]="true" class="mr-1 text-primary"></span>
-                <span>{{ item }}</span>
+              <div class="studio-icon-option studio-icon-selected">
+                <span class="studio-icon-pill pill-lavender">
+                  <span [data-feather]="sanitizarIcono(item, 'layers')" [size]="14" [inner]="true"></span>
+                </span>
+                <span class="studio-icon-name">{{ item }}</span>
               </div>
             </ng-template>
             <ng-template ng-option-tmp let-item="item">
-              <div class="d-flex align-items-center py-25">
-                <span [data-feather]="sanitizarIcono(item, 'layers')" [size]="15" [inner]="true" class="mr-1 text-primary"></span>
-                <span>{{ item }}</span>
+              <div class="studio-icon-option">
+                <span class="studio-icon-pill pill-lavender">
+                  <span [data-feather]="sanitizarIcono(item, 'layers')" [size]="14" [inner]="true"></span>
+                </span>
+                <span class="studio-icon-name">{{ item }}</span>
               </div>
             </ng-template>
           </ng-select>
@@ -1017,17 +1021,21 @@
         <h6 class="modal-section-title">Aspecto Visual del SubMenú</h6>
         <div class="form-group">
           <label class="studio-field-label">Ícono Distintivo</label>
-          <ng-select class="studio-ng-select" [items]="iconosSugeridos" [(ngModel)]="tempSubMenu.icono" placeholder="Seleccionar ícono..." [addTag]="true" appendTo="body">
+          <ng-select class="studio-ng-select studio-icon-select" [items]="iconosSugeridos" [(ngModel)]="tempSubMenu.icono" placeholder="Seleccionar ícono..." [addTag]="true" appendTo="body">
             <ng-template ng-label-tmp let-item="item">
-              <div class="d-flex align-items-center">
-                <span [data-feather]="sanitizarIcono(item, 'layout')" [size]="15" [inner]="true" class="mr-1 text-success"></span>
-                <span>{{ item }}</span>
+              <div class="studio-icon-option studio-icon-selected">
+                <span class="studio-icon-pill pill-mint">
+                  <span [data-feather]="sanitizarIcono(item, 'layout')" [size]="14" [inner]="true"></span>
+                </span>
+                <span class="studio-icon-name">{{ item }}</span>
               </div>
             </ng-template>
             <ng-template ng-option-tmp let-item="item">
-              <div class="d-flex align-items-center py-25">
-                <span [data-feather]="sanitizarIcono(item, 'layout')" [size]="15" [inner]="true" class="mr-1 text-success"></span>
-                <span>{{ item }}</span>
+              <div class="studio-icon-option">
+                <span class="studio-icon-pill pill-mint">
+                  <span [data-feather]="sanitizarIcono(item, 'layout')" [size]="14" [inner]="true"></span>
+                </span>
+                <span class="studio-icon-name">{{ item }}</span>
               </div>
             </ng-template>
           </ng-select>

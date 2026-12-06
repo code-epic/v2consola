@@ -1323,9 +1323,23 @@ $slate-light: #94a3b8;
   color: #3f3858;
 
   .btn-monitor-close {
-    width: 30px;
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
     padding: 0 !important;
-    justify-content: center;
+    border-radius: 50% !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 0.85rem !important;
+    line-height: 1 !important;
+    transition: all 0.16s ease;
+
+    &:hover {
+      background: #fdf1f4 !important;
+      border-color: #f3cdd6 !important;
+      color: #c4546b !important;
+    }
   }
 
   .conn-table-shell {

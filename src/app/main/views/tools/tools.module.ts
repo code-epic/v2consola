@@ -52,6 +52,12 @@ const routes: Routes = [
     canActivate: [AuthGuardGuard],
   },
   {
+    path: 'tools/ibs-monitor',
+    loadComponent: () =>
+      import('./ibs-monitor/ibs-monitor.component').then((m) => m.IbsMonitorComponent),
+    canActivate: [AuthGuardGuard],
+  },
+  {
     path: 'tools/applications/register-api/:id/:ruta',
     loadComponent: () =>
       import('./api/register-api/register-api.component').then((m) => m.RegisterApiComponent),

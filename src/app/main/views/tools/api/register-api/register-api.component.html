@@ -251,7 +251,8 @@
                         <div class="input-group-prepend">
                           <span class="input-group-text"><span [data-feather]="'grid'" [size]="16"></span></span>
                         </div>
-                        <ng-select [items]="tipo" [formControl]="tipoCtrl"
+                        <ng-select [items]="tipoVisibles" [formControl]="tipoCtrl"
+                          [clearable]="false"
                           [class.error]="accountDetailsForm.submitted && tipoCtrl.invalid" id="tipo"
                           name="tipo" bindLabel="name" bindValue="id" placeholder="Seleccione Tipo"></ng-select>
                       </div>
@@ -307,8 +308,9 @@
                           <span class="input-group-text"><span [data-feather]="'globe'" [size]="16"></span></span>
                         </div>
                         <ng-select [items]="http" [formControl]="puertohttpCtrl"
+                          [clearable]="false"
                           [class.error]="accountDetailsForm.submitted && puertohttpCtrl.invalid" id="http" name="http" bindLabel="name"
-                          bindId="id" bindValue="name" placeholder="Puerto HTTP">
+                          bindValue="id" placeholder="Puerto HTTP">
                         </ng-select>
                       </div>
                       @if (accountDetailsForm.submitted && puertohttpCtrl.invalid) {
@@ -327,8 +329,9 @@
                           <span class="input-group-text"><span [data-feather]="'lock'" [size]="16"></span></span>
                         </div>
                         <ng-select [items]="https" [formControl]="puertohttpsCtrl"
+                          [clearable]="false"
                           [class.error]="accountDetailsForm.submitted && puertohttpsCtrl.invalid" id="https" name="https" bindLabel="name"
-                          bindId="id" bindValue="name" placeholder="Puerto HTTPS">
+                          bindValue="id" placeholder="Puerto HTTPS">
                         </ng-select>
                       </div>
                       @if (accountDetailsForm.submitted && puertohttpsCtrl.invalid) {
@@ -1052,28 +1055,39 @@
     </section>
     <!--/ Horizontal Wizard -->
 
-    <!-- Resumen Inferior Unificado (Dry Matte Pastel) -->
-    <div class="tools-summary-footer mt-1">
+    <!-- Resumen Inferior Unificado (Sandra Pastel Matte) -->
+    <div class="tools-summary-footer mt-125">
       <div class="summary-left">
         <span class="summary-title">
-          <span [data-feather]="'sliders'" [size]="14"></span>
-          Resumen de Configuración:
+          <span class="summary-icon-badge">
+            <span [data-feather]="'sliders'" [size]="14"></span>
+          </span>
+          <span>Resumen de Configuración</span>
         </span>
         <span class="summary-pill">
-          Función: <strong>{{ funcionCtrl.value || (rutaURL !== 'Registrar' ? rutaURL : 'Nueva API') }}</strong>
+          <span class="pill-key">Función</span>
+          <strong>{{ funcionCtrl.value || (rutaURL !== 'Registrar' ? rutaURL : 'Nueva API') }}</strong>
+        </span>
+        <span class="summary-pill pill-driver">
+          <span class="pill-key">Driver</span>
+          <strong>{{ driverCtrl.value || driversAPP || 'N/A' }}</strong>
         </span>
         <span class="summary-pill">
-          Driver: <strong>{{ driverCtrl.value || driversAPP || 'N/A' }}</strong>
+          <span class="pill-key">Puertos</span>
+          <strong>{{ puertohttpCtrl.value || 80 }} / {{ puertohttpsCtrl.value || 443 }}</strong>
         </span>
         <span class="summary-pill">
-          Entorno: <strong>{{ (entornoCtrl.value || 'desarrollo') | uppercase }}</strong>
+          <span class="pill-key">Entorno</span>
+          <strong>{{ (entornoCtrl.value || 'desarrollo') | uppercase }}</strong>
         </span>
-        <span class="summary-pill">
-          Estado: <strong>{{ estatusCtrl.value ? 'Activa' : 'Inactiva' }}</strong>
+        <span class="summary-pill" [ngClass]="estatusCtrl.value ? 'pill-status-active' : 'pill-status-inactive'">
+          <span class="status-dot"></span>
+          <strong>{{ estatusCtrl.value ? 'Activa' : 'Inactiva' }}</strong>
         </span>
       </div>
       <div class="summary-right">
-        <span>Versión objetivo: <strong>v{{ versionCtrl.value || '0.0.1' }}</strong></span>
+        <span class="version-label">Versión objetivo</span>
+        <span class="version-pill">v{{ versionCtrl.value || '0.0.1' }}</span>
       </div>
     </div>
 

@@ -120,6 +120,11 @@ ngb-modal-window {
   z-index: 1055 !important;
 }
 
+// Asegurar que los dropdowns de ng-select con appendTo="body" siempre aparezcan sobre modales
+.ng-dropdown-panel {
+  z-index: 2050 !important;
+}
+
 
 /* /src/styles.scss */
 
