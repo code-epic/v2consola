@@ -14,13 +14,26 @@
     </div>
     @if (contentHeader.actionButton) {
       <div class="content-header-right text-md-right col-md-3 col-12 d-md-block d-none">
-        <div class="form-group breadcrum-right">
+        <div class="form-group breadcrum-right d-inline-flex align-items-center" style="gap: 0.45rem;">
+          <button
+            type="button"
+            class="btn-icon btn btn-outline-primary btn-round btn-sm"
+            (click)="abrirGuiaGlobal($event)"
+            ngbTooltip="Guía Interactiva de este módulo"
+            placement="left"
+            container="body"
+            aria-label="Abrir guía interactiva del módulo">
+            <span [data-feather]="'help-circle'"></span>
+          </button>
           <div ngbDropdown>
             <button ngbDropdownToggle id="dropdownSettings" class="btn-icon btn btn-primary btn-round btn-sm"
               type="button" rippleEffect>
               <span [data-feather]="'grid'"></span>
             </button>
             <div ngbDropdownMenu aria-labelledby="dropdownSettings">
+              <a ngbDropdownItem (click)="abrirGuiaGlobal($event)"><span [data-feather]="'book-open'"
+              [class]="'mr-50'"></span> Guía Interactiva</a>
+              <div class="dropdown-divider"></div>
               <a ngbDropdownItem [routerLink]="['/networks/communications']"><span [data-feather]="'server'"
               [class]="'mr-50'"></span> Servidores</a>
               <a ngbDropdownItem [routerLink]="['/networks/connections']"><span [data-feather]="'hard-drive'"

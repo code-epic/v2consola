@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ApiService } from '@services/apicore/api.service';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
+import { SandraPrivilegeDirective } from '@core/directives/sandra-privilege.directive';
 import * as feather from 'feather-icons';
 
 export interface Client {
@@ -30,7 +31,7 @@ export interface NetworkMessage {
     styleUrls: ['./monitoreo.component.scss'],
     encapsulation: ViewEncapsulation.None,
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, ContentHeaderComponent]
+    imports: [CommonModule, ReactiveFormsModule, ContentHeaderComponent, SandraPrivilegeDirective]
 })
 export class MonitoreoComponent implements OnInit, AfterViewInit {
 

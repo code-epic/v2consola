@@ -21,6 +21,7 @@
               <span class="mode-pill" [class.pill-mint]="!usuarioSave" [class.pill-lavender]="usuarioSave">
                 {{ usuarioSave ? 'Edición y Perfiles' : 'Nuevo Registro' }}
               </span>
+              <app-help-dot module="users-security" topic="identity" tooltip="Guía interactiva: identidad, Directorio Activo, Roles RBAC y vigencia"></app-help-dot>
             </div>
             <p class="hero-subtitle mb-0">
               {{ usuarioSave ? 'Actualiza datos de acceso, vigencia, trazabilidad y perfiles de aplicación asignados' : 'Completa credenciales, identidad y gobernanza de sesión para crear una nueva cuenta' }}
@@ -449,7 +450,7 @@
                     <i class="fa fa-times"></i>
                     <span>Cancelar</span>
                   </button>
-                  <button type="button" class="btn-ue btn-ue-primary" [disabled]="!validateUserForm()"
+                  <button *sandraPriv="'registrar_usuario'; route: 'security/user'; defaultAllow: true" type="button" class="btn-ue btn-ue-primary" [disabled]="!validateUserForm()"
                     (click)="registrarUsuario()">
                     <i class="fa fa-user-plus"></i>
                     <span>Registrar Usuario</span>

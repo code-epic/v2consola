@@ -14,7 +14,10 @@
           <i class="fa fa-shield"></i>
         </div>
         <div class="tab-copy">
-          <span class="tab-title">Monitor &amp; Explorador Forense</span>
+          <span class="tab-title d-inline-flex align-items-center" style="gap: 0.35rem;">
+            <span>Monitor &amp; Explorador Forense</span>
+            <app-help-dot module="security-waf" topic="waf-rules" size="sm" tooltip="Guía interactiva: ejemplos de reglas WAF, CORS Whitelist y CSP"></app-help-dot>
+          </span>
           <span class="tab-subtitle">Reglas WAF, CORS Whitelist y Cartilla CSP en caliente</span>
         </div>
         <span class="tab-badge-live">WAF Live</span>
@@ -29,16 +32,42 @@
           <i class="fa fa-sliders"></i>
         </div>
         <div class="tab-copy">
-          <span class="tab-title">Políticas por Aplicación</span>
+          <span class="tab-title d-inline-flex align-items-center" style="gap: 0.35rem;">
+            <span>Políticas por Aplicación</span>
+            <app-help-dot module="security-waf" topic="app-policies" size="sm" tooltip="Guía interactiva: sesión, cifrado SHA256, endpoints y trazabilidad"></app-help-dot>
+          </span>
           <span class="tab-subtitle">Sesión, Cifrado, Endpoints, Trazabilidad y Cauciones</span>
         </div>
         <span class="tab-badge-count">{{ lstAplicaciones.length }} apps</span>
+      </button>
+
+      <button
+        type="button"
+        class="adaptive-menu-tab"
+        [class.active]="seccionActiva === 'ini'"
+        (click)="cambiarSeccion('ini')">
+        <div class="tab-icon-orb tab-orb-ini">
+          <i class="fa fa-file-code-o"></i>
+        </div>
+        <div class="tab-copy">
+          <span class="tab-title d-inline-flex align-items-center" style="gap: 0.35rem;">
+            <span>Configuración sandra.ini</span>
+            <app-help-dot module="security-waf" topic="sandra-ini" size="sm" tooltip="Guía interactiva: CRUD sandra.ini, Hot-Reload y secretos"></app-help-dot>
+          </span>
+          <span class="tab-subtitle">Edición atómica, claves secretas y recarga en caliente</span>
+        </div>
+        <span class="tab-badge-live">INI Live</span>
       </button>
     </nav>
 
     <!-- SECCIÓN 1: MONITOR & EXPLORADOR FORENSE (WAF / CORS / CSP) -->
     @if (seccionActiva === 'forensic') {
       <app-forensic-explorer></app-forensic-explorer>
+    }
+
+    <!-- SECCIÓN 3: CONFIGURACIÓN MAESTRA sandra.ini (CRUD + HOT-RELOAD) -->
+    @if (seccionActiva === 'ini') {
+      <app-ini-config></app-ini-config>
     }
 
     <!-- ===================================================================== -->
@@ -55,7 +84,10 @@
               </div>
               <div>
                 <div class="hero-title-line">
-                  <h4 class="hero-title mb-0">Centro de Políticas por Aplicación</h4>
+                  <h4 class="hero-title mb-0 d-inline-flex align-items-center" style="gap: 0.45rem;">
+                    <span>Centro de Políticas por Aplicación</span>
+                    <app-help-dot module="security-waf" topic="app-policies" size="sm" tooltip="Guía detallada de los 4 pasos de políticas por aplicación"></app-help-dot>
+                  </h4>
                   @if (aplicacionSeleccionada && configuracion) {
                     <span class="app-id-badge">
                       ID: <code>{{ aplicacionSeleccionada.id }}</code>
@@ -86,7 +118,7 @@
               </button>
 
               @if (aplicacionSeleccionada && configuracion && !isLoadingConfig) {
-                <button
+                <button *sandraPriv="'guardar_reglas'; route: 'security/rules'; defaultAllow: true"
                   type="button"
                   class="btn-sandra btn-sandra-primary"
                   (click)="guardarConfiguracion()"

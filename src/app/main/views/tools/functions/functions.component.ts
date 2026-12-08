@@ -843,6 +843,29 @@ export class FunctionsComponent implements OnInit, OnDestroy {
     )
   }
 
+  public previewFunction: any = null;
+
+  ModalPreview(modal: any, data: any): void {
+    this.previewFunction = data;
+    this.modalService.open(modal, {
+      centered: true,
+      size: 'lg',
+      keyboard: true,
+      windowClass: 'fondo-modal modal-pastel-card modal-fnx-preview',
+    });
+  }
+
+  copiarCodigoPreview(): void {
+    const code = this.previewFunction?.codigo || '';
+    if (!code) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Esta función no tiene código fuente registrado', 2200);
+      return;
+    }
+    navigator.clipboard.writeText(code).then(() => {
+      this.utilservice.AlertMini('top-end', 'success', 'Código copiado al portapapeles', 2000);
+    });
+  }
+
   ModalEdit(modal, data) {
     this.existe = true;
     this.isEditModalMode = true;

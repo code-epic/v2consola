@@ -32,7 +32,7 @@
           </div>
 
           <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
-            <button
+            <button *sandraPriv="'analisis_vivo'; route: 'networks/connections'"
               type="button"
               class="btn btn-sm db-monitor-btn"
               [class.active-live]="autoRefreshEnabled"
@@ -42,7 +42,7 @@
               <span>{{ autoRefreshEnabled ? 'Pausar Vivo' : 'En Vivo' }}</span>
             </button>
 
-            <button
+            <button *sandraPriv="'telemetria_vivo'; route: 'networks/connections'"
               type="button"
               class="btn btn-sm db-monitor-btn"
               (click)="ejecutarMonitoreoRapido(true, false)"
@@ -52,7 +52,7 @@
               <span>Medir Latencia</span>
             </button>
 
-            <button
+            <button *sandraPriv="'telemetria_profunda'; route: 'networks/connections'"
               type="button"
               class="btn btn-sm db-monitor-btn btn-monitor-primary"
               (click)="ejecutarMonitoreoRapido(true, true)"
@@ -207,17 +207,17 @@
           </div>
 
           <div class="dir-actions-group">
-            <button type="button" class="btn-conn" [ngClass]="autoRefreshEnabled ? 'btn-conn-mint' : 'btn-conn-soft'"
+            <button *sandraPriv="'analisis_vivo'; route: 'networks/connections'" type="button" class="btn-conn" [ngClass]="autoRefreshEnabled ? 'btn-conn-mint' : 'btn-conn-soft'"
               (click)="toggleAutoRefresh()" title="Activar o pausar monitoreo en vivo">
               <i class="fa" [ngClass]="autoRefreshEnabled ? 'fa-pause-circle' : 'fa-play-circle'"></i>
               <span>{{ autoRefreshEnabled ? 'Vivo ON' : 'En Vivo' }}</span>
             </button>
-            <button type="button" class="btn-conn btn-conn-soft"
+            <button *sandraPriv="'telemetria_vivo'; route: 'networks/connections'" type="button" class="btn-conn btn-conn-soft"
               (click)="ejecutarMonitoreoRapido(true, false)" [disabled]="sandraMonitor.scanning" title="Medir latencia Ping en paralelo">
               <i class="fa fa-bolt"></i>
               <span>Latencia</span>
             </button>
-            <button type="button" class="btn-conn btn-conn-lavender"
+            <button *sandraPriv="'telemetria_profunda'; route: 'networks/connections'" type="button" class="btn-conn btn-conn-lavender"
               (click)="ejecutarMonitoreoRapido(true, true)" [disabled]="sandraMonitor.scanning" title="Abrir monitor Sandra con telemetría profunda">
               <i class="fa fa-heartbeat"></i>
               <span>Telemetría</span>
@@ -226,7 +226,7 @@
               (click)="CargarListaConexiones(false, false)" [disabled]="isLoading" title="Recargar catálogo">
               <i class="fa fa-refresh" [class.fa-spin]="isLoading"></i>
             </button>
-            <button type="button" class="btn-conn btn-conn-primary" (click)="ModalAdd(ModalConnectionForm)">
+            <button *sandraPriv="'registrar_conexiones'; route: 'networks/connections'" type="button" class="btn-conn btn-conn-primary" (click)="ModalAdd(ModalConnectionForm)">
               <i class="fa fa-plus"></i>
               <span>Agregar Conexión</span>
             </button>
@@ -257,6 +257,7 @@
             <div class="filter-item">
               <label class="conn-field-label"><i class="fa fa-filter"></i> Motor / Driver</label>
               <ng-select [items]="drivers"
+                groupBy="categoria"
                 bindLabel="nombre"
                 bindValue="id"
                 placeholder="Todos los motores"
@@ -320,6 +321,12 @@
                       {{ row.id || (row.driver | uppercase) }}
                     </span>
                     <span class="badge-driver-mini">{{ (row.driver || 'DB') | uppercase }}</span>
+                    @if (getDriverMeta(row.driver); as dm) {
+                      <span class="badge-engine-mini">{{ dm.engineTag }}</span>
+                    }
+                    @if (row.surl) {
+                      <span class="badge-dsn-mini" [title]="'DSN extra: ' + row.surl">DSN+</span>
+                    }
                   </div>
                   <span class="text-muted font-small-1 text-truncate">
                     &#64;{{ row.basedatos || row.url || 'N/D' }}
@@ -439,27 +446,38 @@
               </div>
             </ng-template>
             <ng-template ngx-datatable-cell-template let-row="row">
-              <div class="conn-row-actions">
-                <button type="button"
-                  class="conn-icon-btn btn-live"
-                  (click)="ModalLiveMonitor(ModalLiveTelemetry, row)"
-                  title="Monitor en vivo y sesiones del motor">
-                  <i class="fa fa-heartbeat"></i>
-                </button>
-
-                <button type="button"
-                  class="conn-icon-btn btn-edit"
-                  (click)="ModalEdit(ModalConnectionForm, row)"
-                  title="Editar conexión">
-                  <i class="fa fa-pencil"></i>
-                </button>
-
-                <button type="button"
-                  class="conn-icon-btn btn-term"
-                  (click)="ModalEscaneo(ModalEscaneoNmap, row)"
-                  title="Diagnóstico TCP / Nmap">
-                  <i class="fa fa-terminal"></i>
-                </button>
+              <div class="conn-row-actions justify-content-center">
+                <div ngbDropdown container="body" placement="bottom-end" class="conn-dots-dropdown">
+                  <button
+                    type="button"
+                    ngbDropdownToggle
+                    class="conn-dots-btn"
+                    title="Acciones de conexión"
+                    aria-label="Acciones de conexión">
+                    <i class="fa fa-ellipsis-v"></i>
+                  </button>
+                  <div ngbDropdownMenu class="conn-actions-menu">
+                    <button *sandraPriv="'telemetria_vivo'; route: 'networks/connections'" type="button" ngbDropdownItem (click)="ModalLiveMonitor(ModalLiveTelemetry, row)">
+                      <i class="fa fa-heartbeat item-ico ico-live"></i>
+                      <span>Monitor en Vivo</span>
+                    </button>
+                    @if (supportsHotPool(row.driver)) {
+                      <button *sandraPriv="['actualizar_conexion', 'registrar_conexiones']; route: 'networks/connections'" type="button" ngbDropdownItem (click)="abrirModalConectarCredenciales(ModalHotConnectCreds, row)">
+                        <i class="fa fa-plug item-ico ico-plug"></i>
+                        <span>Establecer en Caliente…</span>
+                      </button>
+                    }
+                    <button type="button" ngbDropdownItem (click)="ModalEscaneo(ModalEscaneoNmap, row)">
+                      <i class="fa fa-terminal item-ico ico-term"></i>
+                      <span>Diagnóstico TCP / Nmap</span>
+                    </button>
+                    <div *sandraPriv="'actualizar_conexion'; route: 'networks/connections'" class="dropdown-divider"></div>
+                    <button *sandraPriv="'actualizar_conexion'; route: 'networks/connections'" type="button" ngbDropdownItem (click)="ModalEdit(ModalConnectionForm, row)">
+                      <i class="fa fa-pencil item-ico ico-edit"></i>
+                      <span>Editar Conexión</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </ng-template>
           </ngx-datatable-column>
@@ -483,6 +501,7 @@
           <div class="pag-center-controls">
             <ngb-pagination
               [(page)]="pageActual"
+              (pageChange)="onPageChange($event)"
               [pageSize]="pageSize"
               [collectionSize]="rowData.length"
               [maxSize]="5"
@@ -696,7 +715,7 @@
 </ng-template>
 
 <!-- ========================================================================= -->
-<!-- MODAL UNIFICADO: REGISTRAR / ACTUALIZAR CONEXIÓN CON VALIDACIÓN ESTRICTA  -->
+<!-- MODAL UNIFICADO MODERNIZADO: REGISTRAR / ACTUALIZAR CONEXIÓN PURE-GO      -->
 <!-- ========================================================================= -->
 <ng-template #ModalConnectionForm let-modal>
   <div class="modal-header modal-header-pastel">
@@ -705,205 +724,320 @@
         <span [data-feather]="isEditMode ? 'edit' : 'link-2'" [size]="18"></span>
       </div>
       <div>
-        <h5 class="modal-title mb-0">{{ isEditMode ? 'Actualizar Conexión' : 'Registrar Nueva Conexión' }}</h5>
-        <small class="text-muted">Los campos marcados con <span class="text-danger">*</span> son obligatorios</small>
+        <div class="d-flex align-items-center" style="gap: 0.4rem;">
+          <h5 class="modal-title mb-0">{{ isEditMode ? 'Actualizar Conexión' : 'Registrar Nueva Conexión' }}</h5>
+          @if (activeDriverMeta; as adm) {
+            <span class="badge-engine-mini">{{ adm.engineTag }} · :{{ adm.defaultPort }}</span>
+          }
+          <app-help-dot module="networks" topic="drivers" size="sm" tooltip="Guía de drivers Pure-Go, puertos y parámetros DSN"></app-help-dot>
+        </div>
+        <small class="text-muted">Motores Pure Go sin ODBC · Los campos con <span class="text-danger">*</span> son obligatorios</small>
       </div>
     </div>
-    <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Cerrar">
-      &times;
-    </button>
+    <div class="d-flex align-items-center" style="gap: 0.45rem;">
+      <span class="conn-esc-kbd">ESC</span>
+      <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Cerrar">
+        &times;
+      </button>
+    </div>
   </div>
 
-  <form class="auth-login-form" [formGroup]="loginForm" (ngSubmit)="SubmitConexion()" novalidate>
-    <div class="modal-body p-2" tabindex="0" ngbAutofocus>
-      <!-- Feedback interactivo de prueba de conexión -->
-      @if (isTestingConnection) {
+  <form class="auth-login-form"
+    [formGroup]="loginForm"
+    [sandraFormPriv]="isEditMode ? 'actualizar_conexion' : 'registrar_conexiones'"
+    [sandraFormGroup]="loginForm"
+    [sandraFormRoute]="'networks/connections'"
+    (ngSubmit)="SubmitConexion()" novalidate>
+    <div class="modal-body conn-modern-modal-body" tabindex="0" ngbAutofocus>
+      <!-- Feedback interactivo de Evaluación (PingContext) / Establecer Pool -->
+      @if (isTestingConnection || isEstablishingConnection) {
         <div class="test-conn-banner testing mb-2">
           <span class="spinner-border spinner-border-sm text-primary"></span>
-          <span>Sandra está verificando la conectividad con el motor de base de datos...</span>
+          <span>
+            {{ isEstablishingConnection ? 'Estableciendo pool dinámico en memoria de Sandra...' : 'Ejecutando PingContext acotado contra el motor...' }}
+          </span>
         </div>
       } @else if (testConnectionFeedback) {
         <div class="test-conn-banner mb-2" [class.ok]="testConnectionFeedback.ok" [class.fail]="!testConnectionFeedback.ok">
           <span [data-feather]="testConnectionFeedback.ok ? 'check-circle' : 'alert-triangle'" [size]="15"></span>
-          <span>{{ testConnectionFeedback.msg }}</span>
+          <span class="flex-grow-1">{{ testConnectionFeedback.msg }}</span>
+          @if (testConnectionFeedback.latenciaMs !== null && testConnectionFeedback.latenciaMs !== undefined) {
+            <span class="test-metric-pill">⚡ {{ testConnectionFeedback.latenciaMs }} ms</span>
+          }
+          @if (testConnectionFeedback.tipoMotor) {
+            <span class="test-metric-pill">{{ testConnectionFeedback.tipoMotor | uppercase }}</span>
+          }
+          @if (testConnectionFeedback.hotSwapped) {
+            <span class="test-metric-pill">{{ testConnectionFeedback.reemplazada ? '🔄 Swap Atómico' : '✨ Pool Nuevo' }}</span>
+          } @else if (testConnectionFeedback.origen) {
+            <span class="test-metric-pill">{{ testConnectionFeedback.origen }}</span>
+          }
         </div>
       }
 
-      <div class="row g-2">
-        <!-- Hostname -->
-        <div class="col-md-6 col-12 form-group">
-          <label class="form-label-formal">Servidor (Host) <span class="text-danger ml-25">*</span></label>
-          <ng-select [items]="hosts" formControlName="host" bindLabel="descripcion"
-            placeholder="Seleccione un servidor" bindValue="host" class="custom-select-formal"
-            [ngClass]="{ 'ng-select-invalid': isFieldInvalid('host') }">
-          </ng-select>
-          @if (isFieldInvalid('host')) {
-            <div class="invalid-feedback d-block">{{ getFieldError('host') }}</div>
-          }
+      <!-- SECCIÓN 1: MOTOR, SERVIDOR E IDENTIDAD -->
+      <div class="conn-form-section">
+        <div class="conn-sec-head">
+          <span class="sec-dot"></span>
+          <span>1. Motor, Servidor e Identidad</span>
         </div>
-
-        <!-- Driver -->
-        <div class="col-md-6 col-12 form-group">
-          <label class="form-label-formal">Motor / Driver <span class="text-danger ml-25">*</span></label>
-          <ng-select [items]="drivers" formControlName="driver" bindLabel="nombre"
-            placeholder="Seleccione un motor" bindValue="id" class="custom-select-formal"
-            [ngClass]="{ 'ng-select-invalid': isFieldInvalid('driver') }">
-          </ng-select>
-          @if (isFieldInvalid('driver')) {
-            <div class="invalid-feedback d-block">{{ getFieldError('driver') }}</div>
-          }
-        </div>
-
-        <!-- Base de Datos (condicional) -->
-        @if (showBaseDatos) {
+        <div class="row g-2">
           <div class="col-md-6 col-12 form-group">
-            <label class="form-label-formal">{{ lbd }} <span class="text-danger ml-25">*</span></label>
-            <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('basedatos')">
+            <label class="form-label-formal">Motor / Driver <span class="text-danger ml-25">*</span></label>
+            <div class="conn-select-with-icon" [class.is-invalid]="isFieldInvalid('driver')">
+              <span class="select-ico-prefix"><span [data-feather]="'cpu'" [size]="14"></span></span>
+              <ng-select [items]="drivers" groupBy="categoria" formControlName="driver" bindLabel="nombre"
+                placeholder="Seleccione un motor..." bindValue="id" class="custom-select-formal"
+                [ngClass]="{ 'ng-select-invalid': isFieldInvalid('driver') }">
+                <ng-template ng-label-tmp let-item="item">
+                  <div class="d-inline-flex align-items-center" style="gap: 0.45rem;">
+                    <span class="drv-opt-dot" [ngClass]="'drv-' + canonicalizeDriverId(item.id)"></span>
+                    <strong>{{ item.nombre }}</strong>
+                    @if (item.defaultPort) {
+                      <small class="text-muted">:{{ item.defaultPort }}</small>
+                    }
+                  </div>
+                </ng-template>
+                <ng-template ng-option-tmp let-item="item">
+                  <div class="d-flex align-items-center justify-content-between">
+                    <div class="d-inline-flex align-items-center" style="gap: 0.45rem;">
+                      <span class="drv-opt-dot" [ngClass]="'drv-' + canonicalizeDriverId(item.id)"></span>
+                      <strong>{{ item.nombre }}</strong>
+                    </div>
+                    <span class="badge-engine-mini">{{ item.engineTag || item.id }}@if (item.defaultPort) { :{{ item.defaultPort }} }</span>
+                  </div>
+                </ng-template>
+              </ng-select>
+            </div>
+            @if (isFieldInvalid('driver')) {
+              <div class="invalid-feedback d-block">{{ getFieldError('driver') }}</div>
+            }
+          </div>
+
+          <div class="col-md-6 col-12 form-group">
+            <label class="form-label-formal">Servidor (Host) <span class="text-danger ml-25">*</span></label>
+            <div class="conn-select-with-icon" [class.is-invalid]="isFieldInvalid('host')">
+              <span class="select-ico-prefix"><span [data-feather]="'server'" [size]="14"></span></span>
+              <ng-select [items]="hosts" formControlName="host" bindLabel="descripcion"
+                placeholder="Seleccione un servidor" bindValue="host" class="custom-select-formal"
+                [ngClass]="{ 'ng-select-invalid': isFieldInvalid('host') }">
+              </ng-select>
+            </div>
+            @if (isFieldInvalid('host')) {
+              <div class="invalid-feedback d-block">{{ getFieldError('host') }}</div>
+            }
+          </div>
+
+          <div class="col-md-4 col-12 form-group mb-0">
+            <label class="form-label-formal">Identificador <span class="text-danger ml-25">*</span></label>
+            <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('id')">
               <div class="input-group-prepend">
-                <span class="input-group-text"><span [data-feather]="'folder'" [size]="14"></span></span>
+                <span class="input-group-text"><span [data-feather]="'hash'" [size]="14"></span></span>
               </div>
-              <input type="text" formControlName="basedatos" class="form-control" placeholder="Nombre de la base de datos" />
+              <input type="text" [readOnly]="isEditMode" formControlName="id" (blur)="normalizarCampoId()" autocomplete="off" class="form-control font-monospace" placeholder="Ej: oracle_core_prod" />
             </div>
-            @if (isFieldInvalid('basedatos')) {
-              <div class="invalid-feedback d-block">{{ getFieldError('basedatos') }}</div>
+            @if (isFieldInvalid('id')) {
+              <div class="invalid-feedback d-block">{{ getFieldError('id') }}</div>
             }
           </div>
 
+          <div class="col-md-4 col-12 form-group mb-0">
+            <label class="form-label-formal">Aplicación</label>
+            <div class="conn-select-with-icon">
+              <span class="select-ico-prefix"><span [data-feather]="'layers'" [size]="14"></span></span>
+              <ng-select [items]="ListaAplicaciones" formControlName="aplicacion" bindLabel="name"
+                placeholder="Seleccione aplicación" bindValue="nombre" class="custom-select-formal">
+              </ng-select>
+            </div>
+          </div>
+
+          <div class="col-md-4 col-12 form-group mb-0">
+            <label class="form-label-formal">Estatus <span class="text-danger ml-25">*</span></label>
+            <div class="conn-select-with-icon" [class.is-invalid]="isFieldInvalid('estatus')">
+              <span class="select-ico-prefix"><span [data-feather]="'check-circle'" [size]="14"></span></span>
+              <ng-select [items]="status" formControlName="estatus" bindLabel="name"
+                placeholder="Seleccione estatus" bindValue="id" class="custom-select-formal"
+                [ngClass]="{ 'ng-select-invalid': isFieldInvalid('estatus') }">
+              </ng-select>
+            </div>
+            @if (isFieldInvalid('estatus')) {
+              <div class="invalid-feedback d-block">{{ getFieldError('estatus') }}</div>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 2: PARÁMETROS DEL MOTOR Y DSN (CONDICIONAL) -->
+      @if (showBaseDatos || showPuente) {
+        <div class="conn-form-section">
+          <div class="conn-sec-head">
+            <span class="sec-dot dot-mint"></span>
+            <span>2. Parámetros de Conexión y DSN</span>
+          </div>
+          <div class="row g-2">
+            @if (showBaseDatos) {
+              <div class="col-md-6 col-12 form-group">
+                <label class="form-label-formal">{{ lbd }} <span class="text-danger ml-25">*</span></label>
+                <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('basedatos')">
+                  <div class="input-group-prepend">
+                    <span class="input-group-text"><span [data-feather]="'database'" [size]="14"></span></span>
+                  </div>
+                  <input type="text" formControlName="basedatos" class="form-control font-monospace"
+                    [placeholder]="activeDriverMeta?.dbPlaceholder || 'Nombre de la base de datos'" />
+                </div>
+                @if (isFieldInvalid('basedatos')) {
+                  <div class="invalid-feedback d-block">{{ getFieldError('basedatos') }}</div>
+                }
+              </div>
+
+              <div class="col-md-6 col-12 form-group">
+                <label class="form-label-formal">
+                  Puerto TCP <span class="text-danger ml-25">*</span>
+                  @if (activeDriverMeta?.defaultPort) {
+                    <small class="text-muted ml-50">(Estándar: {{ activeDriverMeta?.defaultPort }})</small>
+                  }
+                </label>
+                <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('puerto')">
+                  <div class="input-group-prepend">
+                    <span class="input-group-text"><span [data-feather]="'link'" [size]="14"></span></span>
+                  </div>
+                  <input type="text" formControlName="puerto" (input)="normalizarCampoPuerto()" inputmode="numeric" maxlength="5" autocomplete="off" class="form-control font-monospace"
+                    [placeholder]="activeDriverMeta?.defaultPort || '5432, 3306, 1521, 5000'" />
+                </div>
+                @if (isFieldInvalid('puerto')) {
+                  <div class="invalid-feedback d-block">{{ getFieldError('puerto') }}</div>
+                }
+              </div>
+
+              <div class="col-12 form-group mb-0">
+                <label class="form-label-formal">
+                  Parámetros Extra DSN (<code>surl</code>)
+                  <small class="text-muted ml-50">Opcional · Query string fusionado en BuildDSN</small>
+                </label>
+                <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('surl')">
+                  <div class="input-group-prepend">
+                    <span class="input-group-text"><span [data-feather]="'sliders'" [size]="14"></span></span>
+                  </div>
+                  <input type="text" formControlName="surl" (blur)="normalizarCampoSurl()" autocomplete="off" class="form-control font-monospace"
+                    [placeholder]="activeDriverMeta?.surlHint || 'Ej: SID=ORCL&ssl=enable o encrypt=true'" />
+                </div>
+                @if (isFieldInvalid('surl')) {
+                  <div class="invalid-feedback d-block">{{ getFieldError('surl') }}</div>
+                }
+              </div>
+            }
+
+            @if (showPuente) {
+              <div class="col-md-4 col-12 form-group mb-0">
+                <label class="form-label-formal">Protocolo <span class="text-danger ml-25">*</span></label>
+                <div class="conn-select-with-icon" [class.is-invalid]="isFieldInvalid('protocolo')">
+                  <span class="select-ico-prefix"><span [data-feather]="'shield'" [size]="14"></span></span>
+                  <ng-select [items]="protocolo" formControlName="protocolo" bindLabel="name"
+                    placeholder="HTTP / HTTPS" bindValue="name" class="custom-select-formal"
+                    [ngClass]="{ 'ng-select-invalid': isFieldInvalid('protocolo') }">
+                  </ng-select>
+                </div>
+                @if (isFieldInvalid('protocolo')) {
+                  <div class="invalid-feedback d-block">{{ getFieldError('protocolo') }}</div>
+                }
+              </div>
+
+              <div class="col-md-8 col-12 form-group mb-0">
+                <label class="form-label-formal">URL Destino <span class="text-danger ml-25">*</span></label>
+                <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('url')">
+                  <div class="input-group-prepend">
+                    <span class="input-group-text"><span [data-feather]="'globe'" [size]="14"></span></span>
+                  </div>
+                  <input type="text" formControlName="url" class="form-control font-monospace" placeholder="https://api.dominio.com" />
+                </div>
+                @if (isFieldInvalid('url')) {
+                  <div class="invalid-feedback d-block">{{ getFieldError('url') }}</div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- SECCIÓN 3: CREDENCIALES Y DESCRIPCIÓN -->
+      <div class="conn-form-section mb-0">
+        <div class="conn-sec-head">
+          <span class="sec-dot dot-amber"></span>
+          <span>3. Credenciales y Descripción</span>
+        </div>
+        <div class="row g-2">
           <div class="col-md-6 col-12 form-group">
-            <label class="form-label-formal">Puerto <span class="text-danger ml-25">*</span></label>
-            <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('puerto')">
+            <label class="form-label-formal">Usuario <span class="text-danger ml-25">*</span></label>
+            <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('usuario')">
               <div class="input-group-prepend">
-                <span class="input-group-text"><span [data-feather]="'link'" [size]="14"></span></span>
+                <span class="input-group-text"><span [data-feather]="'user'" [size]="14"></span></span>
               </div>
-              <input type="text" formControlName="puerto" class="form-control" placeholder="Ej: 5432, 3306, 27017" />
+              <input type="text" formControlName="usuario" autocomplete="off" class="form-control" placeholder="Usuario de acceso" />
             </div>
-            @if (isFieldInvalid('puerto')) {
-              <div class="invalid-feedback d-block">{{ getFieldError('puerto') }}</div>
-            }
-          </div>
-        }
-
-        <!-- Protocolo y URL (condicional puente) -->
-        @if (showPuente) {
-          <div class="col-md-6 col-12 form-group">
-            <label class="form-label-formal">Protocolo <span class="text-danger ml-25">*</span></label>
-            <ng-select [items]="protocolo" formControlName="protocolo" bindLabel="name"
-              placeholder="Seleccione protocolo" bindValue="name" class="custom-select-formal"
-              [ngClass]="{ 'ng-select-invalid': isFieldInvalid('protocolo') }">
-            </ng-select>
-            @if (isFieldInvalid('protocolo')) {
-              <div class="invalid-feedback d-block">{{ getFieldError('protocolo') }}</div>
+            @if (isFieldInvalid('usuario')) {
+              <div class="invalid-feedback d-block">{{ getFieldError('usuario') }}</div>
             }
           </div>
 
           <div class="col-md-6 col-12 form-group">
-            <label class="form-label-formal">URL <span class="text-danger ml-25">*</span></label>
-            <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('url')">
+            <label class="form-label-formal">Clave <span class="text-danger ml-25">*</span></label>
+            <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('clave')">
               <div class="input-group-prepend">
-                <span class="input-group-text"><span [data-feather]="'globe'" [size]="14"></span></span>
+                <span class="input-group-text"><span [data-feather]="'lock'" [size]="14"></span></span>
               </div>
-              <input type="text" formControlName="url" class="form-control" placeholder="https://api.dominio.com" />
+              <input [type]="passwordTextType ? 'text' : 'password'" formControlName="clave" autocomplete="new-password" class="form-control" placeholder="••••••••••••" />
+              <div class="input-group-append cursor-pointer" (click)="togglePasswordTextType()">
+                <span class="input-group-text">
+                  <span [data-feather]="passwordTextType ? 'eye' : 'eye-off'" [size]="14"></span>
+                </span>
+              </div>
             </div>
-            @if (isFieldInvalid('url')) {
-              <div class="invalid-feedback d-block">{{ getFieldError('url') }}</div>
+            @if (isFieldInvalid('clave')) {
+              <div class="invalid-feedback d-block">{{ getFieldError('clave') }}</div>
             }
           </div>
-        }
 
-        <!-- Usuario -->
-        <div class="col-md-6 col-12 form-group">
-          <label class="form-label-formal">Usuario <span class="text-danger ml-25">*</span></label>
-          <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('usuario')">
-            <div class="input-group-prepend">
-              <span class="input-group-text"><span [data-feather]="'user'" [size]="14"></span></span>
+          <div class="col-12 form-group mb-0">
+            <label class="form-label-formal">Descripción <span class="text-danger ml-25">*</span></label>
+            <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('descripcion')">
+              <div class="input-group-prepend">
+                <span class="input-group-text"><span [data-feather]="'file-text'" [size]="14"></span></span>
+              </div>
+              <input type="text" formControlName="descripcion" class="form-control"
+                placeholder="Descripción breve del propósito de la conexión (mín. 3 caracteres)" />
             </div>
-            <input type="text" formControlName="usuario" class="form-control" placeholder="Usuario de acceso" />
+            @if (isFieldInvalid('descripcion')) {
+              <div class="invalid-feedback d-block">{{ getFieldError('descripcion') }}</div>
+            }
           </div>
-          @if (isFieldInvalid('usuario')) {
-            <div class="invalid-feedback d-block">{{ getFieldError('usuario') }}</div>
-          }
-        </div>
-
-        <!-- Clave -->
-        <div class="col-md-6 col-12 form-group">
-          <label class="form-label-formal">Clave <span class="text-danger ml-25">*</span></label>
-          <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('clave')">
-            <div class="input-group-prepend">
-              <span class="input-group-text"><span [data-feather]="'lock'" [size]="14"></span></span>
-            </div>
-            <input [type]="passwordTextType ? 'text' : 'password'" formControlName="clave" class="form-control" placeholder="••••••••••••" />
-            <div class="input-group-append cursor-pointer" (click)="togglePasswordTextType()">
-              <span class="input-group-text">
-                <span [data-feather]="passwordTextType ? 'eye' : 'eye-off'" [size]="14"></span>
-              </span>
-            </div>
-          </div>
-          @if (isFieldInvalid('clave')) {
-            <div class="invalid-feedback d-block">{{ getFieldError('clave') }}</div>
-          }
-        </div>
-
-        <!-- Identificador -->
-        <div class="col-md-4 col-12 form-group">
-          <label class="form-label-formal">Identificador <span class="text-danger ml-25">*</span></label>
-          <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('id')">
-            <div class="input-group-prepend">
-              <span class="input-group-text"><span [data-feather]="'hash'" [size]="14"></span></span>
-            </div>
-            <input type="text" [readOnly]="isEditMode" formControlName="id" class="form-control" placeholder="Ej: pg_principal" />
-          </div>
-          @if (isFieldInvalid('id')) {
-            <div class="invalid-feedback d-block">{{ getFieldError('id') }}</div>
-          }
-        </div>
-
-        <!-- Estatus -->
-        <div class="col-md-4 col-12 form-group">
-          <label class="form-label-formal">Estatus <span class="text-danger ml-25">*</span></label>
-          <ng-select [items]="status" formControlName="estatus" bindLabel="name"
-            placeholder="Seleccione estatus" bindValue="id" class="custom-select-formal"
-            [ngClass]="{ 'ng-select-invalid': isFieldInvalid('estatus') }">
-          </ng-select>
-          @if (isFieldInvalid('estatus')) {
-            <div class="invalid-feedback d-block">{{ getFieldError('estatus') }}</div>
-          }
-        </div>
-
-        <!-- Aplicación -->
-        <div class="col-md-4 col-12 form-group">
-          <label class="form-label-formal">Aplicación</label>
-          <ng-select [items]="ListaAplicaciones" formControlName="aplicacion" bindLabel="name"
-            placeholder="Seleccione aplicación" bindValue="nombre" class="custom-select-formal">
-          </ng-select>
-        </div>
-
-        <!-- Descripción -->
-        <div class="col-12 form-group mb-0">
-          <label class="form-label-formal">Descripción <span class="text-danger ml-25">*</span></label>
-          <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('descripcion')">
-            <div class="input-group-prepend">
-              <span class="input-group-text"><span [data-feather]="'file-text'" [size]="14"></span></span>
-            </div>
-            <input type="text" formControlName="descripcion" class="form-control"
-              placeholder="Descripción breve del propósito de la conexión (mín. 3 caracteres)" />
-          </div>
-          @if (isFieldInvalid('descripcion')) {
-            <div class="invalid-feedback d-block">{{ getFieldError('descripcion') }}</div>
-          }
         </div>
       </div>
     </div>
 
-    <div class="modal-footer justify-content-between p-2 border-top">
-      <button type="button" class="btn btn-swal-neutral" (click)="EvaluarConexion()" [disabled]="isTestingConnection || isSaving">
-        {{ isTestingConnection ? 'Probando...' : 'Probar Conexión' }}
-      </button>
-      <div class="d-flex align-items-center" style="gap: 8px;">
-        <button type="button" class="btn btn-swal-neutral" (click)="modal.dismiss('Cancel')" [disabled]="isSaving">
+    <div class="modal-footer conn-modal-footer">
+      <div class="conn-footer-group">
+        <button type="button" class="btn-conn btn-conn-soft" (click)="EvaluarConexion()"
+          [disabled]="isTestingConnection || isEstablishingConnection || isSaving"
+          title="Ejecuta PingContext acotado sin fuga de pools (/v1/api/evaluarconexion)">
+          <i class="fa" [ngClass]="isTestingConnection ? 'fa-spinner fa-spin' : 'fa-bolt'"></i>
+          <span>{{ isTestingConnection ? 'Evaluando...' : 'Probar Ping' }}</span>
+        </button>
+        @if (supportsHotPool(loginForm.get('driver')?.value)) {
+          <button type="button" class="btn-conn btn-conn-mint" (click)="EstablecerConexionModal()"
+            [disabled]="isEstablishingConnection || isTestingConnection || isSaving"
+            title="Valida con PingContext y registra/reemplaza el pool en caliente sin reiniciar Sandra (/v1/api/establecerconexion)">
+            <i class="fa" [ngClass]="isEstablishingConnection ? 'fa-spinner fa-spin' : 'fa-plug'"></i>
+            <span>{{ isEstablishingConnection ? 'Estableciendo...' : 'Establecer en Caliente' }}</span>
+          </button>
+        }
+      </div>
+      <div class="conn-footer-group">
+        <button type="button" class="btn-conn btn-conn-ghost" (click)="modal.dismiss('Cancel')" [disabled]="isSaving">
           Cancelar
         </button>
-        <button type="submit" class="btn btn-swal-purple" [disabled]="isSaving">
-          {{ isSaving ? 'Guardando...' : (isEditMode ? 'Actualizar Conexión' : 'Guardar Conexión') }}
+        <button type="submit" class="btn-conn btn-conn-primary" [disabled]="isSaving">
+          <i class="fa" [ngClass]="isSaving ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+          <span>{{ isSaving ? 'Guardando...' : (isEditMode ? 'Actualizar' : 'Guardar Conexión') }}</span>
         </button>
       </div>
     </div>
@@ -911,37 +1045,328 @@
 </ng-template>
 
 <!-- ========================================================================= -->
-<!-- MODAL: DIAGNÓSTICO TCP / NMAP                                             -->
+<!-- MODAL ELEGANTE DE CREDENCIALES PARA ESTABLECER EN CALIENTE                -->
+<!-- ========================================================================= -->
+<ng-template #ModalHotConnectCreds let-modal>
+  <div class="modal-header modal-header-pastel">
+    <div class="d-flex align-items-center">
+      <div class="modal-icon-badge mr-1">
+        <span [data-feather]="'key'" [size]="18"></span>
+      </div>
+      <div>
+        <h5 class="modal-title mb-0">Establecer Conexión en Caliente</h5>
+        <small class="text-muted">Ingrese credenciales para validar y activar el pool sin reiniciar Sandra</small>
+      </div>
+    </div>
+    <div class="d-flex align-items-center" style="gap: 0.45rem;">
+      <span class="conn-esc-kbd">ESC</span>
+      <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Cerrar">
+        &times;
+      </button>
+    </div>
+  </div>
+
+  <div class="modal-body conn-modern-modal-body" tabindex="0" ngbAutofocus>
+    @if (hotConnRow) {
+      <div class="hot-conn-summary-card">
+        <div class="d-flex align-items-center justify-content-between flex-wrap" style="gap: 0.4rem;">
+          <div class="d-flex align-items-center" style="gap: 0.45rem;">
+            <strong class="font-monospace">{{ hotConnRow.id }}</strong>
+            <span class="badge-driver-mini">{{ (hotConnRow.driver || 'DB') | uppercase }}</span>
+            @if (getDriverMeta(hotConnRow.driver); as dm) {
+              <span class="badge-engine-mini">{{ dm.engineTag }}</span>
+            }
+          </div>
+          <code class="hot-conn-endpoint">{{ hotConnRow.host }}:{{ hotConnRow.puerto || getDriverMeta(hotConnRow.driver)?.defaultPort }} / {{ hotConnRow.basedatos }}</code>
+        </div>
+      </div>
+    }
+
+    @if (isHotConnecting) {
+      <div class="test-conn-banner testing">
+        <span class="spinner-border spinner-border-sm text-primary"></span>
+        <span>Validando credenciales con PingContext y realizando swap atómico...</span>
+      </div>
+    } @else if (hotConnFeedback) {
+      <div class="test-conn-banner" [class.ok]="hotConnFeedback.ok" [class.fail]="!hotConnFeedback.ok">
+        <span [data-feather]="hotConnFeedback.ok ? 'check-circle' : 'alert-triangle'" [size]="15"></span>
+        <span class="flex-grow-1">{{ hotConnFeedback.msg }}</span>
+        @if (hotConnFeedback.latenciaMs !== null && hotConnFeedback.latenciaMs !== undefined) {
+          <span class="test-metric-pill">⚡ {{ hotConnFeedback.latenciaMs }} ms</span>
+        }
+        @if (hotConnFeedback.ok) {
+          <span class="test-metric-pill">{{ hotConnFeedback.reemplazada ? '🔄 Swap Atómico' : '✨ Pool Nuevo' }}</span>
+        }
+      </div>
+    }
+
+    <div class="conn-form-section mb-0">
+      <div class="conn-sec-head">
+        <span class="sec-dot dot-mint"></span>
+        <span>Credenciales del Motor</span>
+      </div>
+      <div class="row g-2">
+        <div class="col-12 form-group">
+          <label class="form-label-formal">Usuario <span class="text-danger ml-25">*</span></label>
+          <div class="input-group-pastel" [class.input-invalid]="hotConnUserCtrl.invalid && hotConnUserCtrl.touched">
+            <div class="input-group-prepend">
+              <span class="input-group-text"><span [data-feather]="'user'" [size]="14"></span></span>
+            </div>
+            <input type="text" [formControl]="hotConnUserCtrl" class="form-control font-monospace" placeholder="Usuario de base de datos" />
+          </div>
+        </div>
+
+        <div class="col-12 form-group mb-0">
+          <label class="form-label-formal">Clave de Acceso <span class="text-danger ml-25">*</span></label>
+          <div class="input-group-pastel" [class.input-invalid]="hotConnPassCtrl.invalid && hotConnPassCtrl.touched">
+            <div class="input-group-prepend">
+              <span class="input-group-text"><span [data-feather]="'lock'" [size]="14"></span></span>
+            </div>
+            <input
+              [type]="hotConnShowPass ? 'text' : 'password'"
+              [formControl]="hotConnPassCtrl"
+              (keyup.enter)="confirmarEstablecerConCredenciales(modal)"
+              class="form-control"
+              placeholder="Ingrese la contraseña del motor" />
+            <div class="input-group-append cursor-pointer" (click)="hotConnShowPass = !hotConnShowPass">
+              <span class="input-group-text">
+                <span [data-feather]="hotConnShowPass ? 'eye' : 'eye-off'" [size]="14"></span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-footer conn-modal-footer justify-content-end">
+    <div class="conn-footer-group">
+      <button type="button" class="btn-conn btn-conn-ghost" (click)="modal.dismiss('Cancel')" [disabled]="isHotConnecting">
+        Cancelar
+      </button>
+      <button type="button" class="btn-conn btn-conn-primary" (click)="confirmarEstablecerConCredenciales(modal)" [disabled]="isHotConnecting">
+        <i class="fa" [ngClass]="isHotConnecting ? 'fa-spinner fa-spin' : 'fa-plug'"></i>
+        <span>{{ isHotConnecting ? 'Conectando...' : 'Conectar en Caliente' }}</span>
+      </button>
+    </div>
+  </div>
+</ng-template>
+
+<!-- ========================================================================= -->
+<!-- MODAL: DIAGNÓSTICO SEGURO (TCP CONCURRENTE + TLS/SUPERFICIE + NMAP)       -->
 <!-- ========================================================================= -->
 <ng-template #ModalEscaneoNmap let-modal>
   <div class="modal-header modal-header-pastel">
     <div class="d-flex align-items-center">
       <div class="modal-icon-badge mr-1">
-        <span [data-feather]="'terminal'" [size]="18"></span>
+        <span [data-feather]="'shield'" [size]="18"></span>
       </div>
       <div>
-        <h5 class="modal-title mb-0">Diagnóstico: Conexión TCP y Nmap</h5>
-        <small class="text-muted">Escaneo de socket TCP y disponibilidad del servidor remoto</small>
+        <h5 class="modal-title mb-0">Diagnóstico Seguro: Conexión TCP, Superficie y Nmap</h5>
+        <small class="text-muted">
+          Objetivo: <strong>{{ data?.id || 'Conexión' }}</strong> ({{ data?.driver || 'BD' }}) ·
+          <code>{{ data?.host || '—' }}:{{ data?.puerto || '—' }}</code>
+        </small>
       </div>
     </div>
     <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Cerrar">
       &times;
     </button>
   </div>
-  <div class="modal-body p-2" tabindex="0" ngbAutofocus>
-    <div class="form-group mb-0">
-      <label class="form-label-formal">Salida de la Consola de Diagnóstico</label>
-      <div class="console-box-container">
-        <textarea id="xrs" class="console-textarea" [formControl]="xrsCtrl"></textarea>
+
+  <div class="modal-body diag-modal-body" tabindex="0" ngbAutofocus>
+    <!-- Barra de Pestañas + Score de Seguridad -->
+    <div class="diag-topbar">
+      <div class="diag-tabs-group">
+        <button type="button" class="diag-tab-btn" [class.active]="diagTab === 'tcp'" (click)="diagTab = 'tcp'">
+          <span [data-feather]="'activity'" [size]="14"></span>
+          <span>Sonda TCP Segura</span>
+          @if (tcpScanResult) {
+            <span class="tab-count">{{ tcpScanResult.puertos_abiertos.length }}/{{ tcpScanResult.puertos_probados }}</span>
+          }
+        </button>
+        <button type="button" class="diag-tab-btn" [class.active]="diagTab === 'seguridad'" (click)="diagTab = 'seguridad'">
+          <span [data-feather]="'shield'" [size]="14"></span>
+          <span>Análisis Seguro &amp; TLS</span>
+          <span class="tab-score" [ngClass]="securityScore >= 85 ? 'sc-ok' : securityScore >= 60 ? 'sc-warn' : 'sc-crit'">
+            {{ securityScore }}/100
+          </span>
+        </button>
+        <button type="button" class="diag-tab-btn" [class.active]="diagTab === 'nmap'" (click)="diagTab = 'nmap'">
+          <span [data-feather]="'terminal'" [size]="14"></span>
+          <span>Consola Nmap</span>
+        </button>
+      </div>
+
+      <div class="diag-quick-actions">
+        <button type="button" class="btn-diag btn-diag-soft" (click)="ejecutarVerificacionTlsHttp()" [disabled]="isCheckingTls">
+          <span [data-feather]="'lock'" [size]="13"></span>
+          <span>{{ isCheckingTls ? 'Verificando TLS...' : 'Verificar TLS/HTTP' }}</span>
+        </button>
+        <button type="button" class="btn-diag btn-diag-primary" (click)="ejecutarDiagnosticoTcpSeguro()" [disabled]="isScanningTcp">
+          <span [data-feather]="'refresh-cw'" [size]="13" [class.fa-spin]="isScanningTcp"></span>
+          <span>{{ isScanningTcp ? 'Sondeando TCP...' : 'Re-escanear TCP' }}</span>
+        </button>
       </div>
     </div>
+
+    <!-- =================================================================== -->
+    <!-- PESTAÑA 1: SONDA TCP SEGURA (DiagnosticoEscanearRed)                -->
+    <!-- =================================================================== -->
+    @if (diagTab === 'tcp') {
+      <div class="diag-ports-bar">
+        <label class="diag-mini-label d-inline-flex align-items-center" style="gap: 0.35rem;">
+          <span>Puertos TCP a evaluar:</span>
+          <app-help-dot module="networks" topic="diagnostico" size="sm" tooltip="¿Cómo funciona el Diagnóstico TCP/Nmap y los puertos de drivers?"></app-help-dot>
+        </label>
+        <input type="text" class="diag-ports-input" [formControl]="diagPuertosCtrl" placeholder="22, 80, 443, 3306, 5432, 27017" />
+        <button type="button" class="btn-diag btn-diag-lavender" (click)="ejecutarDiagnosticoTcpSeguro()" [disabled]="isScanningTcp">
+          <span [data-feather]="'crosshair'" [size]="13"></span>
+          <span>Escanear</span>
+        </button>
+      </div>
+
+      @if (isScanningTcp) {
+        <div class="diag-loading-box">
+          <span class="spinner-border spinner-border-sm text-primary mr-75" role="status"></span>
+          <span>Ejecutando sonda TCP sobre <strong>{{ data?.host }}:{{ diagPuertosCtrl.value }}</strong>...</span>
+        </div>
+      } @else if (diagErrorMsg) {
+        <div class="diag-finding-row find-critical mb-1">
+          <span class="find-dot"></span>
+          <div class="find-texts">
+            <strong>No se completó el escaneo TCP</strong>
+            <small>{{ diagErrorMsg }}</small>
+          </div>
+          <button type="button" class="btn-diag btn-diag-soft btn-diag-xs" (click)="ejecutarDiagnosticoTcpSeguro()">
+            Reintentar
+          </button>
+        </div>
+      } @else if (tcpScanResult) {
+        <!-- Resumen de Estado del Host -->
+        <div class="diag-summary-grid">
+          <div class="diag-kpi-card" [ngClass]="tcpScanResult.estado === 'activo' ? 'kpi-ok' : 'kpi-crit'">
+            <span class="kpi-lbl">Estado del Host</span>
+            <strong>{{ tcpScanResult.estado === 'activo' ? 'ACTIVO / ALCANZABLE' : 'INACTIVO / FILTRADO' }}</strong>
+            <small>{{ tcpScanResult.hostname || tcpScanResult.ip }}</small>
+          </div>
+          <div class="diag-kpi-card">
+            <span class="kpi-lbl">Mejor Latencia TCP</span>
+            <strong>{{ tcpScanResult.latencia_ms || 0 }} ms</strong>
+            <small>Duración total: {{ tcpScanDurationMs }} ms</small>
+          </div>
+          <div class="diag-kpi-card">
+            <span class="kpi-lbl">Puertos Abiertos</span>
+            <strong>{{ tcpScanResult.puertos_abiertos.length }} <small>/ {{ tcpScanResult.puertos_probados }}</small></strong>
+            <small>Objetivo configurado: :{{ data?.puerto || '—' }}</small>
+          </div>
+          <div class="diag-kpi-card" [ngClass]="securityScore >= 85 ? 'kpi-ok' : securityScore >= 60 ? 'kpi-warn' : 'kpi-crit'">
+            <span class="kpi-lbl">Score de Seguridad</span>
+            <strong>{{ securityScore }}/100</strong>
+            <small>{{ securityFindings.length }} verificación(es)</small>
+          </div>
+        </div>
+
+        <!-- Puertos Detectados -->
+        <div class="diag-section-box mt-1">
+          <div class="diag-section-head">
+            <strong>Puertos TCP Abiertos Detectados</strong>
+            <small>El puerto principal de la conexión se destaca con borde lavanda</small>
+          </div>
+
+          @if (tcpScanResult.puertos_abiertos.length > 0) {
+            <div class="diag-ports-chips">
+              @for (p of tcpScanResult.puertos_abiertos; track p.puerto) {
+                <div class="diag-port-chip" [class.is-target]="esPuertoObjetivo(p.puerto)">
+                  <span class="port-dot"></span>
+                  <strong>:{{ p.puerto }}</strong>
+                  @if (esPuertoObjetivo(p.puerto)) {
+                    <span class="target-tag">OBJETIVO</span>
+                  }
+                  <span class="port-lat">{{ p.latencia_ms ?? 0 }} ms</span>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="diag-empty-note">
+              No se detectaron puertos abiertos en el rango evaluado. Verifique firewall, VPN o si el motor {{ data?.driver }} está escuchando.
+            </div>
+          }
+        </div>
+      }
+    }
+
+    <!-- =================================================================== -->
+    <!-- PESTAÑA 2: ANÁLISIS SEGURO DE SUPERFICIE & VERIFICACIÓN TLS/HTTP    -->
+    <!-- =================================================================== -->
+    @if (diagTab === 'seguridad') {
+      <div class="diag-findings-list">
+        @for (f of securityFindings; track f.title) {
+          <div class="diag-finding-row" [ngClass]="'find-' + f.severity">
+            <span class="find-dot"></span>
+            <div class="find-texts">
+              <strong>{{ f.title }}</strong>
+              <small>{{ f.detail }}</small>
+            </div>
+            <span class="find-badge">
+              {{ f.severity === 'ok' ? 'OK' : f.severity === 'warn' ? 'REVISAR' : 'CRÍTICO' }}
+            </span>
+          </div>
+        } @empty {
+          <div class="diag-empty-note">Ejecute la sonda TCP para generar el dictamen de seguridad.</div>
+        }
+      </div>
+
+      @if (tlsCheckResult) {
+        <div class="diag-section-box mt-1">
+          <div class="diag-section-head">
+            <strong>Telemetría HTTP / TLS (DNS → TCP → TLS → TTFB)</strong>
+            <code>{{ tlsCheckResult.url_final || tlsCheckResult.url }}</code>
+          </div>
+          <div class="diag-tls-metrics">
+            <div class="tls-pill"><span>Status</span><strong>{{ tlsCheckResult.status_code || '—' }} {{ tlsCheckResult.status_text || '' }}</strong></div>
+            <div class="tls-pill"><span>DNS</span><strong>{{ tlsCheckResult.dns_ms ?? 0 }} ms</strong></div>
+            <div class="tls-pill"><span>TCP</span><strong>{{ tlsCheckResult.tcp_ms ?? 0 }} ms</strong></div>
+            <div class="tls-pill"><span>TLS</span><strong>{{ tlsCheckResult.tls_ms ?? 0 }} ms</strong></div>
+            <div class="tls-pill"><span>TTFB</span><strong>{{ tlsCheckResult.ttfb_ms ?? 0 }} ms</strong></div>
+            <div class="tls-pill" [ngClass]="tlsCheckResult.tls_valido === false ? 'tls-bad' : 'tls-good'">
+              <span>Certificado</span>
+              <strong>{{ tlsCheckResult.tls_valido === true ? 'Válido' : tlsCheckResult.tls_valido === false ? 'Inválido' : 'N/A' }}</strong>
+            </div>
+          </div>
+        </div>
+      }
+    }
+
+    <!-- =================================================================== -->
+    <!-- PESTAÑA 3: CONSOLA NMAP PROFUNDO (Fnx_ScanRed)                      -->
+    <!-- =================================================================== -->
+    @if (diagTab === 'nmap') {
+      <div class="d-flex align-items-center justify-content-between mb-50">
+        <label class="diag-mini-label mb-0">Salida de Consola Nmap (Fnx_ScanRed)</label>
+        <button type="button" class="btn-diag btn-diag-soft btn-diag-xs" (click)="copiarSalidaNmap()">
+          <span [data-feather]="'copy'" [size]="12"></span>
+          <span>Copiar Salida</span>
+        </button>
+      </div>
+      <div class="console-box-container">
+        <textarea id="xrs" class="console-textarea" [formControl]="xrsCtrl" readonly></textarea>
+      </div>
+    }
   </div>
+
   <div class="modal-footer d-flex align-items-center justify-content-between p-2 border-top">
     <button type="button" class="btn btn-swal-neutral" (click)="modal.dismiss('Cancel')">
       Salir
     </button>
-    <button type="button" class="btn btn-swal-purple" (click)="ScanRed()" [disabled]="!btnShow">
-      {{ btnShow ? 'Iniciar Escaneo' : 'Escaneando...' }}
-    </button>
+    <div class="d-flex align-items-center" style="gap: 0.5rem;">
+      <button type="button" class="btn-diag btn-diag-lavender" (click)="ejecutarDiagnosticoTcpSeguro()" [disabled]="isScanningTcp">
+        <span [data-feather]="'activity'" [size]="14"></span>
+        <span>{{ isScanningTcp ? 'Sondeando...' : 'Sonda TCP Segura' }}</span>
+      </button>
+      <button type="button" class="btn btn-swal-purple" (click)="ScanRed()" [disabled]="!btnShow">
+        {{ btnShow ? 'Ejecutar Nmap Profundo' : 'Ejecutando Nmap...' }}
+      </button>
+    </div>
   </div>
 </ng-template>

@@ -2536,4 +2536,128 @@ export class ApiService {
       body: payload,
     });
   }
+
+  // =========================================================================
+  // Módulo Configuración sandra.ini (CRUD + Recarga en Caliente)
+  // =========================================================================
+
+  /**
+   * Lista y filtra todas las secciones de sandra.ini
+   * Endpoint Go: GET /v1/api/config/ini?q=&hot_reload=true|false&muestra=5
+   */
+  ConfigINIList(opts?: { q?: string; hot_reload?: 'true' | 'false' | ''; muestra?: number }): Observable<INIListResponse> {
+    const params: string[] = [];
+    if (opts?.q) params.push(`q=${encodeURIComponent(opts.q)}`);
+    if (opts?.hot_reload === 'true' || opts?.hot_reload === 'false') {
+      params.push(`hot_reload=${opts.hot_reload}`);
+    }
+    if (opts?.muestra !== undefined) params.push(`muestra=${opts.muestra}`);
+    const qs = params.length ? `?${params.join('&')}` : '';
+    const url = `${this._resolveUrl('config/ini')}${qs}`;
+    return this.http.get<INIListResponse>(url, this.httpOptions);
+  }
+
+  /**
+   * Lee todas las claves de una sección específica de sandra.ini
+   * Endpoint Go: GET /v1/api/config/ini/{seccion}?q=
+   */
+  ConfigINIReadSection(seccion: string, q?: string): Observable<INISectionReadResponse> {
+    const qs = q ? `?q=${encodeURIComponent(q)}` : '';
+    const url = `${this._resolveUrl(`config/ini/${encodeURIComponent(seccion)}`)}${qs}`;
+    return this.http.get<INISectionReadResponse>(url, this.httpOptions);
+  }
+
+  /**
+   * Actualiza múltiples claves de una sección y aplica recarga en caliente
+   * Endpoint Go: PUT /v1/api/config/ini/{seccion}
+   */
+  ConfigINIUpdateSection(
+    seccion: string,
+    claves: Record<string, string>,
+  ): Observable<INIMutationResponse> {
+    const url = this._resolveUrl(`config/ini/${encodeURIComponent(seccion)}`);
+    return this.http.put<INIMutationResponse>(url, { claves }, this.httpOptions);
+  }
+
+  /**
+   * Crea o edita una clave individual en una sección de sandra.ini
+   * Endpoint Go: POST /v1/api/config/ini/{seccion}/keys
+   */
+  ConfigINIUpsertKey(
+    seccion: string,
+    payload: { clave: string; valor: string; comentario?: string },
+  ): Observable<INIMutationResponse> {
+    const url = this._resolveUrl(`config/ini/${encodeURIComponent(seccion)}/keys`);
+    return this.http.post<INIMutationResponse>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Elimina una clave individual de una sección no protegida
+   * Endpoint Go: DELETE /v1/api/config/ini/{seccion}/keys/{clave}
+   */
+  ConfigINIDeleteKey(seccion: string, clave: string): Observable<INIMutationResponse> {
+    const url = this._resolveUrl(`config/ini/${encodeURIComponent(seccion)}/keys/${encodeURIComponent(clave)}`);
+    return this.http.delete<INIMutationResponse>(url, this.httpOptions);
+  }
+
+  /**
+   * Recarga en caliente todos los componentes soportados desde sandra.ini
+   * Endpoint Go: POST /v1/api/config/ini/reload
+   */
+  ConfigINIReload(): Observable<INIMutationResponse> {
+    const url = this._resolveUrl('config/ini/reload');
+    return this.http.post<INIMutationResponse>(url, {}, this.httpOptions);
+  }
+}
+
+export interface INIKeyInfo {
+  clave: string;
+  valor: string;
+  comentario?: string;
+  es_secreto?: boolean;
+  definido?: boolean;
+  hot_reload: boolean;
+  requiere_reinicio: boolean;
+}
+
+export interface INISectionSummary {
+  seccion: string;
+  descripcion?: string;
+  total_claves: number;
+  hot_reload: boolean;
+  requiere_reinicio: boolean;
+  muestreo: INIKeyInfo[];
+}
+
+export interface INIListResponse {
+  archivo: string;
+  peso_bytes: number;
+  peso_humano: string;
+  fecha_modificacion: string;
+  total_secciones: number;
+  total_claves: number;
+  secciones: INISectionSummary[];
+}
+
+export interface INISectionReadResponse {
+  archivo: string;
+  seccion: string;
+  descripcion?: string;
+  hot_reload: boolean;
+  requiere_reinicio: boolean;
+  peso_bytes: number;
+  fecha_modificacion: string;
+  total_claves: number;
+  claves: INIKeyInfo[];
+}
+
+export interface INIMutationResponse {
+  message?: string;
+  error?: string;
+  seccion?: string;
+  clave?: any;
+  actualizadas?: string[];
+  aplicado_en_caliente?: boolean;
+  componentes_recargados?: string[];
+  requiere_reinicio?: boolean;
 }

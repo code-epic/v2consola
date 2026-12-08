@@ -89,7 +89,7 @@
             <i class="fa fa-wifi"></i>
             <span>Escanear Red TCP</span>
           </button>
-          <button type="button" class="btn-comm btn-comm-primary" (click)="ModalAdd(ModalAddDevice)">
+          <button *sandraPriv="'agregar_dispositivo'; route: 'networks/communications'" type="button" class="btn-comm btn-comm-primary" (click)="ModalAdd(ModalAddDevice)">
             <i class="fa fa-plus"></i>
             <span>Agregar Dispositivo</span>
           </button>
@@ -278,10 +278,10 @@
           <ngx-datatable-column name="ACCIONES" [width]="135" [sortable]="false" [canAutoResize]="false" cellClass="tbl-actions-col" headerClass="tbl-actions-header">
             <ng-template ngx-datatable-cell-template let-row="row">
               <div class="tbl-actions-group">
-                <button type="button" class="tbl-action-btn action-edit" (click)="ModalEdit(ModalEditDevice, row)" title="Editar Dispositivo">
+                <button *sandraPriv="'actualizar_comunicacion'; route: 'networks/communications'" type="button" class="tbl-action-btn action-edit" (click)="ModalEdit(ModalEditDevice, row)" title="Editar Dispositivo">
                   <i class="fa fa-pencil"></i>
                 </button>
-                <button type="button" class="tbl-action-btn action-nmap" (click)="ModalEscaneo(ModalEscaneoNmap, row)" title="Diagnóstico Nmap">
+                <button *sandraPriv="'escaneo_tcp'; route: 'networks/communications'" type="button" class="tbl-action-btn action-nmap" (click)="ModalEscaneo(ModalEscaneoNmap, row)" title="Diagnóstico Nmap">
                   <i class="fa fa-terminal"></i>
                 </button>
               </div>
@@ -329,10 +329,10 @@
             </div>
 
             <div class="card-bottom">
-              <button type="button" class="btn-comm btn-comm-soft btn-xs" (click)="ModalEscaneo(ModalEscaneoNmap, row)">
+              <button *sandraPriv="'escaneo_tcp'; route: 'networks/communications'" type="button" class="btn-comm btn-comm-soft btn-xs" (click)="ModalEscaneo(ModalEscaneoNmap, row)">
                 <i class="fa fa-terminal"></i> Nmap
               </button>
-              <button type="button" class="btn-comm btn-comm-primary btn-xs" (click)="ModalEdit(ModalEditDevice, row)">
+              <button *sandraPriv="'actualizar_comunicacion'; route: 'networks/communications'" type="button" class="btn-comm btn-comm-primary btn-xs" (click)="ModalEdit(ModalEditDevice, row)">
                 <i class="fa fa-pencil"></i> Editar
               </button>
             </div>

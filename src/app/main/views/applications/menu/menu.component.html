@@ -425,7 +425,7 @@
                 <i class="fa fa-eraser"></i>
                 <span>Limpiar</span>
               </button>
-              <button
+              <button *sandraPriv="'guardar_menu'; route: 'applications/menu'; defaultAllow: true"
                 type="button"
                 class="btn-studio btn-studio-primary"
                 (click)="ok(2)"
@@ -676,7 +676,7 @@
                           <button type="button" class="mini-icon-btn btn-amber" (click)="abrirModalMenu(modalMenuTemplate, mIdx)" title="Editar Módulo">
                             <i class="fa fa-pencil"></i>
                           </button>
-                          <button type="button" class="mini-icon-btn btn-rose" (click)="eliminarMenu(mIdx)" title="Eliminar Módulo">
+                          <button *sandraPriv="'eliminar_menu'; route: 'applications/menu'; defaultAllow: true" type="button" class="mini-icon-btn btn-rose" (click)="eliminarMenu(mIdx)" title="Eliminar Módulo">
                             <i class="fa fa-trash-o"></i>
                           </button>
                         </div>
@@ -736,7 +736,7 @@
                                   <button type="button" class="mini-icon-btn sm btn-amber" (click)="abrirModalSubMenu(modalSubMenuTemplate, mIdx, sIdx)" title="Editar SubMenú">
                                     <i class="fa fa-pencil"></i>
                                   </button>
-                                  <button type="button" class="mini-icon-btn sm btn-rose" (click)="eliminarSubMenu(mIdx, sIdx)" title="Eliminar SubMenú">
+                                  <button *sandraPriv="'eliminar_menu'; route: 'applications/menu'; defaultAllow: true" type="button" class="mini-icon-btn sm btn-rose" (click)="eliminarSubMenu(mIdx, sIdx)" title="Eliminar SubMenú">
                                     <i class="fa fa-trash-o"></i>
                                   </button>
                                 </div>
@@ -767,7 +767,7 @@
                                         <button type="button" class="mini-icon-btn xs btn-amber" (click)="abrirModalPrivilegio(modalPrivilegioTemplate, mIdx, sIdx, pIdx)" title="Editar Acción">
                                           <i class="fa fa-pencil"></i>
                                         </button>
-                                        <button type="button" class="mini-icon-btn xs btn-rose" (click)="eliminarPrivilegio(mIdx, sIdx, pIdx)" title="Eliminar Acción">
+                                        <button *sandraPriv="'eliminar_menu'; route: 'applications/menu'; defaultAllow: true" type="button" class="mini-icon-btn xs btn-rose" (click)="eliminarPrivilegio(mIdx, sIdx, pIdx)" title="Eliminar Acción">
                                           <i class="fa fa-trash-o"></i>
                                         </button>
                                       </div>

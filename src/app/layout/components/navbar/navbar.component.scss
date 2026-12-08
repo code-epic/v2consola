@@ -1269,3 +1269,42 @@ app-navbar-bookmark {
     }
   }
 }
+
+// Botón Guía Interactiva Global en Navbar
+.navbar-guide-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  height: 34px;
+  padding: 0 0.78rem;
+  border-radius: 10px;
+  border: 1px solid rgba(110, 95, 168, 0.28);
+  background: rgba(110, 95, 168, 0.08);
+  color: #5b4c94;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+
+  &:hover {
+    background: #6e5fa8;
+    border-color: #6e5fa8;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(110, 95, 168, 0.25);
+  }
+}
+
+body.ibs-global-noc-dark,
+body.ibs-global-high-contrast {
+  .navbar-guide-btn {
+    background: rgba(139, 92, 246, 0.16);
+    border-color: rgba(139, 92, 246, 0.34);
+    color: #ddd6fe;
+
+    &:hover {
+      background: #7c3aed;
+      border-color: #7c3aed;
+      color: #ffffff;
+    }
+  }
+}

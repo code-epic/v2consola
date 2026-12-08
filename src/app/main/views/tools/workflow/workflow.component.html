@@ -14,7 +14,10 @@
                 <span [data-feather]="'git-branch'" [size]="18"></span>
               </div>
               <div>
-                <h5>Definición de Workflow</h5>
+                <h5 class="d-inline-flex align-items-center" style="gap: 0.45rem;">
+                  <span>Definición de Workflow</span>
+                  <app-help-dot module="workflow" topic="fsm" size="sm" tooltip="Guía interactiva: Estados, Transiciones y Máquinas de Estado (FSM)"></app-help-dot>
+                </h5>
                 <p>Configure la aplicación, arquitectura, estados, transiciones y red operativa</p>
               </div>
             </div>
@@ -99,14 +102,14 @@
 
                       <div class="wkf-btn-group">
                         @if (!isButtonVisibleSalvar) {
-                          <button type="button" class="btn wkf-btn wkf-btn-sage" [disabled]="isBtnSalvar"
+                          <button *sandraPriv="'salvar'; route: 'tools/workflow'" type="button" class="btn wkf-btn wkf-btn-sage" [disabled]="isBtnSalvar"
                             (click)="salvar()">
                             <span [data-feather]="'save'" [size]="15"></span> Salvar
                           </button>
                         }
 
                         @if (isButtonVisibleUpdate) {
-                          <button type="button" class="btn wkf-btn wkf-btn-sage" [disabled]="isBtnSalvar"
+                          <button *sandraPriv="'editar'; route: 'tools/workflow'" type="button" class="btn wkf-btn wkf-btn-sage" [disabled]="isBtnSalvar"
                             (click)="modificar()">
                             <span [data-feather]="'edit-2'" [size]="15"></span> Modificar
                           </button>
@@ -595,10 +598,10 @@
                       </ng-template>
                     </li>
                     <li ngbNavItem>
-                      <a ngbNavLink><span [data-feather]="'lock'" [size]="15"></span><span>TRANSACCIONES</span></a>
+                      <a ngbNavLink><span [data-feather]="'lock'" [size]="15"></span><span>TRANSICIONES</span></a>
                       <ng-template ngbNavContent>
                         <div class="wkf-tab-pane-animate">
-                        <!-- INICIO REGISTRO DE TRANSACCIONES WORKFLOW -->
+                        <!-- INICIO REGISTRO DE TRANSICIONES WORKFLOW -->
                         <div class="wkf-form-surface">
                         <div class="row align-items-end">
                           <div class="form-group col-md-4">
@@ -612,7 +615,10 @@
                             </div>
                           </div>
                           <div class="form-group col-md-8">
-                            <label class="form-label" for="wkf-parametros">Parámetros</label>
+                            <label class="form-label d-inline-flex align-items-center" style="gap: 0.35rem;" for="wkf-parametros">
+                              <span>Parámetros</span>
+                              <app-help-dot module="workflow" topic="transitions" size="sm" tooltip="¿Cómo funcionan las Transiciones y sus parámetros?"></app-help-dot>
+                            </label>
                             <div class="wkf-inline-action-row">
                               <div class="input-group-pastel">
                                 <div class="input-group-prepend">
@@ -628,8 +634,8 @@
                           </div>
                         </div>
                         </div>
-                      <!-- FIN REGISTRO DE TRANSACCIONES WORKFLOW -->
-                      <!-- INICIO TABLA DE TRANSACCIONES WORKFLOW -->
+                      <!-- FIN REGISTRO DE TRANSICIONES WORKFLOW -->
+                      <!-- INICIO TABLA DE TRANSICIONES WORKFLOW -->
                       <div class="row">
                         <div class="col-md-12">
                           <div class="wkf-table-wrap">
@@ -655,7 +661,7 @@
                         </div>
                       </div>
                       </div>
-                      <!-- FIN TABLA DE TRANSACCIONES WORKFLOW -->
+                      <!-- FIN TABLA DE TRANSICIONES WORKFLOW -->
                     </ng-template>
                   </li>
                   <li ngbNavItem>

@@ -776,4 +776,188 @@ export class LoginService {
     // Paso 3: Retornar la aplicación coincidente con environment.ID (o primera disponible)
     return this.obtenerAplicacionPorId(appsProcesadas) || appsProcesadas[0];
   }
+
+  // =========================================================================
+  // EXTRACCIÓN DE PRIVILEGIOS DESDE MENÚ / SUBMENÚ EN MEMORIA POR COMPONENTE
+  // =========================================================================
+
+  private normalizarRutaMenu(url: string): string {
+    return String(url || '')
+      .split('?')[0]
+      .split('#')[0]
+      .trim()
+      .replace(/^\/+/, '')
+      .replace(/\/+$/, '')
+      .toLowerCase();
+  }
+
+  private normalizarClavePrivilegio(val: string): string {
+    return String(val || '')
+      .trim()
+      .replace(/\(\s*\)$/, '')
+      .toLowerCase();
+  }
+
+  /**
+   * Obtiene el árbol de menú cargado en memoria (o desde sessionStorage tras recarga).
+   */
+  public obtenerMenuEnMemoria(): any[] {
+    if (Array.isArray(this.Aplicacion?.Rol?.Menu) && this.Aplicacion.Rol.Menu.length > 0) {
+      return this.Aplicacion.Rol.Menu;
+    }
+
+    try {
+      const rawMenu = sessionStorage.getItem('menu');
+      if (rawMenu) {
+        const parsed = JSON.parse(rawMenu);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+
+    try {
+      const rawApp = sessionStorage.getItem('aplicacion');
+      if (rawApp) {
+        const parsedApp = JSON.parse(rawApp);
+        if (Array.isArray(parsedApp?.Rol?.Menu)) return parsedApp.Rol.Menu;
+      }
+    } catch {}
+
+    const tokenMenu = this.Token?.Usuario?.Aplicacion?.Rol?.Menu;
+    return Array.isArray(tokenMenu) ? tokenMenu : [];
+  }
+
+  /**
+   * Extrae recursivamente todos los privilegios del Menú y SubMenús indexados por URL normalizada.
+   * Soporta tanto la propiedad "Privilegio" como "Privilegios" en cualquier nivel de anidamiento.
+   */
+  public extraerTodosLosPrivilegios(menuPersonalizado?: any[]): Record<string, IPrivilegioMenu[]> {
+    const mapa: Record<string, IPrivilegioMenu[]> = {};
+    const origen = Array.isArray(menuPersonalizado)
+      ? menuPersonalizado
+      : this.obtenerMenuEnMemoria();
+
+    const recorrer = (nodos: any[]) => {
+      if (!Array.isArray(nodos)) return;
+      for (const nodo of nodos) {
+        if (!nodo || typeof nodo !== 'object') continue;
+
+        const rutaNorm = this.normalizarRutaMenu(nodo.url);
+        const listaRaw: any[] = [];
+        if (Array.isArray(nodo.Privilegios)) listaRaw.push(...nodo.Privilegios);
+        if (Array.isArray(nodo.Privilegio)) listaRaw.push(...nodo.Privilegio);
+        if (Array.isArray(nodo.privilegios)) listaRaw.push(...nodo.privilegios);
+        if (Array.isArray(nodo.privilegio)) listaRaw.push(...nodo.privilegio);
+
+        if (rutaNorm && listaRaw.length > 0) {
+          if (!mapa[rutaNorm]) mapa[rutaNorm] = [];
+          const vistos = new Set(
+            mapa[rutaNorm].map((p) => this.normalizarClavePrivilegio(p.metodo || p.accion)),
+          );
+
+          for (const raw of listaRaw) {
+            if (!raw || typeof raw !== 'object') continue;
+            const metodo = String(raw.metodo || '').trim();
+            const accion = String(raw.accion || '').trim();
+            const clave = this.normalizarClavePrivilegio(metodo || accion);
+            if (!clave || vistos.has(clave)) continue;
+            vistos.add(clave);
+
+            mapa[rutaNorm].push({
+              metodo: metodo || accion.replace(/\(\s*\)$/, ''),
+              accion: accion || (metodo ? `${metodo}()` : ''),
+              descripcion: String(raw.descripcion || metodo || accion).trim(),
+              directivas: String(raw.directivas || '').trim(),
+              url: rutaNorm,
+              menuNombre: String(nodo.nombre || nodo.descripcion || '').trim(),
+            });
+          }
+        }
+
+        const sub = nodo.SubMenu || nodo.subMenu || nodo.submenu;
+        if (Array.isArray(sub) && sub.length > 0) {
+          recorrer(sub);
+        }
+      }
+    };
+
+    recorrer(origen);
+    return mapa;
+  }
+
+  /**
+   * Extrae la lista de privilegios asignados al componente/ruta que lo invoca.
+   * Si no se indica ruta, utiliza la URL activa del Router.
+   */
+  public extraerPrivilegiosPorRuta(urlRuta?: string): IPrivilegioMenu[] {
+    const objetivo = this.normalizarRutaMenu(urlRuta || this.router?.url || '');
+    if (!objetivo) return [];
+
+    const mapa = this.extraerTodosLosPrivilegios();
+    if (mapa[objetivo]) {
+      return mapa[objetivo];
+    }
+
+    // Coincidencia por prefijo para rutas con parámetros (ej. security/user/123 -> security/user)
+    let mejorClave = '';
+    for (const clave of Object.keys(mapa)) {
+      if (objetivo.startsWith(clave + '/') && clave.length > mejorClave.length) {
+        mejorClave = clave;
+      }
+    }
+    return mejorClave ? mapa[mejorClave] : [];
+  }
+
+  /**
+   * Verifica si el usuario posee un privilegio específico (por metodo o accion) en una ruta.
+   * Si `defaultAllowIfEmpty` es true y la ruta aún no tiene privilegios granulares definidos
+   * en el menú (`Privilegios: []`), permite el acceso hasta que el administrador los configure.
+   */
+  public tienePrivilegio(
+    urlRuta: string,
+    metodoOAccion: string,
+    defaultAllowIfEmpty: boolean = false,
+  ): boolean {
+    const buscado = this.normalizarClavePrivilegio(metodoOAccion);
+    if (!buscado) return false;
+
+    const lista = this.extraerPrivilegiosPorRuta(urlRuta);
+    if (lista.length === 0) {
+      return defaultAllowIfEmpty;
+    }
+    return lista.some(
+      (p) =>
+        this.normalizarClavePrivilegio(p.metodo) === buscado ||
+        this.normalizarClavePrivilegio(p.accion) === buscado,
+    );
+  }
+
+  /**
+   * Helper moderno para formularios reactivos: bloquea el FormGroup en modo solo lectura
+   * si el usuario no posee al menos uno de los privilegios requeridos para la ruta.
+   */
+  public aplicarPrivilegioFormulario(
+    form: { disable: (opts?: any) => void; enable: (opts?: any) => void } | null | undefined,
+    urlRuta: string,
+    metodos: string | string[],
+  ): boolean {
+    const reqs = Array.isArray(metodos) ? metodos : [metodos];
+    const allowed = reqs.some((m) => this.tienePrivilegio(urlRuta, m));
+    if (form) {
+      if (allowed) {
+        form.enable({ emitEvent: false });
+      } else {
+        form.disable({ emitEvent: false });
+      }
+    }
+    return allowed;
+  }
+}
+
+export interface IPrivilegioMenu {
+  accion: string;
+  descripcion: string;
+  directivas: string;
+  metodo: string;
+  url?: string;
+  menuNombre?: string;
 }

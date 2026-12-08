@@ -39,6 +39,7 @@ export class UtilService {
     if (Swal.isVisible()) {
       Swal.close();
     }
+    (document.activeElement as HTMLElement)?.blur();
     Swal.fire({
       toast: true,
       position: 'top-end',
@@ -140,6 +141,7 @@ export class UtilService {
       Swal.close();
     }
 
+    (document.activeElement as HTMLElement)?.blur();
     Swal.fire({
       toast: true,
       position: position || 'top-end',
@@ -171,6 +173,7 @@ export class UtilService {
     cancelText: string = 'Cancelar',
     icon: any = 'question'
   ): Promise<boolean> {
+    (document.activeElement as HTMLElement)?.blur();
     const res = await Swal.fire({
       title: title,
       text: text,

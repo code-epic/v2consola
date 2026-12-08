@@ -4,9 +4,11 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { NgbModule } from '@ng-bootstrap/ng-bootstrap';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
+import { SandraHelpDotComponent } from 'app/layout/components/sandra-help-dot/sandra-help-dot.component';
 import { CoreDirectivesModule } from '@core/directives/directives';
 import { CorePipesModule } from '@core/pipes/pipes.module';
 import { ForensicExplorerComponent } from './forensic-explorer/forensic-explorer.component';
+import { IniConfigComponent } from './ini-config/ini-config.component';
 import { ApiService, IAPICore, IConfiguracion } from '@services/apicore/api.service';
 import { UtilService } from '@services/util/util.service';
 import { environment } from 'environments/environment';
@@ -29,15 +31,17 @@ import jwt_decode from "jwt-decode";
         NgbModule,
         NgSelectModule,
         ContentHeaderComponent,
+        SandraHelpDotComponent,
         CoreDirectivesModule,
         CorePipesModule,
         ForensicExplorerComponent,
+        IniConfigComponent,
     ]
 })
 export class RuleComponent implements OnInit {
 
   public contentHeader: object;
-  public seccionActiva: 'forensic' | 'aplicaciones' = 'forensic';
+  public seccionActiva: 'forensic' | 'aplicaciones' | 'ini' = 'forensic';
 
   public xAPI: IAPICore = {
     funcion: '',
@@ -125,7 +129,7 @@ export class RuleComponent implements OnInit {
     this.cargarAplicaciones();
   }
 
-  cambiarSeccion(seccion: 'forensic' | 'aplicaciones'): void {
+  cambiarSeccion(seccion: 'forensic' | 'aplicaciones' | 'ini'): void {
     this.seccionActiva = seccion;
   }
 

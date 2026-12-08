@@ -22,6 +22,12 @@
         </div>
 
         <div class="nav-right-actions">
+          <app-help-dot module="tasks-vault-audit" topic="processes" tooltip="Guía interactiva: procesos del sistema, herramientas y auditoría"></app-help-dot>
+          <a routerLink="/tools/functions" class="btn-action" title="Volver al módulo de Funciones">
+            <i data-feather="arrow-left" [size]="'14'"></i>
+            <span>Funciones</span>
+          </a>
+
           @if (activeTab === 'procesos') {
             <button type="button" class="btn-action" (click)="initProcess()" [disabled]="isLoading">
               <i data-feather="refresh-cw" [size]="'14'"></i>
@@ -41,44 +47,45 @@
       </div>
 
       <!-- ========================================== -->
-      <!-- TAB 1: PROCESOS EN EJECUCIÓN (sys-task)    -->
+      <!-- TAB 1: PROCESOS EN EJECUCIÓN (SO + SANDRA) -->
       <!-- ========================================== -->
       @if (activeTab === 'procesos') {
-        <div class="kpi-strip">
-          <div class="kpi-mini-card">
+        <div class="kpi-strip four">
+          <button type="button" class="kpi-mini-card kpi-clickable" [class.active]="processStatusFilter === 'ALL'"
+            (click)="setProcessStatusFilter('ALL')">
             <span class="kpi-lbl">Total Registrados</span>
             <strong class="kpi-num">{{ processKpis.total }}</strong>
-          </div>
-          <div class="kpi-mini-card success">
+            <span class="kpi-sub">SO + Historial Sandra</span>
+          </button>
+          <button type="button" class="kpi-mini-card success kpi-clickable" [class.active]="processStatusFilter === 'RUNNING'"
+            (click)="setProcessStatusFilter('RUNNING')">
             <span class="kpi-lbl">En Proceso</span>
             <strong class="kpi-num">{{ processKpis.running }}</strong>
-          </div>
-          <div class="kpi-mini-card muted">
+            <span class="kpi-sub">Activos en tiempo real</span>
+          </button>
+          <button type="button" class="kpi-mini-card muted kpi-clickable" [class.active]="processStatusFilter === 'DONE'"
+            (click)="setProcessStatusFilter('DONE')">
             <span class="kpi-lbl">Finalizados</span>
             <strong class="kpi-num">{{ processKpis.done }}</strong>
+            <span class="kpi-sub">Historial completado</span>
+          </button>
+          <div class="kpi-mini-card">
+            <span class="kpi-lbl">Recursos Activos</span>
+            <strong class="kpi-num mono">{{ (toolsResumen?.cpu_total_porcentaje || 0) | number:'1.1-2' }}%</strong>
+            <span class="kpi-sub">RAM: {{ toolsResumen?.mem_total_humana || '0 B' }}</span>
           </div>
         </div>
 
         <div class="panel-card">
           <div class="panel-toolbar">
             <div class="toolbar-group">
-              <label class="limit-select">
-                <span>Mostrar</span>
-                <select class="form-control form-control-sm" [formControl]="basicSelectedOptionCtrl">
-                  <option [value]="10">10</option>
-                  <option [value]="25">25</option>
-                  <option [value]="50">50</option>
-                  <option [value]="100">100</option>
-                </select>
-              </label>
-
               <div class="status-pills">
                 <button type="button" class="s-pill" [class.active]="processStatusFilter === 'ALL'"
-                  (click)="setProcessStatusFilter('ALL')">Todos</button>
+                  (click)="setProcessStatusFilter('ALL')">Todos ({{ processKpis.total }})</button>
                 <button type="button" class="s-pill running" [class.active]="processStatusFilter === 'RUNNING'"
-                  (click)="setProcessStatusFilter('RUNNING')">En Proceso</button>
+                  (click)="setProcessStatusFilter('RUNNING')">En Proceso ({{ processKpis.running }})</button>
                 <button type="button" class="s-pill done" [class.active]="processStatusFilter === 'DONE'"
-                  (click)="setProcessStatusFilter('DONE')">Finalizados</button>
+                  (click)="setProcessStatusFilter('DONE')">Finalizados ({{ processKpis.done }})</button>
               </div>
             </div>
 
@@ -88,63 +95,130 @@
             </div>
           </div>
 
-          <div class="table-scroll-wrap custom-scroll">
-            <ngx-datatable
-              [rows]="rowData"
-              [rowHeight]="52"
-              class="bootstrap core-bootstrap"
-              [columnMode]="ColumnMode.force"
-              [headerHeight]="40"
-              [footerHeight]="48"
-              [scrollbarH]="true"
-              [limit]="basicSelectedOption"
-              [class.loading]="isLoading"
-              [loadingIndicator]="isLoading">
-
-              <ngx-datatable-column name="PID" prop="pid" [width]="90">
-                <ng-template let-pid="value" ngx-datatable-cell-template>
-                  <span class="mono-badge">{{ pid }}</span>
-                </ng-template>
-              </ngx-datatable-column>
-
-              <ngx-datatable-column name="Programa" prop="programa" [width]="180">
-                <ng-template let-programa="value" ngx-datatable-cell-template>
-                  <span class="font-weight-bold text-dark">{{ programa }}</span>
-                </ng-template>
-              </ngx-datatable-column>
-
-              <ngx-datatable-column name="Argumento" prop="argumento" [width]="220">
-                <ng-template let-argumento="value" ngx-datatable-cell-template>
-                  <span class="text-truncate d-inline-block" style="max-width: 220px;" [title]="argumento">
-                    {{ argumento }}
-                  </span>
-                </ng-template>
-              </ngx-datatable-column>
-
-              <ngx-datatable-column name="Usuario" prop="usuario" [width]="130">
-                <ng-template let-usuario="value" ngx-datatable-cell-template>
-                  <span class="text-muted">{{ usuario }}</span>
-                </ng-template>
-              </ngx-datatable-column>
-
-              <ngx-datatable-column name="Tiempo" prop="tiempo" [width]="150">
-                <ng-template let-tiempo="value" ngx-datatable-cell-template>
-                  <span class="mono-text">{{ tiempo }}</span>
-                </ng-template>
-              </ngx-datatable-column>
-
-              <ngx-datatable-column name="Estatus" prop="estatus" [width]="120">
-                <ng-template let-estatus="value" ngx-datatable-cell-template>
-                  @if (estatus) {
-                    <span class="status-badge running">En Proceso</span>
-                  } @else {
-                    <span class="status-badge done">Finalizado</span>
+          @if (isLoading) {
+            <div class="state-box compact">
+              <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+              <p>Consultando procesos en ejecución y tareas de Sandra...</p>
+            </div>
+          } @else if (pagedProcesses.length > 0) {
+            <div class="table-responsive">
+              <table class="tm-modern-table">
+                <thead>
+                  <tr>
+                    <th style="width: 105px;">PID / ID</th>
+                    <th style="width: 95px;">Origen</th>
+                    <th>Programa / Función</th>
+                    <th>Argumento / Detalle</th>
+                    <th style="width: 130px;">Usuario</th>
+                    <th style="width: 135px;">Tiempo / Recursos</th>
+                    <th style="width: 125px;">Estatus</th>
+                    <th style="width: 72px;" class="text-right">Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of pagedProcesses; track row.origen + '-' + row.pid + '-' + $index) {
+                    <tr [ngClass]="row.estatus ? 'row-running' : 'row-done'">
+                      <td>
+                        <span class="mono-badge">{{ row.pid }}</span>
+                      </td>
+                      <td>
+                        <span class="tm-origin-pill" [ngClass]="'orig-' + row.origen.toLowerCase()">
+                          {{ row.origen === 'SO' ? 'SO Vivo' : row.origen === 'SANDRA' ? 'Sandra' : 'Local' }}
+                        </span>
+                      </td>
+                      <td>
+                        <strong class="tm-prog-name">{{ row.programa }}</strong>
+                      </td>
+                      <td>
+                        <span class="tm-arg-text" [title]="row.argumento">{{ row.argumento }}</span>
+                      </td>
+                      <td>
+                        <span class="tm-user-text">{{ row.usuario }}</span>
+                      </td>
+                      <td>
+                        <div class="tm-time-cell">
+                          <span class="mono-text">{{ row.tiempo }}</span>
+                          @if (row.cpu !== undefined || row.mem) {
+                            <small class="tm-resource-pill">
+                              CPU {{ (row.cpu || 0) | number:'1.0-1' }}% · {{ row.mem || '0 B' }}
+                            </small>
+                          }
+                        </div>
+                      </td>
+                      <td>
+                        @if (row.estatus) {
+                          <span class="status-badge running">
+                            <span class="tm-live-dot"></span>
+                            {{ row.estatusTexto || 'En Proceso' }}
+                          </span>
+                        } @else {
+                          <span class="status-badge done">
+                            {{ row.estatusTexto || 'Finalizado' }}
+                          </span>
+                        }
+                      </td>
+                      <td class="text-right">
+                        @if (row.estatus && row.rawPid) {
+                          <button
+                            type="button"
+                            class="btn-kill-row"
+                            (click)="finalizarProcesoFila(row)"
+                            [disabled]="killingPid === row.rawPid"
+                            title="Finalizar proceso (SIGTERM)">
+                            <i data-feather="square" [size]="'12'"></i>
+                          </button>
+                        } @else {
+                          <span class="text-muted">—</span>
+                        }
+                      </td>
+                    </tr>
                   }
-                </ng-template>
-              </ngx-datatable-column>
-            </ngx-datatable>
-          </div>
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <div class="state-box compact">
+              <i data-feather="cpu" [size]="'26'"></i>
+              <p>No se encontraron procesos activos ni ejecuciones recientes con el filtro actual.</p>
+              <button type="button" class="btn-action primary" (click)="initProcess()">Recargar procesos</button>
+            </div>
+          }
         </div>
+
+        <!-- Paginador Elegante 3 Zonas -->
+        @if (rowData.length > 0) {
+          <div class="tm-elegant-pagination">
+            <div class="pag-summary">
+              Mostrando <strong>{{ processPageStart }}–{{ processPageEnd }}</strong> de <strong>{{ rowData.length }}</strong> ·
+              <span class="text-mint"><strong>{{ processKpis.running }}</strong> en proceso</span> ·
+              <span class="text-slate"><strong>{{ processKpis.done }}</strong> finalizados</span>
+            </div>
+
+            <div class="pag-center">
+              <ngb-pagination
+                [collectionSize]="rowData.length"
+                [page]="processPage"
+                [pageSize]="processPageSize"
+                [maxSize]="5"
+                [rotate]="true"
+                [boundaryLinks]="true"
+                (pageChange)="onProcessPageChange($event)"
+                class="tm-ngb-pagination">
+              </ngb-pagination>
+            </div>
+
+            <div class="pag-size">
+              <span>Por pág.:</span>
+              <div class="size-pills">
+                @for (sz of processPageSizeOptions; track sz) {
+                  <button type="button" [class.active]="processPageSize === sz" (click)="setProcessPageSize(sz)">
+                    {{ sz }}
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+        }
       }
 
       <!-- ========================================== -->

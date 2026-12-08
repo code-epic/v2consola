@@ -22,6 +22,7 @@ import { CoreDirectivesModule } from "@core/directives/directives";
 import { CodemirrorModule, CodemirrorComponent } from "@ctrl/ngx-codemirror";
 import { NgSelectModule } from "@ng-select/ng-select";
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
+import { SandraHelpDotComponent } from "app/layout/components/sandra-help-dot/sandra-help-dot.component";
 
 @Component({
   selector: "app-register-api",
@@ -37,6 +38,7 @@ import { ContentHeaderComponent } from "app/layout/components/content-header/con
     CodemirrorModule,
     NgSelectModule,
     ContentHeaderComponent,
+    SandraHelpDotComponent,
   ],
 })
 export class RegisterApiComponent implements OnInit {

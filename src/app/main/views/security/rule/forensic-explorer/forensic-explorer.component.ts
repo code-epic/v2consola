@@ -11,6 +11,7 @@ import { FormsModule } from "@angular/forms";
 import { NgbModal, NgbModalConfig, NgbModule } from "@ng-bootstrap/ng-bootstrap";
 import { NgSelectModule } from "@ng-select/ng-select";
 import { CodemirrorModule } from "@ctrl/ngx-codemirror";
+import { SandraHelpDotComponent } from "app/layout/components/sandra-help-dot/sandra-help-dot.component";
 import Swal from "sweetalert2";
 
 import {
@@ -56,6 +57,7 @@ export interface ForensicPreset {
     NgbModule,
     NgSelectModule,
     CodemirrorModule,
+    SandraHelpDotComponent,
   ],
 })
 export class ForensicExplorerComponent implements OnInit {

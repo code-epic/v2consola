@@ -2095,3 +2095,183 @@ $fn-lav-active: #6e5fa8;
     }
   }
 }
+
+// Botón Ojo en Tarjetas y Modal de Vista Previa de Contenido
+.footer-icon-btn.btn-preview-eye {
+  color: #5b4c91;
+  background: #f4f2fb;
+  border-color: #dcd5f2;
+
+  &:hover {
+    background: #6e5fa8;
+    border-color: #6e5fa8;
+    color: #ffffff;
+  }
+}
+
+.modal-fnx-preview {
+  .modal-content {
+    border-radius: 16px;
+    border: 1px solid #e2dbf4;
+    overflow: hidden;
+  }
+
+  .fnx-preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 1rem 1.25rem;
+    background: linear-gradient(135deg, #fbfaff, #f3effb);
+    border-bottom: 1px solid #e6e0f5;
+
+    h5 {
+      font-size: 1rem;
+      font-weight: 800;
+      color: #2f2a45;
+    }
+
+    .preview-emblem {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: #6e5fa8;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .preview-ver-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 0.12rem 0.45rem;
+      border-radius: 6px;
+      background: #efeafc;
+      color: #5b4c91;
+    }
+
+    .preview-status-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 0.12rem 0.48rem;
+      border-radius: 999px;
+
+      &.is-on { background: #e8f5ed; color: #246845; }
+      &.is-off { background: #fef6ea; color: #8c5a18; }
+    }
+  }
+
+  .fnx-preview-body {
+    padding: 1.15rem 1.25rem;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .preview-meta-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+
+    .pm-item {
+      padding: 0.45rem 0.75rem;
+      border-radius: 9px;
+      background: #f8f7fc;
+      border: 1px solid #e6e2f2;
+      min-width: 110px;
+
+      &.pm-wide { flex: 1; min-width: 180px; }
+
+      span {
+        display: block;
+        font-size: 0.66rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        color: #7c7498;
+      }
+
+      strong {
+        font-size: 0.8rem;
+        color: #2f2a45;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+    }
+  }
+
+  .preview-code-card {
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #262f45;
+    background: #141926;
+
+    .preview-code-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.55rem 0.9rem;
+      background: #1c2436;
+      border-bottom: 1px solid #2a344d;
+
+      .dot-r, .dot-y, .dot-g {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        display: inline-block;
+      }
+      .dot-r { background: #f87171; }
+      .dot-y { background: #fbbf24; }
+      .dot-g { background: #34d399; }
+
+      .code-filename {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.76rem;
+        color: #cbd5e1;
+      }
+
+      .btn-preview-copy {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.22rem 0.6rem;
+        border-radius: 7px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.08);
+        color: #e2e8f0;
+        font-size: 0.72rem;
+        font-weight: 600;
+        cursor: pointer;
+
+        &:hover {
+          background: rgba(255, 255, 255, 0.16);
+        }
+      }
+    }
+
+    .preview-code-pre {
+      margin: 0;
+      padding: 1rem 1.15rem;
+      max-height: 400px;
+      overflow: auto;
+      background: #141926;
+      color: #e2e8f0;
+      font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      line-height: 1.58;
+      tab-size: 2;
+      white-space: pre;
+    }
+  }
+
+  .fnx-preview-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.85rem 1.25rem;
+    background: #faf9fe;
+    border-top: 1px solid #ece7f8;
+  }
+}

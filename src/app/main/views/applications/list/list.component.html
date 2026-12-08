@@ -11,7 +11,10 @@
              ngbTooltip="Ver todas las aplicaciones registradas">
           <div class="card-body d-flex align-items-center justify-content-between p-2">
             <div class="d-flex flex-column">
-              <span class="kpi-label">Total de Aplicaciones</span>
+              <span class="kpi-label d-inline-flex align-items-center" style="gap: 0.35rem;">
+                <span>Total de Aplicaciones</span>
+                <app-help-dot module="applications-git" topic="git-ops" size="sm" tooltip="Guía interactiva: Clonar, Pull, Merge y Menús"></app-help-dot>
+              </span>
               <h3 class="kpi-value text-slate">{{ totalApps }}</h3>
               <span class="kpi-subtext">Inventario global · {{ diskTotalApps }} en disco ({{ diskTotalSpace }})</span>
             </div>
@@ -475,7 +478,7 @@
             <ng-template ngx-datatable-cell-template let-row="row">
               <div class="d-flex align-items-center justify-content-center" style="gap: 6px;">
                 @if (!isAppClonada(row)) {
-                  <button type="button"
+                  <button *sandraPriv="'clonar'; route: 'applications/list'" type="button"
                     class="git-icon-btn"
                     (click)="Clonar(row)"
                     [disabled]="gitOp.active && (gitOp.phase === 'connecting' || gitOp.phase === 'running')"
@@ -486,7 +489,7 @@
                 }
 
                 @if (isAppClonada(row)) {
-                  <button type="button"
+                  <button *sandraPriv="'pull'; route: 'applications/list'" type="button"
                     class="git-icon-btn"
                     (click)="Pull(row)"
                     [disabled]="gitOp.active && (gitOp.phase === 'connecting' || gitOp.phase === 'running')"
@@ -496,7 +499,7 @@
                   </button>
 
                   @if (hasMultipleBranches(row)) {
-                    <button type="button"
+                    <button *sandraPriv="'merge'; route: 'applications/list'" type="button"
                       class="git-icon-btn"
                       (click)="Modal(ModalMerge, row)"
                       [disabled]="gitOp.active && (gitOp.phase === 'connecting' || gitOp.phase === 'running')"
@@ -506,7 +509,7 @@
                     </button>
                   }
 
-                  <button type="button"
+                  <button *sandraPriv="'ver_logs'; route: 'applications/list'" type="button"
                     class="git-icon-btn"
                     (click)="ModalExePlay(ModalPlay, row)"
                     [ngbTooltip]="'Ver historial de cambios de ' + row.proyecto"

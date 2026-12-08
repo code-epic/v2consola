@@ -24,6 +24,7 @@ import { CoreThemeCustomizerComponent } from "@core/components/theme-customizer/
 import { CoreDirectivesModule } from "@core/directives/directives";
 import { VerticalLayoutComponent } from "app/layout/vertical/vertical-layout.component";
 import { HorizontalLayoutComponent } from "app/layout/horizontal/horizontal-layout.component";
+import { SandraGuideModalComponent } from "app/layout/components/sandra-guide-modal/sandra-guide-modal.component";
 
 import { CoreMenuService } from "@core/components/core-menu/core-menu.service";
 import { CoreSidebarService } from "@core/components/core-sidebar/core-sidebar.service";
@@ -51,7 +52,8 @@ import { LoginService } from "@services/seguridad/login.service";
     CoreThemeCustomizerComponent,
     CoreDirectivesModule,
     VerticalLayoutComponent,
-    HorizontalLayoutComponent
+    HorizontalLayoutComponent,
+    SandraGuideModalComponent
 ]
 })
 export class AppComponent implements OnInit, OnDestroy {

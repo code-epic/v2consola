@@ -1,0 +1,340 @@
+<div class="ini-studio-shell">
+  <!-- ======================================================================= -->
+  <!-- HERO EJECUTIVO DE CONFIGURACIÓN sandra.ini                              -->
+  <!-- ======================================================================= -->
+  <section class="ini-hero-card">
+    <div class="ini-hero-top">
+      <div class="ini-brand">
+        <span class="ini-hero-orb">
+          <span [data-feather]="'file-text'" [size]="18"></span>
+        </span>
+        <div>
+          <div class="d-flex align-items-center flex-wrap" style="gap: 0.45rem;">
+            <h5 class="mb-0">Configuración Maestra <code>{{ listMeta?.archivo || 'sandra.ini' }}</code></h5>
+            <span class="ini-meta-pill">{{ listMeta?.peso_humano || '0 B' }}</span>
+            <span class="ini-meta-pill pill-hot">⚡ {{ countHotSections }} Hot-Reload</span>
+            <span class="ini-meta-pill pill-restart">🔄 {{ countRestartSections }} Reinicio</span>
+            <app-help-dot
+              module="security-waf"
+              topic="sandra-ini"
+              size="sm"
+              tooltip="Guía interactiva: sandra.ini, Hot-Reload, secretos y secciones protegidas">
+            </app-help-dot>
+          </div>
+          <small class="ini-hero-sub">
+            {{ listMeta?.total_secciones || 0 }} secciones · {{ listMeta?.total_claves || 0 }} claves
+            @if (listMeta?.fecha_modificacion) {
+              · Modificado {{ listMeta?.fecha_modificacion | date:'dd/MM/yyyy HH:mm:ss' }}
+            }
+          </small>
+        </div>
+      </div>
+
+      <div class="ini-hero-actions">
+        <button
+          type="button"
+          class="btn-ini btn-ini-soft"
+          (click)="cargarSecciones(false)"
+          [disabled]="isLoadingList"
+          ngbTooltip="Refrescar sandra.ini desde disco"
+          container="body">
+          <span [data-feather]="'refresh-cw'" [size]="13" [class.fa-spin]="isLoadingList"></span>
+          <span>Actualizar</span>
+        </button>
+
+        <button *sandraPriv="'recargar_ini'; route: 'security/rules'; defaultAllow: true"
+          type="button"
+          class="btn-ini btn-ini-mint"
+          (click)="recargarTodoEnCaliente()"
+          [disabled]="isReloading"
+          ngbTooltip="Recargar en caliente todos los subsistemas soportados sin reiniciar Sandra"
+          container="body">
+          <span [data-feather]="'zap'" [size]="13" [class.fa-spin]="isReloading"></span>
+          <span>{{ isReloading ? 'Recargando...' : 'Recargar en Caliente' }}</span>
+        </button>
+
+        <button *sandraPriv="'editar_ini'; route: 'security/rules'; defaultAllow: true"
+          type="button"
+          class="btn-ini btn-ini-primary"
+          (click)="abrirModalNuevaClave(true)"
+          ngbTooltip="Crear nueva clave o sección personalizada en sandra.ini"
+          container="body">
+          <span [data-feather]="'plus'" [size]="13"></span>
+          <span>Nueva Clave</span>
+        </button>
+      </div>
+    </div>
+
+    @if (lastActionBanner) {
+      <div class="ini-status-banner" [ngClass]="'banner-' + lastActionBanner.tone">
+        <div class="d-flex align-items-center flex-wrap" style="gap: 0.45rem;">
+          <span [data-feather]="lastActionBanner.tone === 'success' ? 'check-circle' : 'alert-triangle'" [size]="14"></span>
+          <strong>{{ lastActionBanner.text }}</strong>
+          @if (lastActionBanner.components && lastActionBanner.components.length > 0) {
+            <span class="banner-comps">Recargados: {{ lastActionBanner.components.join(', ') }}</span>
+          }
+        </div>
+        <button type="button" class="btn-banner-x" (click)="lastActionBanner = null">&times;</button>
+      </div>
+    }
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- ESPACIO DE TRABAJO 2 COLUMNAS: SECCIONES + EDITOR CRUD DE CLAVES        -->
+  <!-- ======================================================================= -->
+  <div class="ini-workspace-grid">
+    <!-- RAIL IZQUIERDO: SECCIONES -->
+    <aside class="ini-sections-rail">
+      <div class="rail-search-box">
+        <span [data-feather]="'search'" [size]="13"></span>
+        <input
+          type="text"
+          [(ngModel)]="searchSection"
+          (keyup.enter)="cargarSecciones(false)"
+          placeholder="Buscar sección o clave..." />
+        @if (searchSection) {
+          <button type="button" class="btn-clear-sm" (click)="searchSection = ''; cargarSecciones(false)">&times;</button>
+        }
+      </div>
+
+      <div class="rail-filter-pills">
+        <button type="button" [class.active]="hotFilter === ''" (click)="setHotFilter('')">Todas</button>
+        <button type="button" [class.active]="hotFilter === 'true'" (click)="setHotFilter('true')">⚡ Caliente</button>
+        <button type="button" [class.active]="hotFilter === 'false'" (click)="setHotFilter('false')">🔄 Reinicio</button>
+      </div>
+
+      <div class="ini-sections-list">
+        @for (sec of secciones; track sec.seccion) {
+          <button
+            type="button"
+            class="ini-section-item"
+            [class.active]="selectedSectionName === sec.seccion"
+            (click)="seleccionarSeccion(sec.seccion)">
+            <div class="sec-item-top">
+              <strong class="sec-name">[{{ sec.seccion }}]</strong>
+              <div class="d-flex align-items-center" style="gap: 0.25rem;">
+                @if (isProtectedSection(sec.seccion)) {
+                  <span class="sec-lock-ico" title="Sección crítica protegida (no permite eliminar claves)">
+                    <span [data-feather]="'lock'" [size]="11"></span>
+                  </span>
+                }
+                <span class="sec-count-badge">{{ sec.total_claves }}</span>
+              </div>
+            </div>
+            @if (sec.descripcion) {
+              <p class="sec-desc">{{ sec.descripcion }}</p>
+            }
+            <div class="sec-item-foot">
+              <span class="sec-mode-tag" [class.is-hot]="sec.hot_reload">
+                {{ sec.hot_reload ? '⚡ Hot-Reload' : '🔄 Requiere reinicio' }}
+              </span>
+            </div>
+          </button>
+        } @empty {
+          <div class="ini-empty-rail">
+            {{ isLoadingList ? 'Cargando secciones...' : 'Sin secciones que coincidan con el filtro.' }}
+          </div>
+        }
+      </div>
+    </aside>
+
+    <!-- PANEL DERECHO: EDITOR DE CLAVES -->
+    <section class="ini-keys-panel">
+      @if (activeSection) {
+        <div class="keys-panel-head">
+          <div>
+            <div class="d-flex align-items-center flex-wrap" style="gap: 0.45rem;">
+              <h5 class="mb-0"><code>[{{ activeSection.seccion }}]</code></h5>
+              <span class="sec-mode-tag" [class.is-hot]="activeSection.hot_reload">
+                {{ activeSection.hot_reload ? '⚡ Recarga en Caliente' : '🔄 Requiere Reinicio' }}
+              </span>
+              @if (isProtectedSection(activeSection.seccion)) {
+                <span class="protected-pill">🔒 Protegida</span>
+              }
+            </div>
+            @if (activeSection.descripcion) {
+              <small class="text-muted">{{ activeSection.descripcion }}</small>
+            }
+          </div>
+
+          <div class="keys-head-actions">
+            <div class="key-filter-input">
+              <span [data-feather]="'search'" [size]="12"></span>
+              <input type="text" [(ngModel)]="searchKey" placeholder="Filtrar claves..." />
+            </div>
+
+            <button *sandraPriv="'editar_ini'; route: 'security/rules'; defaultAllow: true" type="button" class="btn-ini btn-ini-soft btn-sm" (click)="abrirModalNuevaClave(false)">
+              <span [data-feather]="'plus'" [size]="13"></span>
+              <span>Clave</span>
+            </button>
+
+            @if (dirtyKeys.size > 0) {
+              <button type="button" class="btn-ini btn-ini-soft btn-sm" (click)="descartarCambiosLote()">
+                Descartar
+              </button>
+              <button *sandraPriv="'editar_ini'; route: 'security/rules'; defaultAllow: true"
+                type="button"
+                class="btn-ini btn-ini-primary btn-sm"
+                (click)="guardarCambiosLote()"
+                [disabled]="isSavingBatch">
+                <span [data-feather]="'save'" [size]="13"></span>
+                <span>{{ isSavingBatch ? 'Guardando...' : 'Guardar (' + dirtyKeys.size + ')' }}</span>
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Tabla/Lista Moderna de Claves -->
+        <div class="ini-keys-list">
+          @for (k of filteredKeys; track k.clave) {
+            <div class="ini-key-row" [class.is-dirty]="dirtyKeys.has(k.clave)">
+              <div class="key-meta-col">
+                <div class="d-flex align-items-center flex-wrap" style="gap: 0.35rem;">
+                  <code class="key-name">{{ k.clave }}</code>
+                  @if (k.es_secreto) {
+                    <span class="badge-secret">🔒 Secreto</span>
+                  }
+                  <span class="badge-reload" [class.is-hot]="k.hot_reload">
+                    {{ k.hot_reload ? '⚡' : '🔄' }}
+                  </span>
+                </div>
+                @if (k.comentario) {
+                  <small class="key-comment"># {{ k.comentario }}</small>
+                }
+              </div>
+
+              <div class="key-value-col">
+                @if (k.es_secreto) {
+                  <div class="secret-masked-box">
+                    <code>{{ k.definido ? '••••••••••••' : '(vacío)' }}</code>
+                    <button type="button" class="btn-link-edit" (click)="abrirModalEditarClave(k)">Cambiar valor</button>
+                  </div>
+                } @else if (isBooleanValue(draftValues[k.clave])) {
+                  <label class="ini-bool-switch" [class.on]="getBoolState(k.clave)">
+                    <input type="checkbox" [checked]="getBoolState(k.clave)" (change)="toggleBoolKey(k.clave)" />
+                    <span class="sw-track"><span class="sw-thumb"></span></span>
+                    <code>{{ getBoolState(k.clave) ? 'true' : 'false' }}</code>
+                  </label>
+                } @else {
+                  <input
+                    type="text"
+                    class="ini-inline-input"
+                    [ngModel]="draftValues[k.clave]"
+                    (ngModelChange)="onDraftChange(k.clave, $event)"
+                    [placeholder]="'Valor para ' + k.clave" />
+                }
+              </div>
+
+              <div class="key-actions-col">
+                <button
+                  type="button"
+                  class="btn-key-ico"
+                  (click)="abrirModalEditarClave(k)"
+                  ngbTooltip="Editar clave y comentario"
+                  container="body">
+                  <span [data-feather]="'edit-3'" [size]="13"></span>
+                </button>
+                <button
+                  type="button"
+                  class="btn-key-ico btn-del"
+                  [disabled]="isProtectedSection(activeSection.seccion)"
+                  (click)="eliminarClave(k)"
+                  [ngbTooltip]="isProtectedSection(activeSection.seccion) ? 'Sección crítica protegida (no eliminable)' : 'Eliminar clave'"
+                  container="body">
+                  <span [data-feather]="'trash-2'" [size]="13"></span>
+                </button>
+              </div>
+            </div>
+          } @empty {
+            <div class="ini-empty-keys">
+              {{ isLoadingSection ? 'Leyendo claves...' : 'No hay claves que coincidan con el filtro.' }}
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="ini-empty-keys py-5">
+          Selecciona una sección en el panel izquierdo para ver y editar sus claves de <code>sandra.ini</code>.
+        </div>
+      }
+    </section>
+  </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL CREAR / EDITAR CLAVE EN sandra.ini (CON TECLA ESC)                  -->
+<!-- ========================================================================= -->
+@if (showKeyModal) {
+  <div class="ini-modal-backdrop" (click)="cerrarModalClave()">
+    <div class="ini-modal-dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="ini-modal-head">
+        <div class="d-flex align-items-center" style="gap: 0.65rem;">
+          <span class="ini-hero-orb sm">
+            <span [data-feather]="modalIsEdit ? 'edit-3' : 'plus-circle'" [size]="16"></span>
+          </span>
+          <div>
+            <h5 class="mb-0">{{ modalIsEdit ? 'Editar Clave en sandra.ini' : 'Nueva Clave / Sección en sandra.ini' }}</h5>
+            <small>Guardado atómico (<code>0640</code>) con recarga en caliente automática si la sección lo soporta</small>
+          </div>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 0.45rem;">
+          <span class="ini-esc-kbd">ESC</span>
+          <button type="button" class="ini-modal-x" (click)="cerrarModalClave()">&times;</button>
+        </div>
+      </div>
+
+      <div class="ini-modal-body">
+        <div class="ini-form-grid">
+          <div class="ini-field">
+            <label>Sección <span>*</span></label>
+            <input
+              type="text"
+              class="ini-input font-monospace"
+              [(ngModel)]="modalSeccion"
+              [readonly]="modalIsEdit"
+              placeholder="Ej: globals, log, mi_seccion" />
+          </div>
+          <div class="ini-field">
+            <label>Clave <span>*</span></label>
+            <input
+              type="text"
+              class="ini-input font-monospace"
+              [(ngModel)]="modalClave"
+              [readonly]="modalIsEdit"
+              placeholder="Ej: ibs_log_enabled" />
+          </div>
+        </div>
+
+        <div class="ini-field mt-75">
+          <label>
+            Valor
+            @if (modalEsSecreto) {
+              <span class="badge-secret ml-50">🔒 Clave Secreta (ingrese el nuevo valor)</span>
+            }
+          </label>
+          <input
+            [type]="modalEsSecreto ? 'password' : 'text'"
+            class="ini-input font-monospace"
+            [(ngModel)]="modalValor"
+            [placeholder]="modalEsSecreto ? 'Nuevo valor secreto...' : 'Ej: true, 300, warn,error'" />
+        </div>
+
+        <div class="ini-field mt-75">
+          <label>Comentario (opcional)</label>
+          <input
+            type="text"
+            class="ini-input"
+            [(ngModel)]="modalComentario"
+            placeholder="Describe el propósito de esta clave en sandra.ini" />
+        </div>
+      </div>
+
+      <div class="ini-modal-foot">
+        <button type="button" class="btn-ini btn-ini-soft" (click)="cerrarModalClave()">Cancelar</button>
+        <button type="button" class="btn-ini btn-ini-primary" (click)="guardarClaveModal()" [disabled]="isSavingKey">
+          <span [data-feather]="'save'" [size]="13"></span>
+          <span>{{ isSavingKey ? 'Guardando...' : 'Guardar en sandra.ini' }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+}

@@ -72,6 +72,18 @@
       </li>
     }
 
+    <!-- Botón Guía Interactiva Global (Contextual al módulo actual) -->
+    <li class="nav-item d-flex align-items-center mr-1">
+      <button
+        type="button"
+        class="navbar-guide-btn"
+        (click)="abrirGuiaGlobal($event)"
+        title="Abrir Guía Interactiva del Sistema Sandra (detecta el módulo actual)">
+        <span [data-feather]="'book-open'" [size]="14"></span>
+        <span class="d-none d-md-inline">Guía</span>
+      </button>
+    </li>
+
     <!-- Navbar Version Badge (Glassmorphic Minimalist) -->
     <li class="nav-item d-none d-sm-flex align-items-center mr-1">
       <div class="navbar-version-glass" [title]="'v' + appVersion + ' (' + appBuild + ') • ' + formattedDateTime">
@@ -116,6 +128,8 @@
         @if (!bDirectorioActivo) {
           <div class="dropdown-divider"></div>
         }
+        <a ngbDropdownItem (click)="abrirGuiaGlobal($event)"><span [data-feather]="'book-open'" [class]="'mr-50'"></span>
+      Guía Interactiva</a>
         <a ngbDropdownItem [routerLink]="['/options/upgrade']"><span [data-feather]="'gift'" [class]="'mr-50'"></span>
       Novedades</a>
       <a ngbDropdownItem (click)="logout()"><span [data-feather]="'power'" [class]="'mr-50'"></span> Salir</a>

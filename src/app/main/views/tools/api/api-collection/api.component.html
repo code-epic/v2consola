@@ -29,19 +29,19 @@
       </div>
 
       <div class="flow-actions-group">
-        <a [routerLink]="'/tools/applications/register-api/Registrar/' + urlControl" class="btn-flow-link btn-flow-accent" ngbTooltip="Registrar un nuevo endpoint">
+        <a *sandraPriv="'nuevaApi'; route: 'tools/applications'" [routerLink]="'/tools/applications/register-api/Registrar/' + urlControl" class="btn-flow-link btn-flow-accent" ngbTooltip="Registrar un nuevo endpoint">
           <span [data-feather]="'plus'" [size]="13"></span>
           <span>Nueva API</span>
         </a>
-        <button type="button" class="btn-flow-link" (click)="ModalExportarArchivo(ModalExportar)" ngbTooltip="Exportar colección apicore">
+        <button *sandraPriv="'exportar'; route: 'tools/applications'" type="button" class="btn-flow-link" (click)="ModalExportarArchivo(ModalExportar)" ngbTooltip="Exportar colección apicore">
           <span [data-feather]="'download'" [size]="13"></span>
           <span>Exportar</span>
         </button>
-        <button type="button" class="btn-flow-link" (click)="ModalSubirArchivo(ModalSubir)" ngbTooltip="Importar paquete .zip, .json o .csv">
+        <button *sandraPriv="'importar'; route: 'tools/applications'" type="button" class="btn-flow-link" (click)="ModalSubirArchivo(ModalSubir)" ngbTooltip="Importar paquete .zip, .json o .csv">
           <span [data-feather]="'upload'" [size]="13"></span>
           <span>Importar</span>
         </button>
-        <button type="button" class="btn-flow-link" (click)="ListadoApis()" ngbTooltip="Generar catálogo técnico en PDF">
+        <button *sandraPriv="'imprimir'; route: 'tools/applications'" type="button" class="btn-flow-link" (click)="ListadoApis()" ngbTooltip="Generar catálogo técnico en PDF">
           <span [data-feather]="'file-text'" [size]="13"></span>
           <span>PDF</span>
         </button>
@@ -339,7 +339,7 @@
                   ngbTooltip="Abrir en Laboratorio API" placement="top" container="body">
                   <span [data-feather]="'play'" [size]="14"></span>
                 </button>
-                <button [routerLink]="'/tools/applications/update-api/' + row.funcion + '/' + urlControl"
+                <button *sandraPriv="'editar'; route: 'tools/applications'" [routerLink]="'/tools/applications/update-api/' + row.funcion + '/' + urlControl"
                   type="button"
                   class="btn btn-formal-icon btn-action-edit"
                   ngbTooltip="Editar configuración" placement="top" container="body">

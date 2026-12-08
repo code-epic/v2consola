@@ -126,15 +126,15 @@
               <i data-feather="message-square"></i>
               <span>Mensaje</span>
             </button>
-            <button class="action-btn" (click)="viewDetails()">
+            <button *sandraPriv="'AuditarUsuario'; route: 'soporte/monitoreo'" class="action-btn" (click)="viewDetails()">
               <i data-feather="activity"></i>
               <span>Detalles</span>
             </button>
-            <button class="action-btn" (click)="sendInstruction()">
+            <button *sandraPriv="'VerLogs'; route: 'soporte/monitoreo'" class="action-btn" (click)="sendInstruction()">
               <i data-feather="terminal"></i>
               <span>Terminal</span>
             </button>
-            <button class="action-btn text-danger">
+            <button *sandraPriv="'DesconectarAsistente'; route: 'soporte/monitoreo'" class="action-btn text-danger">
               <i data-feather="power"></i>
               <span>Apagar</span>
             </button>

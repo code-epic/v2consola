@@ -21,7 +21,9 @@ import { CoreCommonModule } from '@core/common.module';
 import { CoreDirectivesModule } from '@core/directives/directives';
 import { CorePipesModule } from '@core/pipes/pipes.module';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
-import { Subscription } from 'rxjs';
+import { SandraHelpDotComponent } from 'app/layout/components/sandra-help-dot/sandra-help-dot.component';
+import { Subscription, forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import {
   ApiService,
   ResumenRecognitionTools,
@@ -40,6 +42,11 @@ export interface TaskProcessRow {
   usuario: string;
   tiempo: string;
   estatus: boolean;
+  estatusTexto?: string;
+  origen: 'SO' | 'SANDRA' | 'LOCAL';
+  cpu?: number;
+  mem?: string;
+  rawPid?: number;
 }
 
 @Component({
@@ -59,6 +66,7 @@ export interface TaskProcessRow {
     CoreDirectivesModule,
     CorePipesModule,
     ContentHeaderComponent,
+    SandraHelpDotComponent,
   ],
 })
 export class TaskMonitorComponent implements OnInit, OnDestroy {
@@ -86,6 +94,36 @@ export class TaskMonitorComponent implements OnInit, OnDestroy {
   basicSelectedOptionCtrl = new FormControl(10);
   get basicSelectedOption() {
     return Number(this.basicSelectedOptionCtrl.value) || 10;
+  }
+
+  public processPage: number = 1;
+  public processPageSize: number = 10;
+  public readonly processPageSizeOptions: number[] = [10, 20, 35, 50];
+
+  get pagedProcesses(): TaskProcessRow[] {
+    const list = this.rowData;
+    const maxP = Math.max(1, Math.ceil(list.length / this.processPageSize));
+    if (this.processPage > maxP) this.processPage = 1;
+    const start = (this.processPage - 1) * this.processPageSize;
+    return list.slice(start, start + this.processPageSize);
+  }
+
+  get processPageStart(): number {
+    return this.rowData.length > 0 ? (this.processPage - 1) * this.processPageSize + 1 : 0;
+  }
+
+  get processPageEnd(): number {
+    return Math.min(this.processPage * this.processPageSize, this.rowData.length);
+  }
+
+  setProcessPageSize(size: number): void {
+    this.processPageSize = size;
+    this.basicSelectedOptionCtrl.setValue(size, { emitEvent: false });
+    this.processPage = 1;
+  }
+
+  onProcessPageChange(page: number): void {
+    this.processPage = page;
   }
 
   private _isLoading = signal<boolean>(false);
@@ -249,6 +287,7 @@ export class TaskMonitorComponent implements OnInit, OnDestroy {
       }),
       this.searchValueCtrl.valueChanges.subscribe((val) => {
         this._processSearch.set(val || '');
+        this.processPage = 1;
         if (this.table) this.table.offset = 0;
         this.cdr.markForCheck();
       }),
@@ -275,6 +314,7 @@ export class TaskMonitorComponent implements OnInit, OnDestroy {
 
   setProcessStatusFilter(filter: 'ALL' | 'RUNNING' | 'DONE') {
     this._processStatusFilter.set(filter);
+    this.processPage = 1;
     if (this.table) this.table.offset = 0;
   }
 
@@ -288,21 +328,132 @@ export class TaskMonitorComponent implements OnInit, OnDestroy {
     );
   }
 
+  private formatSecondsHuman(seg: number): string {
+    const s = Math.max(0, Math.round(Number(seg) || 0));
+    if (s < 60) return `${s}s`;
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    if (m < 60) return `${m}m ${rem}s`;
+    const h = Math.floor(m / 60);
+    return `${h}h ${m % 60}m`;
+  }
+
   async initProcess() {
     this._isLoading.set(true);
     try {
-      const lst = await this.taskService.keys();
-      if (!lst || lst.length === 0) {
-        this._allProcesses.set([]);
-        return;
+      // 1. Cargar en paralelo: procesos vivos del SO (recognition/tools), historial real de Sandra (recognition/usage) y tareas locales (IndexedDB)
+      const [remoteData, localRows] = await Promise.all([
+        new Promise<{ toolsRes: any; usageRes: any }>((resolve) => {
+          forkJoin({
+            toolsRes: this.apiService.GetRecognitionTools().pipe(catchError(() => of(null))),
+            usageRes: this.apiService.GetRecognitionToolUsage('all', 80).pipe(catchError(() => of(null))),
+          }).subscribe({
+            next: (res) => resolve(res),
+            error: () => resolve({ toolsRes: null, usageRes: null }),
+          });
+        }),
+        this.cargarTareasLocalesIDB(),
+      ]);
+
+      const combined: TaskProcessRow[] = [];
+      const seenKeys = new Set<string>();
+
+      // A) Procesos activos en vivo del SO desde recognition/tools
+      const toolsPayload: ResumenRecognitionTools | null =
+        remoteData.toolsRes?.contenido ?? remoteData.toolsRes?.Contenido ?? remoteData.toolsRes;
+      if (toolsPayload && Array.isArray(toolsPayload.herramientas)) {
+        this._toolsResumen.set(toolsPayload);
+        for (const tool of toolsPayload.herramientas) {
+          for (const proc of tool.procesos || []) {
+            const key = `SO-${proc.pid}`;
+            if (seenKeys.has(key)) continue;
+            seenKeys.add(key);
+            combined.push({
+              pid: String(proc.pid),
+              rawPid: proc.pid,
+              programa: tool.nombre || 'binario',
+              argumento: proc.comando || tool.ruta || '---',
+              usuario: proc.usuario_so || 'sandra',
+              tiempo: proc.tiempo_activo || 'En ejecución',
+              estatus: true,
+              estatusTexto: proc.estado || 'En Proceso',
+              origen: 'SO',
+              cpu: proc.cpu_porcentaje,
+              mem: proc.mem_humana,
+            });
+          }
+        }
       }
 
+      // B) Historial real de ejecuciones en Sandra (recognition/usage)
+      const usagePayload: AnalisisUsoTool | null =
+        remoteData.usageRes?.contenido ?? remoteData.usageRes?.Contenido ?? remoteData.usageRes;
+      if (usagePayload && Array.isArray(usagePayload.ultimas_ejecuciones)) {
+        for (const ej of usagePayload.ultimas_ejecuciones) {
+          const shortId = (ej.id || '').substring(0, 8) || '---';
+          const key = `SANDRA-${ej.id || shortId}`;
+          if (seenKeys.has(key)) continue;
+          seenKeys.add(key);
+          const isRunning =
+            ej.estatus === 0 ||
+            String(ej.estatus_texto || '').toLowerCase().includes('proceso') ||
+            String(ej.estatus_texto || '').toLowerCase().includes('ejecuci');
+          const argParts = [ej.ip, ej.peso_humano].filter(Boolean);
+          combined.push({
+            pid: shortId,
+            programa: ej.documento || 'Tarea Sandra',
+            argumento: argParts.length ? argParts.join(' · ') : (ej.inicio || '---'),
+            usuario: ej.usuario || 'sistema',
+            tiempo:
+              ej.segundos != null && ej.segundos > 0
+                ? this.formatSecondsHuman(ej.segundos)
+                : isRunning
+                  ? 'En ejecución'
+                  : (ej.fin || ej.inicio || '---'),
+            estatus: isRunning,
+            estatusTexto: ej.estatus_texto || (isRunning ? 'En Proceso' : 'Finalizado'),
+            origen: 'SANDRA',
+          });
+        }
+      }
+
+      // C) Tareas locales registradas en IndexedDB
+      for (const lr of localRows) {
+        const key = `LOCAL-${lr.pid}-${lr.programa}`;
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        combined.push(lr);
+      }
+
+      // Ordenar: procesos activos primero (SO primero), luego historial
+      combined.sort((a, b) => {
+        if (a.estatus !== b.estatus) return a.estatus ? -1 : 1;
+        if (a.origen !== b.origen) {
+          const w = (o: string) => (o === 'SO' ? 0 : o === 'SANDRA' ? 1 : 2);
+          return w(a.origen) - w(b.origen);
+        }
+        return 0;
+      });
+
+      this._allProcesses.set(combined);
+    } catch (error) {
+      console.error('[TaskMonitor] Error cargando procesos:', error);
+    } finally {
+      this._isLoading.set(false);
+      this.cdr.markForCheck();
+    }
+  }
+
+  private async cargarTareasLocalesIDB(): Promise<TaskProcessRow[]> {
+    try {
+      const lst = await this.taskService.keys();
+      if (!lst || lst.length === 0) return [];
       const items = await Promise.all(
-        lst.map(async (e: string) => {
+        lst.map(async (e: any) => {
           const data = await this.taskService.get(e);
           if (!data) return null;
           return {
-            pid: (data.id || '').substring(0, 6),
+            pid: String(data.id || e || '').substring(0, 8),
             programa: data.funcion || '---',
             argumento: data.nombre || '---',
             usuario: data.usuario || 'sistema',
@@ -311,17 +462,42 @@ export class TaskMonitorComponent implements OnInit, OnDestroy {
                 ? 'En ejecución'
                 : new Date(data.fin).toUTCString().substring(0, 16),
             estatus: !!data.estatus,
+            estatusTexto: data.estatus ? 'En Proceso' : 'Finalizado',
+            origen: 'LOCAL',
           } as TaskProcessRow;
         }),
       );
-
-      this._allProcesses.set(items.filter((x): x is TaskProcessRow => x !== null));
-    } catch (error) {
-      console.error('[TaskMonitor] Error cargando procesos:', error);
-    } finally {
-      this._isLoading.set(false);
-      this.cdr.markForCheck();
+      return items.filter((x): x is TaskProcessRow => x !== null);
+    } catch {
+      return [];
     }
+  }
+
+  public finalizarProcesoFila(row: TaskProcessRow): void {
+    if (!row?.rawPid || !row?.programa) return;
+    Swal.fire({
+      title: `¿Finalizar proceso PID ${row.rawPid}?`,
+      html: `Se enviará señal <strong>SIGTERM</strong> al binario <code>${row.programa}</code>.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, finalizar',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#c4546b',
+      cancelButtonColor: '#8c85a6',
+    }).then((res) => {
+      if (!res.isConfirmed) return;
+      this._killingPid.set(row.rawPid!);
+      this.apiService.KillRecognitionToolPid(row.programa, row.rawPid!, { forzar: false }).subscribe({
+        next: () => {
+          this._killingPid.set(null);
+          this.initProcess();
+        },
+        error: () => {
+          this._killingPid.set(null);
+          this.cdr.markForCheck();
+        },
+      });
+    });
   }
 
   buscarElemento(pid: string) {

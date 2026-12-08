@@ -40,15 +40,15 @@
       </div>
 
       <div class="flow-actions-group">
-        <button type="button" class="btn-flow-link btn-flow-accent" (click)="ModalAdd(ModalAddFunction)" ngbTooltip="Registrar nueva función">
+        <button *sandraPriv="'nuevaFuncion'; route: 'tools/functions'" type="button" class="btn-flow-link btn-flow-accent" (click)="ModalAdd(ModalAddFunction)" ngbTooltip="Registrar nueva función">
           <span [data-feather]="'plus'" [size]="13"></span>
           <span>Nueva Función</span>
         </button>
-        <button type="button" class="btn-flow-link" (click)="ModalExportarArchivo(ModalExportar)" ngbTooltip="Exportar colección de funciones">
+        <button *sandraPriv="'exportar'; route: 'tools/functions'" type="button" class="btn-flow-link" (click)="ModalExportarArchivo(ModalExportar)" ngbTooltip="Exportar colección de funciones">
           <span [data-feather]="'download'" [size]="13"></span>
           <span>Exportar</span>
         </button>
-        <button type="button" class="btn-flow-link" (click)="ModalSubirArchivo(ModalSubir)" ngbTooltip="Importar paquete comprimido">
+        <button *sandraPriv="'importar'; route: 'tools/functions'" type="button" class="btn-flow-link" (click)="ModalSubirArchivo(ModalSubir)" ngbTooltip="Importar paquete comprimido">
           <span [data-feather]="'upload'" [size]="13"></span>
           <span>Importar</span>
         </button>
@@ -325,12 +325,17 @@
 
             <!-- Pie con Acciones Interactivas -->
             <div class="card-footer-matte">
-              <button type="button" class="footer-edit-trigger" (click)="ModalEdit(ModalEditFunction, row)">
+              <button *sandraPriv="'editar'; route: 'tools/functions'" type="button" class="footer-edit-trigger" (click)="ModalEdit(ModalEditFunction, row)">
                 <span [data-feather]="'edit'" [size]="13"></span>
                 <span>Editar Código</span>
               </button>
 
               <div class="d-flex align-items-center" style="gap: 5px;">
+                <button type="button" class="footer-icon-btn btn-preview-eye"
+                  (click)="ModalPreview(ModalPreviewFunction, row)"
+                  ngbTooltip="Visualizar contenido" placement="top" container="body">
+                  <span [data-feather]="'eye'" [size]="13"></span>
+                </button>
                 @if (row.tiempo && row.tiempo !== '') {
                   <button type="button" class="footer-icon-btn btn-cron"
                     (click)="ModalConfig(ModalConfigFunction, row)"
@@ -383,7 +388,13 @@
                 {{ isRowActive(row) ? 'Activa' : 'Inactiva' }}
               </span>
 
-              <button type="button" class="footer-icon-btn"
+              <button type="button" class="footer-icon-btn btn-preview-eye"
+                (click)="ModalPreview(ModalPreviewFunction, row)"
+                ngbTooltip="Visualizar contenido" placement="top" container="body">
+                <span [data-feather]="'eye'" [size]="13"></span>
+              </button>
+
+              <button *sandraPriv="'editar'; route: 'tools/functions'" type="button" class="footer-icon-btn"
                 (click)="ModalEdit(ModalEditFunction, row)"
                 ngbTooltip="Editar código" placement="top" container="body">
                 <span [data-feather]="'edit'" [size]="13"></span>
@@ -928,7 +939,12 @@
       </button>
     </div>
 
-    <form class="auth-login-form" [formGroup]="loginForm" (ngSubmit)="Editarfuncion()">
+    <form class="auth-login-form"
+      [formGroup]="loginForm"
+      [sandraFormPriv]="'editar'"
+      [sandraFormGroup]="loginForm"
+      [sandraFormRoute]="'tools/functions'"
+      (ngSubmit)="Editarfuncion()">
       <div class="modal-body p-3" tabindex="0" ngbAutofocus>
         <div class="col-xl-12 col-md-12 col-12 p-0">
           <div class="row">
@@ -1499,4 +1515,89 @@
       </div>
     </div>
   </div>
+</ng-template>
+
+<!-- ========================================================================= -->
+<!-- MODAL: VISUALIZAR CONTENIDO DE FUNCIÓN (SOLO LECTURA)                     -->
+<!-- ========================================================================= -->
+<ng-template #ModalPreviewFunction let-modal>
+  @if (previewFunction) {
+    <div class="fnx-preview-shell">
+      <div class="fnx-preview-header">
+        <div class="d-flex align-items-center" style="gap: 12px;">
+          <span class="preview-emblem">
+            <span [data-feather]="'eye'" [size]="18"></span>
+          </span>
+          <div>
+            <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
+              <h5 class="mb-0">{{ previewFunction.nombre }}</h5>
+              <span class="preview-ver-tag">v{{ previewFunction.version || '0.0.1' }}</span>
+              <span class="preview-status-tag" [ngClass]="isRowActive(previewFunction) ? 'is-on' : 'is-off'">
+                {{ isRowActive(previewFunction) ? 'Activa' : 'Inactiva' }}
+              </span>
+            </div>
+            <small class="text-muted">{{ previewFunction.descripcion || 'Sin descripción registrada' }}</small>
+          </div>
+        </div>
+        <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Cerrar">
+          &times;
+        </button>
+      </div>
+
+      <div class="fnx-preview-body" tabindex="0" ngbAutofocus>
+        <div class="preview-meta-strip">
+          <div class="pm-item">
+            <span>Lenguaje</span>
+            <strong>{{ previewFunction.lenguaje || 'N/D' }}</strong>
+          </div>
+          <div class="pm-item">
+            <span>Clasificación</span>
+            <strong>{{ previewFunction.tipo || 'N/D' }}</strong>
+          </div>
+          <div class="pm-item">
+            <span>Retorno</span>
+            <strong>{{ previewFunction.retorno || 'NULL' }}</strong>
+          </div>
+          @if (previewFunction.tiempo) {
+            <div class="pm-item">
+              <span>Cron</span>
+              <strong>{{ previewFunction.tiempo }}</strong>
+            </div>
+          }
+          @if (previewFunction.parametros) {
+            <div class="pm-item pm-wide">
+              <span>Parámetros</span>
+              <strong>{{ previewFunction.parametros }}</strong>
+            </div>
+          }
+        </div>
+
+        <div class="preview-code-card">
+          <div class="preview-code-topbar">
+            <div class="d-flex align-items-center" style="gap: 6px;">
+              <span class="dot-r"></span>
+              <span class="dot-y"></span>
+              <span class="dot-g"></span>
+              <span class="code-filename ml-50">{{ previewFunction.nombre }}</span>
+            </div>
+            <button type="button" class="btn-preview-copy" (click)="copiarCodigoPreview()">
+              <span [data-feather]="'copy'" [size]="12"></span>
+              <span>Copiar código</span>
+            </button>
+          </div>
+          <pre class="preview-code-pre"><code>{{ previewFunction.codigo || '// Esta función no tiene código fuente registrado.' }}</code></pre>
+        </div>
+      </div>
+
+      <div class="fnx-preview-footer">
+        <button type="button" class="btn btn-swal-neutral" (click)="modal.dismiss('Close')">
+          Cerrar
+        </button>
+        <button type="button" class="btn btn-swal-purple" (click)="modal.dismiss('Edit'); ModalEdit(ModalEditFunction, previewFunction)">
+          <span [data-feather]="'edit'" [size]="14" class="mr-50"></span>
+          Editar Código
+        </button>
+      </div>
+    </div>
+  }
 </ng-template>

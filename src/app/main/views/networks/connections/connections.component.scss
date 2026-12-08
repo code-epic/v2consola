@@ -1746,3 +1746,798 @@ $slate-light: #94a3b8;
     }
   }
 }
+
+// =========================================================================
+// MODAL DIAGNÓSTICO SEGURO (TCP + SUPERFICIE/TLS + NMAP)
+// =========================================================================
+.diag-modal-xl {
+  .modal-dialog {
+    max-width: 960px;
+  }
+
+  .diag-modal-body {
+    padding: 1.15rem 1.25rem;
+    background: #fcfbfe;
+  }
+
+  .diag-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    margin-bottom: 1rem;
+  }
+
+  .diag-tabs-group {
+    display: inline-flex;
+    align-items: center;
+    background: #f2effa;
+    border: 1px solid #e2dbf4;
+    border-radius: 11px;
+    padding: 3px;
+    gap: 3px;
+  }
+
+  .diag-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 32px;
+    padding: 0 0.78rem;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    color: #5b537d;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+
+    &.active {
+      background: #6e5fa8;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(110, 95, 168, 0.24);
+
+      .tab-count,
+      .tab-score {
+        background: rgba(255, 255, 255, 0.2);
+        color: #ffffff;
+      }
+    }
+
+    .tab-count,
+    .tab-score {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 0.08rem 0.4rem;
+      border-radius: 999px;
+      background: #e6e0f5;
+      color: #4f4187;
+
+      &.sc-ok { background: #e8f5ed; color: #246845; }
+      &.sc-warn { background: #fef6ea; color: #8c5a18; }
+      &.sc-crit { background: #fdf1f4; color: #9e2d44; }
+    }
+  }
+
+  .diag-quick-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+
+  .btn-diag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.36rem;
+    height: 34px;
+    padding: 0 0.78rem;
+    border-radius: 9px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.15s ease;
+
+    &:disabled { opacity: 0.6; cursor: not-allowed; }
+    &.btn-diag-xs { height: 28px; padding: 0 0.6rem; font-size: 0.72rem; }
+  }
+
+  .btn-diag-primary {
+    background: #6e5fa8;
+    border-color: #6e5fa8;
+    color: #ffffff;
+    &:hover:not(:disabled) { background: #5c4d94; }
+  }
+
+  .btn-diag-soft {
+    background: #ffffff;
+    border-color: #dcd5f2;
+    color: #5b537d;
+    &:hover:not(:disabled) { background: #f4f2fb; }
+  }
+
+  .btn-diag-lavender {
+    background: #efeafc;
+    border-color: #d6cbf4;
+    color: #4b3e82;
+    &:hover:not(:disabled) { background: #e4dcfb; }
+  }
+
+  .diag-ports-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    padding: 0.6rem 0.85rem;
+    background: #ffffff;
+    border: 1px solid #e6e1f4;
+    border-radius: 12px;
+    margin-bottom: 0.9rem;
+  }
+
+  .diag-mini-label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #5b537d;
+    margin: 0;
+  }
+
+  .diag-ports-input {
+    flex: 1;
+    min-width: 220px;
+    height: 34px;
+    padding: 0 0.65rem;
+    border-radius: 8px;
+    border: 1px solid #dcd5f2;
+    background: #faf9fe;
+    color: #2f2a45;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    outline: none;
+
+    &:focus {
+      border-color: #6e5fa8;
+      background: #ffffff;
+    }
+  }
+
+  .diag-loading-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 1px solid #e6e1f4;
+    color: #5b537d;
+    font-size: 0.84rem;
+  }
+
+  .diag-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.65rem;
+
+    @media (max-width: 767.98px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  .diag-kpi-card {
+    background: #ffffff;
+    border: 1px solid #e6e1f4;
+    border-radius: 12px;
+    padding: 0.72rem 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+
+    .kpi-lbl {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #7c7498;
+    }
+
+    strong {
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: #2f2a45;
+    }
+
+    small {
+      font-size: 0.71rem;
+      color: #7c7498;
+    }
+
+    &.kpi-ok { border-left: 4px solid #2d9d66; }
+    &.kpi-warn { border-left: 4px solid #e09b2d; }
+    &.kpi-crit { border-left: 4px solid #d9485f; }
+  }
+
+  .diag-section-box {
+    background: #ffffff;
+    border: 1px solid #e6e1f4;
+    border-radius: 12px;
+    padding: 0.85rem 1rem;
+
+    .diag-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-bottom: 0.65rem;
+
+      strong { font-size: 0.83rem; color: #2f2a45; }
+      small { font-size: 0.72rem; color: #7c7498; }
+    }
+  }
+
+  .diag-ports-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .diag-port-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    padding: 0.32rem 0.65rem;
+    border-radius: 9px;
+    background: #f5f3fb;
+    border: 1px solid #e2dbf4;
+    font-size: 0.78rem;
+    color: #2f2a45;
+
+    .port-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #2d9d66;
+    }
+
+    .target-tag {
+      font-size: 0.62rem;
+      font-weight: 800;
+      padding: 0.08rem 0.36rem;
+      border-radius: 5px;
+      background: #6e5fa8;
+      color: #ffffff;
+    }
+
+    .port-lat {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.71rem;
+      color: #6b6384;
+    }
+
+    &.is-target {
+      border-color: #6e5fa8;
+      background: #efeafc;
+    }
+  }
+
+  .diag-findings-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .diag-finding-row {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.68rem 0.85rem;
+    border-radius: 11px;
+    background: #ffffff;
+    border: 1px solid #e6e1f4;
+
+    .find-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .find-texts {
+      flex: 1;
+      strong { display: block; font-size: 0.82rem; color: #2f2a45; }
+      small { display: block; font-size: 0.73rem; color: #6b6384; }
+    }
+
+    .find-badge {
+      font-size: 0.66rem;
+      font-weight: 800;
+      padding: 0.16rem 0.5rem;
+      border-radius: 999px;
+    }
+
+    &.find-ok {
+      border-left: 4px solid #2d9d66;
+      .find-dot { background: #2d9d66; }
+      .find-badge { background: #e8f5ed; color: #246845; }
+    }
+
+    &.find-warn {
+      border-left: 4px solid #e09b2d;
+      .find-dot { background: #e09b2d; }
+      .find-badge { background: #fef6ea; color: #8c5a18; }
+    }
+
+    &.find-critical {
+      border-left: 4px solid #d9485f;
+      background: #fff9fa;
+      .find-dot { background: #d9485f; }
+      .find-badge { background: #fdf1f4; color: #9e2d44; }
+    }
+  }
+
+  .diag-tls-metrics {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.45rem;
+
+    @media (max-width: 767.98px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    .tls-pill {
+      padding: 0.45rem 0.6rem;
+      border-radius: 9px;
+      background: #f8f7fc;
+      border: 1px solid #e6e1f4;
+
+      span { display: block; font-size: 0.66rem; color: #7c7498; text-transform: uppercase; font-weight: 700; }
+      strong { font-size: 0.78rem; color: #2f2a45; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+      &.tls-good { background: #e8f5ed; border-color: #c5e5d1; strong { color: #246845; } }
+      &.tls-bad { background: #fdf1f4; border-color: #f5cfd9; strong { color: #9e2d44; } }
+    }
+  }
+
+  .diag-empty-note {
+    padding: 1rem;
+    text-align: center;
+    font-size: 0.8rem;
+    color: #7c7498;
+    background: #faf9fe;
+    border-radius: 10px;
+    border: 1px dashed #dcd5f2;
+  }
+}
+
+
+// =========================================================================
+// MODERNIZACIÓN MODAL DE CONEXIONES PURE-GO + BADGES DE MOTOR Y POOL
+// =========================================================================
+.badge-engine-mini {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.63rem;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 0.1rem 0.42rem;
+  border-radius: 6px;
+  background: #eef2ff;
+  color: #4f46e5;
+  border: 1px solid #dce3fe;
+}
+
+.badge-dsn-mini {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.61rem;
+  font-weight: 800;
+  padding: 0.08rem 0.36rem;
+  border-radius: 6px;
+  background: #e8f6ef;
+  color: #1f7a4c;
+  border: 1px solid #c5ebd6;
+}
+
+.conn-icon-btn.btn-plug {
+  background: #eaf7f0;
+  color: #1f7a4c;
+  border-color: #c5ebd6;
+
+  &:hover:not(:disabled) {
+    background: #248f5c;
+    color: #ffffff;
+  }
+}
+
+.conn-esc-kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.63rem;
+  font-weight: 700;
+  padding: 0.15rem 0.42rem;
+  border-radius: 6px;
+  background: rgba(110, 95, 168, 0.12);
+  color: #5b4d8f;
+  border: 1px solid rgba(110, 95, 168, 0.25);
+}
+
+.conn-modern-modal-body {
+  padding: 1rem 1.2rem !important;
+  background: #f8f7fc;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.conn-form-section {
+  background: #ffffff;
+  border: 1px solid #e7e2f5;
+  border-radius: 13px;
+  padding: 0.85rem 1rem;
+  box-shadow: 0 2px 8px rgba(63, 56, 88, 0.04);
+}
+
+.conn-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #4a3f72;
+
+  .sec-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #6e5fa8;
+
+    &.dot-mint { background: #248f5c; }
+    &.dot-amber { background: #d98a2b; }
+  }
+}
+
+.test-metric-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.69rem;
+  font-weight: 700;
+  padding: 0.12rem 0.46rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+}
+
+.btn-swal-mint {
+  background: #e8f6ef;
+  color: #1f7a4c;
+  border: 1px solid #c5ebd6;
+  border-radius: 9px;
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 0.42rem 0.85rem;
+
+  &:hover:not(:disabled) {
+    background: #248f5c;
+    border-color: #248f5c;
+    color: #ffffff;
+  }
+}
+
+
+// =========================================================================
+// COMBOS MODERNIZADOS (ng-select) + MENÚ 3 PUNTOS VERTICAL + MODAL CREDS
+// =========================================================================
+.conn-studio-wrapper,
+.db-form-modal {
+  ng-select.custom-select-formal,
+  ng-select.conn-ng-select {
+    .ng-select-container {
+      min-height: 38px !important;
+      height: auto !important;
+      border-radius: 10px !important;
+      border: 1.5px solid #dfd8f3 !important;
+      background: #fcfbfe !important;
+      font-size: 0.84rem !important;
+      color: #2f274c !important;
+      box-shadow: 0 1px 3px rgba(63, 56, 88, 0.04) !important;
+      transition: all 0.16s ease !important;
+
+      .ng-value-container {
+        padding-left: 11px !important;
+        padding-top: 2px !important;
+      }
+
+      .ng-placeholder {
+        color: #938bb0 !important;
+        font-weight: 500;
+      }
+
+      .ng-arrow-wrapper .ng-arrow {
+        border-color: #7c71a8 transparent transparent !important;
+      }
+    }
+
+    &:hover .ng-select-container {
+      border-color: #bfb3e6 !important;
+      background: #ffffff !important;
+    }
+
+    &.ng-select-focused .ng-select-container,
+    &.ng-select-opened .ng-select-container {
+      border-color: #6e5fa8 !important;
+      background: #ffffff !important;
+      box-shadow: 0 0 0 3px rgba(110, 95, 168, 0.15) !important;
+    }
+
+    &.ng-select-invalid .ng-select-container {
+      border-color: #e11d48 !important;
+      box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12) !important;
+    }
+  }
+}
+
+.ng-dropdown-panel {
+  border-radius: 12px !important;
+  border: 1px solid #e2dbf4 !important;
+  box-shadow: 0 14px 34px rgba(38, 31, 68, 0.16) !important;
+  overflow: hidden !important;
+  margin-top: 4px !important;
+
+  .ng-dropdown-panel-items {
+    padding: 5px !important;
+
+    .ng-optgroup {
+      font-size: 0.66rem !important;
+      font-weight: 800 !important;
+      text-transform: uppercase !important;
+      letter-spacing: 0.06em !important;
+      color: #7c72a3 !important;
+      padding: 6px 10px 4px !important;
+      background: transparent !important;
+    }
+
+    .ng-option {
+      border-radius: 8px !important;
+      padding: 7px 10px !important;
+      font-size: 0.82rem !important;
+      color: #2f274c !important;
+      margin-bottom: 2px !important;
+      transition: background 0.12s ease !important;
+
+      &.ng-option-marked {
+        background: #f3effd !important;
+        color: #4f408c !important;
+      }
+
+      &.ng-option-selected {
+        background: #ebe4fc !important;
+        color: #4a3b87 !important;
+        font-weight: 700 !important;
+      }
+    }
+  }
+}
+
+.conn-dots-dropdown {
+  .conn-dots-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    border: 1px solid #e4def5;
+    background: #faf9fe;
+    color: #5b4d8f;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+
+    &::after {
+      display: none !important;
+    }
+
+    &:hover,
+    &[aria-expanded="true"] {
+      background: #efeafc;
+      border-color: #6e5fa8;
+      color: #3f3178;
+    }
+  }
+}
+
+.conn-actions-menu {
+  min-width: 215px !important;
+  border-radius: 13px !important;
+  border: 1px solid #e4def5 !important;
+  padding: 6px !important;
+  box-shadow: 0 14px 32px rgba(30, 24, 58, 0.16) !important;
+
+  .dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.48rem 0.72rem;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #362e52;
+
+    &:hover {
+      background: #f4f0fd;
+      color: #4a3b87;
+    }
+
+    .item-ico {
+      width: 16px;
+      text-align: center;
+      &.ico-live { color: #e11d48; }
+      &.ico-plug { color: #1f7a4c; }
+      &.ico-term { color: #0369a1; }
+      &.ico-edit { color: #6e5fa8; }
+    }
+  }
+
+  .dropdown-divider {
+    margin: 4px 6px;
+    border-color: #ece8f8;
+  }
+}
+
+.hot-conn-summary-card {
+  background: #ffffff;
+  border: 1px solid #e4def5;
+  border-radius: 11px;
+  padding: 0.65rem 0.85rem;
+
+  .hot-conn-endpoint {
+    font-size: 0.73rem;
+    color: #5b4d8f;
+    background: #f4f0fd;
+    padding: 0.16rem 0.48rem;
+    border-radius: 6px;
+  }
+}
+
+
+// =========================================================================
+// ICONOS ELEGANTES EN COMBOS + BOTONES ALINEADOS DEL FOOTER DEL MODAL
+// =========================================================================
+.conn-select-with-icon {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+
+  .select-ico-prefix {
+    width: 36px;
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #f3effd;
+    border: 1.5px solid #dfd8f3;
+    border-right: none;
+    border-radius: 10px 0 0 10px;
+    color: #6e5fa8;
+    flex-shrink: 0;
+  }
+
+  &.is-invalid .select-ico-prefix {
+    border-color: #e11d48;
+    background: #fff1f2;
+    color: #e11d48;
+  }
+
+  ng-select.custom-select-formal {
+    flex: 1 1 auto;
+    min-width: 0;
+
+    .ng-select-container {
+      border-radius: 0 10px 10px 0 !important;
+      border-left-color: #ece6fa !important;
+    }
+  }
+}
+
+.drv-opt-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6e5fa8;
+  flex-shrink: 0;
+
+  &.drv-postgres  { background: #336791; }
+  &.drv-mysql     { background: #00758f; }
+  &.drv-sqlserver { background: #cc2927; }
+  &.drv-oracle    { background: #f80000; }
+  &.drv-sybase    { background: #008fd3; }
+  &.drv-mongodb   { background: #10aa50; }
+  &.drv-rethinkdb { background: #1f7a8c; }
+  &.drv-puenteurl { background: #6366f1; }
+}
+
+.conn-modal-footer {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 0.6rem !important;
+  padding: 0.85rem 1.2rem !important;
+  background: #faf9fe !important;
+  border-top: 1px solid #e7e1f6 !important;
+
+  .conn-footer-group {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+}
+
+.btn-conn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.42rem !important;
+  height: 36px !important;
+  padding: 0 0.95rem !important;
+  border-radius: 10px !important;
+  font-size: 0.8rem !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  border: 1.5px solid transparent !important;
+  cursor: pointer !important;
+  margin: 0 !important;
+  transition: all 0.16s ease !important;
+
+  &:disabled {
+    opacity: 0.55 !important;
+    cursor: not-allowed !important;
+  }
+
+  &.btn-conn-soft {
+    background: #f3effd !important;
+    border-color: #dcd4f5 !important;
+    color: #554594 !important;
+
+    &:hover:not(:disabled) {
+      background: #e9e2fb !important;
+      border-color: #bfb3e8 !important;
+    }
+  }
+
+  &.btn-conn-mint {
+    background: #e8f6ef !important;
+    border-color: #bfe7d3 !important;
+    color: #1c7347 !important;
+
+    &:hover:not(:disabled) {
+      background: #228b57 !important;
+      border-color: #228b57 !important;
+      color: #ffffff !important;
+    }
+  }
+
+  &.btn-conn-ghost {
+    background: #ffffff !important;
+    border-color: #dcd8ea !important;
+    color: #5b5475 !important;
+
+    &:hover:not(:disabled) {
+      background: #f4f2fa !important;
+      color: #2f274c !important;
+    }
+  }
+
+  &.btn-conn-primary {
+    background: linear-gradient(135deg, #6e5fa8, #584896) !important;
+    border-color: #584896 !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(110, 95, 168, 0.28) !important;
+
+    &:hover:not(:disabled) {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+  }
+}

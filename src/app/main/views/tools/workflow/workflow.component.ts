@@ -17,6 +17,7 @@ import { NgbModule } from '@ng-bootstrap/ng-bootstrap';
 import { NgxDatatableModule } from '@swimlane/ngx-datatable';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
+import { SandraHelpDotComponent } from 'app/layout/components/sandra-help-dot/sandra-help-dot.component';
 
 export interface MapaRedRow {
   id?: string | null;
@@ -183,6 +184,7 @@ export interface FsmGraphAnalysis {
         NgxDatatableModule,
         NgSelectModule,
         ContentHeaderComponent,
+        SandraHelpDotComponent,
     ]
 })
 export class WorkflowComponent implements OnInit, OnDestroy {

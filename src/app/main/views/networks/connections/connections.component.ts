@@ -10,7 +10,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { Subject, forkJoin, of } from 'rxjs';
-import { catchError, takeUntil } from 'rxjs/operators';
+import { catchError, finalize, takeUntil, timeout } from 'rxjs/operators';
 import {
   ColumnMode,
   DatatableComponent,
@@ -37,6 +37,8 @@ import {
   ApiService,
   ConexionActivaInfo,
   ConexionesActivasResponse,
+  DiagnosticoHostScanResultado,
+  DiagnosticoURLCheckResultado,
   IAPICore,
 } from '@services/apicore/api.service';
 import { UtilService } from '@services/util/util.service';
@@ -44,6 +46,7 @@ import { ComunicationsService } from '@services/networks/comunications.service';
 import { ConexionesService } from '@services/networks/connections.service';
 import { CoreCommonModule } from '@core/common.module';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
+import { SandraHelpDotComponent } from 'app/layout/components/sandra-help-dot/sandra-help-dot.component';
 import { environment } from 'environments/environment';
 
 export interface SandraMonitorState {
@@ -73,6 +76,50 @@ function puertoValidoValidator(control: AbstractControl): ValidationErrors | nul
   return null;
 }
 
+function sinCaracteresPeligrososValidator(control: AbstractControl): ValidationErrors | null {
+  const raw = String(control.value ?? '');
+  if (!raw) return null;
+  if (/[\r\n\x00]/.test(raw)) {
+    return { controlChars: true };
+  }
+  if (/<\/?script\b|javascript:/i.test(raw)) {
+    return { xssPattern: true };
+  }
+  return null;
+}
+
+function nombreDbSeguroValidator(control: AbstractControl): ValidationErrors | null {
+  const raw = String(control.value ?? '').trim();
+  if (!raw) return null;
+  if (!/^[a-zA-Z0-9._:/-]{1,120}$/.test(raw)) {
+    return { dbNombreInvalido: true };
+  }
+  return null;
+}
+
+function usuarioSeguroValidator(control: AbstractControl): ValidationErrors | null {
+  const raw = String(control.value ?? '').trim();
+  if (!raw) return null;
+  if (/[\s'"`;\r\n\x00]/.test(raw)) {
+    return { usuarioInvalido: true };
+  }
+  return null;
+}
+
+function surlSeguroValidator(control: AbstractControl): ValidationErrors | null {
+  const raw = String(control.value ?? '').trim().replace(/^\?+/, '');
+  if (!raw) return null;
+  if (/[\r\n\x00'"`;<>]/.test(raw)) {
+    return { surlInvalido: true };
+  }
+  const pairs = raw.split('&').filter(Boolean);
+  const valid = pairs.every((p) => /^[a-zA-Z0-9._\-\s%]+=[a-zA-Z0-9._:/\-\s%+,]*$/.test(p));
+  if (!valid) {
+    return { surlFormato: true };
+  }
+  return null;
+}
+
 @Component({
   selector: 'app-connections',
   templateUrl: './connections.component.html',
@@ -87,6 +134,7 @@ function puertoValidoValidator(control: AbstractControl): ValidationErrors | nul
     RouterModule,
     NgbModule,
     ContentHeaderComponent,
+    SandraHelpDotComponent,
     NgxDatatableModule,
     NgSelectModule,
   ],
@@ -112,7 +160,169 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
   public isEditMode: boolean = false;
   public isSaving: boolean = false;
   public isTestingConnection: boolean = false;
-  public testConnectionFeedback: { ok: boolean; msg: string } | null = null;
+  public testConnectionFeedback: {
+    ok: boolean;
+    msg: string;
+    latenciaMs?: number | null;
+    origen?: string;
+    tipoMotor?: string;
+    reemplazada?: boolean;
+    hotSwapped?: boolean;
+  } | null = null;
+  public isEstablishingConnection: boolean = false;
+  public establishingRowId: string = '';
+
+  // Modal elegante de credenciales para Establecer en Caliente desde la lista
+  public hotConnRow: any = null;
+  public hotConnUserCtrl = new FormControl('', [Validators.required]);
+  public hotConnPassCtrl = new FormControl('', [Validators.required]);
+  public hotConnShowPass: boolean = false;
+  public isHotConnecting: boolean = false;
+  public hotConnFeedback: {
+    ok: boolean;
+    msg: string;
+    latenciaMs?: number | null;
+    tipoMotor?: string;
+    reemplazada?: boolean;
+  } | null = null;
+
+  public readonly pureGoDriversCatalog: Array<{
+    id: string;
+    nombre: string;
+    categoria: string;
+    defaultPort: string;
+    engineTag: string;
+    dbLabel: string;
+    dbPlaceholder: string;
+    surlHint: string;
+    supportsSurl: boolean;
+  }> = [
+    {
+      id: 'postgres',
+      nombre: 'PostgreSQL',
+      categoria: 'SQL Relacional (Pure Go)',
+      defaultPort: '5432',
+      engineTag: 'lib/pq',
+      dbLabel: 'Base de Datos',
+      dbPlaceholder: 'Ej: sandra_prod',
+      surlHint: 'Opcional · sslmode=disable por defecto',
+      supportsSurl: false,
+    },
+    {
+      id: 'mysql',
+      nombre: 'MySQL / MariaDB',
+      categoria: 'SQL Relacional (Pure Go)',
+      defaultPort: '3306',
+      engineTag: 'go-sql-driver',
+      dbLabel: 'Base de Datos',
+      dbPlaceholder: 'Ej: banca_core',
+      surlHint: 'Opcional · tcp(host:3306)/db',
+      supportsSurl: false,
+    },
+    {
+      id: 'sqlserver',
+      nombre: 'SQL Server',
+      categoria: 'SQL Relacional (Pure Go)',
+      defaultPort: '1433',
+      engineTag: 'go-mssqldb',
+      dbLabel: 'Base de Datos',
+      dbPlaceholder: 'Ej: CoreFinanciero',
+      surlHint: 'Ej: encrypt=true&trustServerCertificate=true',
+      supportsSurl: true,
+    },
+    {
+      id: 'oracle',
+      nombre: 'Oracle (10g–23ai)',
+      categoria: 'SQL Relacional (Pure Go)',
+      defaultPort: '1521',
+      engineTag: 'go-ora/v2',
+      dbLabel: 'Service Name',
+      dbPlaceholder: 'Ej: FREEPDB1 o ORCLPDB1',
+      surlHint: 'Ej: SID=ORCL&ssl=enable (sin Instant Client)',
+      supportsSurl: true,
+    },
+    {
+      id: 'sybase',
+      nombre: 'SAP Sybase ASE',
+      categoria: 'SQL Relacional (Pure Go)',
+      defaultPort: '5000',
+      engineTag: 'TDS 5.0',
+      dbLabel: 'Base de Datos ASE',
+      dbPlaceholder: 'Ej: sybsystemprocs o banca_ase',
+      surlHint: 'Ej: charset=utf8&readTimeout=15',
+      supportsSurl: true,
+    },
+    {
+      id: 'mongodb',
+      nombre: 'MongoDB',
+      categoria: 'NoSQL / Tiempo Real',
+      defaultPort: '27017',
+      engineTag: 'mongo-driver',
+      dbLabel: 'Base Documental',
+      dbPlaceholder: 'Ej: sandra_docs',
+      surlHint: 'Ej: authSource=admin&retryWrites=true',
+      supportsSurl: true,
+    },
+    {
+      id: 'rethinkdb',
+      nombre: 'RethinkDB',
+      categoria: 'NoSQL / Tiempo Real',
+      defaultPort: '28015',
+      engineTag: 'gorethink',
+      dbLabel: 'Base RethinkDB',
+      dbPlaceholder: 'Ej: sandra_realtime',
+      surlHint: 'Opcional · puerto 28015',
+      supportsSurl: false,
+    },
+    {
+      id: 'puenteurl',
+      nombre: 'Puente HTTP / REST',
+      categoria: 'Integración / Puente',
+      defaultPort: '443',
+      engineTag: 'HTTP/TLS',
+      dbLabel: 'Base de Datos',
+      dbPlaceholder: '',
+      surlHint: '',
+      supportsSurl: false,
+    },
+  ];
+
+  public supportsHotPool(driverId: any): boolean {
+    const k = String(driverId || '').trim().toLowerCase();
+    if (!k || k === 'puenteurl') return false;
+    return [
+      'postgres', 'postgres13', 'postgres96', 'postgresql',
+      'mysql', 'mysql8', 'mariadb',
+      'sqlserver', 'sqlserver17', 'sqlserver19', 'sqlserver22', 'mssql',
+      'oracle', 'oracle19c', 'oracle21c', 'oracle23ai',
+      'sybase', 'sybase_ase', 'ase',
+      'mongodb', 'mongo',
+      'rethinkdb', 'rethink',
+    ].includes(k);
+  }
+
+  public canonicalizeDriverId(driverId: any): string {
+    const k = String(driverId || '').trim().toLowerCase();
+    if (!k) return '';
+    if (k.includes('postgres') || k.includes('pgsql')) return 'postgres';
+    if (k.includes('mysql') || k.includes('mariadb')) return 'mysql';
+    if (k.includes('mssql') || k.includes('sqlserver')) return 'sqlserver';
+    if (k.includes('oracle')) return 'oracle';
+    if (k.includes('sybase') || k === 'ase') return 'sybase';
+    if (k.includes('mongo') || k.includes('mgdba')) return 'mongodb';
+    if (k.includes('rethink')) return 'rethinkdb';
+    if (k.includes('puente') || k.includes('url')) return 'puenteurl';
+    return k;
+  }
+
+  public getDriverMeta(driverId: any) {
+    const canonical = this.canonicalizeDriverId(driverId);
+    return this.pureGoDriversCatalog.find((d) => d.id === canonical) || null;
+  }
+
+  public get activeDriverMeta() {
+    return this.getDriverMeta(this.loginForm?.get('driver')?.value);
+  }
   public passwordTextType: boolean = false;
 
   // Controles de barra de filtros
@@ -168,14 +378,26 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
   public readonly autoRefreshIntervalSec: number = 10;
   public mostrarMonitorSandra: boolean = false;
 
-  // Paginación elegante de 3 zonas
+  // Paginación elegante de 3 zonas (array estable para ngx-datatable v20)
   public pageActual: number = 1;
   public pageSize: number = 10;
   public readonly pageSizeOptions: number[] = [10, 20, 35, 50];
+  public conexionesPaginadas: any[] = [];
 
-  get conexionesPaginadas(): any[] {
+  private recalcularPaginacion(): void {
+    const all = this._rowData() || [];
+    const maxPage = Math.max(1, Math.ceil(all.length / this.pageSize));
+    if (this.pageActual > maxPage) {
+      this.pageActual = maxPage;
+    }
     const start = (this.pageActual - 1) * this.pageSize;
-    return (this._rowData() || []).slice(start, start + this.pageSize);
+    this.conexionesPaginadas = all.slice(start, start + this.pageSize);
+  }
+
+  public onPageChange(page: number): void {
+    this.pageActual = page;
+    this.recalcularPaginacion();
+    this.cdr.detectChanges();
   }
 
   get rangoInicio(): number {
@@ -194,6 +416,8 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
     this.pageSize = size;
     this.basicSelectedOptionCtrl.setValue(size, { emitEvent: false });
     this.pageActual = 1;
+    this.recalcularPaginacion();
+    this.cdr.detectChanges();
   }
 
   ocultarMonitorSandra(): void {
@@ -292,7 +516,8 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
           Validators.required,
           Validators.minLength(2),
           Validators.maxLength(64),
-          Validators.pattern(/^[a-zA-Z0-9._-]+$/),
+          Validators.pattern(/^[a-zA-Z0-9][a-zA-Z0-9._-]{1,63}$/),
+          sinCaracteresPeligrososValidator,
         ],
       ],
       usuario: [
@@ -301,13 +526,31 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
           Validators.required,
           Validators.minLength(2),
           Validators.maxLength(80),
+          usuarioSeguroValidator,
         ],
       ],
-      basedatos: ['', [Validators.required, Validators.maxLength(120)]],
-      url: [''],
+      basedatos: [
+        '',
+        [
+          Validators.required,
+          Validators.maxLength(120),
+          nombreDbSeguroValidator,
+          sinCaracteresPeligrososValidator,
+        ],
+      ],
+      url: ['', [sinCaracteresPeligrososValidator]],
+      surl: ['', [Validators.maxLength(512), surlSeguroValidator]],
       estatus: [true, [Validators.required]],
       driver: [null, [Validators.required]],
-      clave: ['', [Validators.required, Validators.minLength(1)]],
+      clave: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(1),
+          Validators.maxLength(256),
+          sinCaracteresPeligrososValidator,
+        ],
+      ],
       protocolo: [''],
       host: [null, [Validators.required]],
       aplicacion: [''],
@@ -318,6 +561,7 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
           Validators.required,
           Validators.minLength(3),
           Validators.maxLength(200),
+          sinCaracteresPeligrososValidator,
         ],
       ],
     });
@@ -367,16 +611,52 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
     if (ctrl.errors['puertoRango']) {
       return 'El puerto debe estar entre 1 y 65535.';
     }
+    if (ctrl.errors['controlChars']) {
+      return 'No se permiten saltos de línea ni caracteres de control.';
+    }
+    if (ctrl.errors['xssPattern']) {
+      return 'Se detectaron caracteres o etiquetas no permitidas.';
+    }
+    if (ctrl.errors['dbNombreInvalido']) {
+      return 'Solo letras, números, punto, guión, barra o dos puntos (sin espacios ni comillas).';
+    }
+    if (ctrl.errors['usuarioInvalido']) {
+      return 'El usuario no puede contener espacios, comillas ni punto y coma.';
+    }
+    if (ctrl.errors['surlInvalido'] || ctrl.errors['surlFormato']) {
+      return 'Formato DSN inválido. Use pares clave=valor separados por & (ej: SID=ORCL&ssl=enable).';
+    }
     if (ctrl.errors['pattern']) {
       if (fieldName === 'id') {
-        return 'Solo letras, números, puntos, guiones y guion bajo (sin espacios).';
+        return 'Debe iniciar con letra o número y usar solo letras, números, punto, guión o guión bajo.';
       }
       if (fieldName === 'url') {
-        return 'Debe iniciar con http:// o https://.';
+        return 'Debe iniciar con http:// o https:// sin espacios.';
       }
       return 'Formato no válido.';
     }
     return 'Valor inválido.';
+  }
+
+  public normalizarCampoId(): void {
+    const ctrl = this.loginForm?.get('id');
+    if (!ctrl || this.isEditMode) return;
+    const clean = String(ctrl.value || '').trim().replace(/\s+/g, '_');
+    ctrl.setValue(clean, { emitEvent: false });
+  }
+
+  public normalizarCampoPuerto(): void {
+    const ctrl = this.loginForm?.get('puerto');
+    if (!ctrl) return;
+    const clean = String(ctrl.value || '').replace(/\D+/g, '').slice(0, 5);
+    ctrl.setValue(clean, { emitEvent: false });
+  }
+
+  public normalizarCampoSurl(): void {
+    const ctrl = this.loginForm?.get('surl');
+    if (!ctrl) return;
+    const clean = String(ctrl.value || '').trim().replace(/^\?+/, '').replace(/[\r\n\x00]/g, '');
+    ctrl.setValue(clean, { emitEvent: false });
   }
 
   public CambiarVisibilidadDriver(e: any): void {
@@ -398,20 +678,30 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
     } else if (!e) {
       this.showBaseDatos = false;
       this.showPuente = false;
-      bdCtrl?.setValidators([Validators.required, Validators.maxLength(120)]);
+      bdCtrl?.setValidators([Validators.required, Validators.maxLength(120), nombreDbSeguroValidator, sinCaracteresPeligrososValidator]);
       puertoCtrl?.setValidators([Validators.required, puertoValidoValidator]);
       protoCtrl?.clearValidators();
       urlCtrl?.clearValidators();
     } else {
       this.showBaseDatos = true;
       this.showPuente = false;
-      bdCtrl?.setValidators([Validators.required, Validators.maxLength(120)]);
+      bdCtrl?.setValidators([Validators.required, Validators.maxLength(120), nombreDbSeguroValidator, sinCaracteresPeligrososValidator]);
       puertoCtrl?.setValidators([Validators.required, puertoValidoValidator]);
       protoCtrl?.clearValidators();
       urlCtrl?.clearValidators();
     }
 
-    this.lbd = e === 'oracle19c' ? 'Oracle SID / Servicio' : 'Base de Datos';
+    const meta = this.getDriverMeta(e);
+    this.lbd = meta ? meta.dbLabel : e === 'oracle19c' ? 'Oracle SID / Servicio' : 'Base de Datos';
+
+    // Autocompletar puerto por defecto del driver si está vacío o al crear nueva conexión
+    if (meta && !this.showPuente && meta.defaultPort) {
+      const currentPort = String(puertoCtrl?.value || '').trim();
+      const knownDefaults = this.pureGoDriversCatalog.map((d) => d.defaultPort);
+      if (!currentPort || (!this.isEditMode && knownDefaults.includes(currentPort))) {
+        puertoCtrl?.setValue(meta.defaultPort, { emitEvent: false });
+      }
+    }
 
     bdCtrl?.updateValueAndValidity({ emitEvent: false });
     puertoCtrl?.updateValueAndValidity({ emitEvent: false });
@@ -445,43 +735,58 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
       valores: {},
     };
 
-    forkJoin({
-      catalogo: this.apiService.Ejecutar(req).pipe(catchError(() => of([]))),
-      activas: this.apiService
-        .ListarConexionesActivas({ ping, detalle })
-        .pipe(catchError(() => of(null))),
-    })
-      .pipe(takeUntil(this._unsubscribeAll))
-      .subscribe({
-        next: ({ catalogo, activas }) => {
-          this.procesarRespuestaActivas(activas, ping, detalle);
+    // 1. Cargar catálogo inmediatamente (sin quedar bloqueado si /conexiones/activas demora)
+    this.apiService
+      .Ejecutar(req)
+      .pipe(
+        timeout(12000),
+        catchError(() => of([])),
+        takeUntil(this._unsubscribeAll),
+      )
+      .subscribe((catalogo) => {
+        const rawCatalog = Array.isArray(catalogo)
+          ? catalogo
+          : Array.isArray(catalogo?.Cuerpo)
+            ? catalogo.Cuerpo
+            : [];
 
-          const rawCatalog = Array.isArray(catalogo)
-            ? catalogo
-            : Array.isArray(catalogo?.Cuerpo)
-              ? catalogo.Cuerpo
-              : [];
+        const enriched = rawCatalog.map((row: any) => {
+          const key = String(row?.id || '').trim().toLowerCase();
+          return {
+            ...row,
+            liveInfo: key ? this.liveMap.get(key) || null : null,
+          };
+        });
 
-          const enriched = rawCatalog.map((row: any) => {
+        this._tempData.set(enriched);
+        this.applyCombinedFilters();
+        this._isLoading.set(false);
+        this.cdr.detectChanges();
+      });
+
+    // 2. Enriquecer telemetría en vivo en paralelo con timeout acotado
+    this.apiService
+      .ListarConexionesActivas({ ping, detalle })
+      .pipe(
+        timeout(9000),
+        catchError(() => of(null)),
+        takeUntil(this._unsubscribeAll),
+      )
+      .subscribe((activas) => {
+        this.procesarRespuestaActivas(activas, ping, detalle);
+        if (this._tempData().length > 0) {
+          const refreshed = this._tempData().map((row: any) => {
             const key = String(row?.id || '').trim().toLowerCase();
             return {
               ...row,
               liveInfo: key ? this.liveMap.get(key) || null : null,
             };
           });
-
-          this._tempData.set(enriched);
+          this._tempData.set(refreshed);
           this.applyCombinedFilters();
-          this._isLoading.set(false);
-          this.cdr.detectChanges();
-        },
-        error: () => {
-          this._isLoading.set(false);
-          this.sandraMonitor.scanning = false;
-          this.sandraMonitor.phase = 'error';
-          this.sandraMonitor.statusLabel = 'No se pudo consultar el estado de las conexiones';
-          this.cdr.detectChanges();
-        },
+        }
+        this._isLoading.set(false);
+        this.cdr.detectChanges();
       });
   }
 
@@ -774,8 +1079,9 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
     }
 
     if (selectedDriver) {
+      const targetCanonical = this.canonicalizeDriverId(selectedDriver);
       filtered = filtered.filter(
-        (item) => String(item.driver || '').toLowerCase() === selectedDriver,
+        (item) => this.canonicalizeDriverId(item.driver) === targetCanonical,
       );
     }
 
@@ -845,6 +1151,7 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
 
     this._rowData.set(filtered);
     this._count.set(filtered.length);
+    this.recalcularPaginacion();
     if (this.table) {
       this.table.offset = 0;
     }
@@ -855,12 +1162,34 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
   // =========================================================================
 
   public CargarDrivers(): void {
+    // Catálogo único sin duplicados por versión (mismo motor Pure Go)
+    this.drivers = [...this.pureGoDriversCatalog];
     this.comunicacionesService
       .ListarDrivers()
       .pipe(takeUntil(this._unsubscribeAll))
       .subscribe({
         next: (data) => {
-          this.drivers = Array.isArray(data) ? data : [];
+          const remote = Array.isArray(data) ? data : [];
+          const merged = new Map<string, any>();
+          for (const d of this.pureGoDriversCatalog) {
+            merged.set(d.id, { ...d });
+          }
+          for (const r of remote) {
+            const rawId = String(r?.id || '').trim();
+            if (!rawId) continue;
+            const canonical = this.canonicalizeDriverId(rawId);
+            // Si ya existe el motor canónico (ej. postgres13 -> postgres), no duplicar
+            if (merged.has(canonical)) continue;
+            merged.set(canonical, {
+              id: rawId,
+              nombre: r?.nombre || rawId,
+              categoria: 'Otros Motores',
+              defaultPort: '',
+              engineTag: 'Driver',
+            });
+          }
+          this.drivers = Array.from(merged.values());
+          this.cdr.detectChanges();
         },
         error: (err) => console.error(err),
       });
@@ -935,6 +1264,7 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
         usuario: '',
         basedatos: '',
         url: '',
+        surl: '',
         estatus: true,
         driver: null,
         clave: '',
@@ -980,6 +1310,7 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
   }
 
   public ModalAdd(modal: any): void {
+    (document.activeElement as HTMLElement)?.blur();
     this.isEditMode = false;
     this.LimpiarForm();
     const modalRef = this.modalService.open(modal, {
@@ -995,9 +1326,11 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
   }
 
   public ModalEdit(modal: any, data: any): void {
+    (document.activeElement as HTMLElement)?.blur();
     this.isEditMode = true;
     this.LimpiarForm();
-    this.CambiarVisibilidadDriver(data.driver);
+    const canonicalDriver = this.canonicalizeDriverId(data.driver) || data.driver;
+    this.CambiarVisibilidadDriver(canonicalDriver);
     const appResolved = this.resolverAplicacionValor(data.aplicacion);
     const estatusResolved =
       data.estatus !== undefined && data.estatus !== null ? this.isRowActive(data) : true;
@@ -1007,8 +1340,9 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
       usuario: data.usuario || '',
       basedatos: data.basedatos || '',
       url: data.url || '',
+      surl: data.surl || data.SUrl || '',
       estatus: estatusResolved,
-      driver: data.driver,
+      driver: canonicalDriver,
       clave: data.clave || '',
       protocolo: data.protocolo || '',
       host: data.host,
@@ -1056,24 +1390,193 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
     this.cdr.detectChanges();
 
     this.conexionesService
-      .EvaluarConexion(this.loginForm.getRawValue(), 'evaluarconexion')
+      .EvaluarConexion(this.prepararObjetoConexion(), 'evaluarconexion')
       .pipe(takeUntil(this._unsubscribeAll))
       .subscribe({
         next: (res) => {
           this.isTestingConnection = false;
-          const msg = res?.msj || 'Conexión establecida correctamente con el motor.';
-          this.testConnectionFeedback = { ok: true, msg };
-          this.utilservice.AlertMini('top-end', 'success', msg, 3000);
+          const contenido = res?.contenido || res?.Contenido || {};
+          const ok = res?.tipo !== 0 && res?.Tipo !== 0 && contenido?.activa !== false;
+          const msg = res?.msj || res?.Msj || 'Evaluación exitosa con el motor.';
+          const latenciaMs =
+            contenido?.latencia_ms !== undefined && contenido?.latencia_ms !== null
+              ? Number(contenido.latencia_ms)
+              : null;
+          const origen = contenido?.origen || '';
+          this.testConnectionFeedback = { ok, msg, latenciaMs, origen };
+          this.utilservice.AlertMini('top-end', ok ? 'success' : 'error', msg, 3200);
           this.cdr.detectChanges();
         },
         error: (err) => {
           this.isTestingConnection = false;
+          const body = err?.error || {};
+          const contenido = body?.contenido || body?.Contenido || {};
           const msg =
-            err?.error?.msj ||
-            err?.error?.error ||
-            'No se pudo establecer la conexión. Verifique los parámetros y credenciales.';
-          this.testConnectionFeedback = { ok: false, msg };
-          this.utilservice.AlertMini('top-end', 'error', msg, 3500);
+            body?.msj ||
+            body?.Msj ||
+            body?.error ||
+            'No se pudo establecer la conexión. Verifique parámetros y credenciales.';
+          const latenciaMs =
+            contenido?.latencia_ms !== undefined && contenido?.latencia_ms !== null
+              ? Number(contenido.latencia_ms)
+              : null;
+          const origen = contenido?.origen || '';
+          this.testConnectionFeedback = { ok: false, msg, latenciaMs, origen };
+          this.utilservice.AlertMini('top-end', 'error', msg, 3800);
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  public EstablecerConexionModal(): void {
+    this.submitted = true;
+    this.loginForm.markAllAsTouched();
+    this.testConnectionFeedback = null;
+
+    const drv = this.loginForm.get('driver')?.value;
+    if (!this.supportsHotPool(drv)) {
+      this.utilservice.AlertMini('top-end', 'info', 'Este tipo de driver no usa pool dinámico en caliente.', 2800);
+      return;
+    }
+
+    if (this.loginForm.get('id')?.invalid || this.loginForm.get('driver')?.invalid || this.loginForm.get('host')?.invalid) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Complete Identificador, Host y Driver antes de establecer el pool.', 3000);
+      this.cdr.detectChanges();
+      return;
+    }
+
+    this.isEstablishingConnection = true;
+    this.cdr.detectChanges();
+    this.conexionesService
+      .EvaluarConexion(this.prepararObjetoConexion(), 'establecerconexion')
+      .pipe(takeUntil(this._unsubscribeAll))
+      .subscribe({
+        next: (res) => {
+          this.isEstablishingConnection = false;
+          const contenido = res?.contenido || res?.Contenido || {};
+          const ok = res?.tipo !== 0 && res?.Tipo !== 0 && contenido?.activa !== false;
+          const msg = res?.msj || res?.Msj || 'Pool dinámico establecido en caliente en Sandra.';
+          const latenciaMs =
+            contenido?.latencia_ms !== undefined && contenido?.latencia_ms !== null
+              ? Number(contenido.latencia_ms)
+              : null;
+          const tipoMotor = contenido?.tipo_motor || '';
+          const reemplazada = Boolean(contenido?.reemplazada);
+          const hotSwapped = Boolean(contenido?.registrada_en_caliente);
+
+          this.testConnectionFeedback = {
+            ok,
+            msg,
+            latenciaMs,
+            tipoMotor,
+            reemplazada,
+            hotSwapped,
+          };
+          this.utilservice.AlertMini(
+            'top-end',
+            ok ? 'success' : 'error',
+            reemplazada ? `${msg} (pool reemplazado · ${latenciaMs ?? 0}ms)` : `${msg} (${latenciaMs ?? 0}ms)`,
+            3400,
+          );
+          if (ok) this.CargarListaConexiones(false, false);
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.isEstablishingConnection = false;
+          const body = err?.error || {};
+          const contenido = body?.contenido || body?.Contenido || {};
+          const msg = body?.msj || body?.Msj || body?.error || 'No se logró establecer la conexión en caliente.';
+          const latenciaMs =
+            contenido?.latencia_ms !== undefined && contenido?.latencia_ms !== null
+              ? Number(contenido.latencia_ms)
+              : null;
+          const tipoMotor = contenido?.tipo_motor || '';
+          this.testConnectionFeedback = { ok: false, msg, latenciaMs, tipoMotor };
+          this.utilservice.AlertMini('top-end', 'error', msg, 3800);
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  public abrirModalConectarCredenciales(modal: any, row: any): void {
+    if (!row?.id || !this.supportsHotPool(row?.driver)) return;
+    (document.activeElement as HTMLElement)?.blur();
+    this.hotConnRow = row;
+    this.hotConnUserCtrl.setValue(String(row.usuario || '').trim());
+    this.hotConnPassCtrl.setValue('');
+    this.hotConnUserCtrl.markAsUntouched();
+    this.hotConnPassCtrl.markAsUntouched();
+    this.hotConnShowPass = false;
+    this.isHotConnecting = false;
+    this.hotConnFeedback = null;
+
+    this.modalService.open(modal, {
+      centered: true,
+      size: 'md',
+      keyboard: true,
+      windowClass: 'db-form-modal',
+    });
+  }
+
+  public confirmarEstablecerConCredenciales(modal: any): void {
+    this.hotConnUserCtrl.markAsTouched();
+    this.hotConnPassCtrl.markAsTouched();
+    if (!this.hotConnRow || this.hotConnUserCtrl.invalid || this.hotConnPassCtrl.invalid) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Indique usuario y clave para establecer la conexión en caliente.', 2800);
+      return;
+    }
+
+    this.isHotConnecting = true;
+    this.hotConnFeedback = null;
+    this.cdr.detectChanges();
+
+    const payload = {
+      ...this.hotConnRow,
+      driver: this.canonicalizeDriverId(this.hotConnRow.driver) || this.hotConnRow.driver,
+      usuario: String(this.hotConnUserCtrl.value || '').trim(),
+      clave: String(this.hotConnPassCtrl.value || ''),
+    };
+
+    this.conexionesService
+      .EvaluarConexion(payload, 'establecerconexion')
+      .pipe(takeUntil(this._unsubscribeAll))
+      .subscribe({
+        next: (res) => {
+          this.isHotConnecting = false;
+          const contenido = res?.contenido || res?.Contenido || {};
+          const ok = res?.tipo !== 0 && res?.Tipo !== 0 && contenido?.activa !== false;
+          const latenciaMs =
+            contenido?.latencia_ms !== undefined && contenido?.latencia_ms !== null
+              ? Number(contenido.latencia_ms)
+              : null;
+          const tipoMotor = contenido?.tipo_motor || '';
+          const reemplazada = Boolean(contenido?.reemplazada);
+          const msg = res?.msj || res?.Msj || `Conexión ${payload.id} establecida en caliente.`;
+
+          this.hotConnFeedback = { ok, msg, latenciaMs, tipoMotor, reemplazada };
+          this.utilservice.AlertMini(
+            'top-end',
+            ok ? 'success' : 'error',
+            ok ? `${msg} (${reemplazada ? 'Swap atómico' : 'Pool nuevo'} · ${latenciaMs ?? 0}ms)` : msg,
+            3500,
+          );
+          if (ok) {
+            this.CargarListaConexiones(false, false);
+            setTimeout(() => modal?.close('connected'), 900);
+          }
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.isHotConnecting = false;
+          const body = err?.error || {};
+          const contenido = body?.contenido || body?.Contenido || {};
+          const msg = body?.msj || body?.Msj || body?.error || `No se logró establecer ${payload.id}.`;
+          const latenciaMs =
+            contenido?.latencia_ms !== undefined && contenido?.latencia_ms !== null
+              ? Number(contenido.latencia_ms)
+              : null;
+          this.hotConnFeedback = { ok: false, msg, latenciaMs, tipoMotor: contenido?.tipo_motor || '' };
+          this.utilservice.AlertMini('top-end', 'error', msg, 3800);
           this.cdr.detectChanges();
         },
       });
@@ -1086,6 +1589,7 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
     raw.basedatos = String(raw.basedatos || '').trim();
     raw.puerto = String(raw.puerto || '').trim();
     raw.url = String(raw.url || '').trim();
+    raw.surl = String(raw.surl || '').trim();
     raw.descripcion = String(raw.descripcion || '').trim();
     raw.aplicacion = this.resolverAplicacionValor(raw.aplicacion);
     return raw;
@@ -1162,24 +1666,320 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
   }
 
   // =========================================================================
-  // Modal Diagnóstico TCP / Nmap
+  // Modal Diagnóstico Seguro: Conexión TCP, TLS/HTTP, Superficie y Nmap
   // =========================================================================
+
+  public diagTab: 'tcp' | 'seguridad' | 'nmap' = 'tcp';
+  public diagPuertosCtrl = new FormControl('');
+  public isScanningTcp: boolean = false;
+  public isCheckingTls: boolean = false;
+  public diagErrorMsg: string = '';
+  public tcpScanResult: DiagnosticoHostScanResultado | null = null;
+  public tcpScanDurationMs: number = 0;
+  public tlsCheckResult: DiagnosticoURLCheckResultado | null = null;
+  public securityScore: number = 100;
+  public securityFindings: Array<{
+    severity: 'ok' | 'warn' | 'critical';
+    title: string;
+    detail: string;
+  }> = [];
+
+  private resolverPuertoDriver(data: any): number {
+    const explicit = Number(data?.puerto || 0);
+    if (Number.isInteger(explicit) && explicit >= 1 && explicit <= 65535) {
+      return explicit;
+    }
+    const drv = String(data?.driver || '').toLowerCase();
+    if (drv.includes('mysql') || drv.includes('mariadb')) return 3306;
+    if (drv.includes('postgres') || drv.includes('pgsql')) return 5432;
+    if (drv.includes('mongo') || drv.includes('mgdba')) return 27017;
+    if (drv.includes('sqlserver') || drv.includes('mssql')) return 1433;
+    if (drv.includes('oracle')) return 1521;
+    if (drv.includes('sybase') || drv.includes('tds')) return 5000;
+    if (drv.includes('redis')) return 6379;
+    if (drv.includes('couch')) return 5984;
+    if (drv.includes('rethink')) return 28015;
+    if (drv.includes('url')) {
+      return String(data?.host || '').toLowerCase().startsWith('http://') ? 80 : 443;
+    }
+    return 3306;
+  }
 
   public ModalEscaneo(modal: any, data: any): void {
     this.data = data;
+    this.diagTab = 'tcp';
+    this.diagErrorMsg = '';
+    this.tcpScanResult = null;
+    this.tlsCheckResult = null;
+    this.securityFindings = [];
+    this.securityScore = 100;
+
+    // Seleccionar únicamente el puerto del driver configurado (ej. MySQL -> 3306)
+    const driverPort = this.resolverPuertoDriver(data);
+    this.diagPuertosCtrl.setValue(String(driverPort));
+
     this.xrsCtrl.setValue(
-      `Listo para escanear ${data?.host || 'servidor'}:${data?.puerto || '—'} (${data?.driver || 'motor'}).\nPresione "Iniciar Escaneo" para ejecutar el diagnóstico TCP.`,
+      `Objetivo: ${data?.host || 'servidor'}:${driverPort} (${data?.driver || 'motor'})\n` +
+      `Presione "Ejecutar Nmap Profundo" para lanzar el reconocimiento Nmap remoto (Fnx_ScanRed).`,
     );
+
     this.modalService.open(modal, {
       centered: true,
-      size: 'lg',
+      size: 'xl',
       keyboard: true,
-      windowClass: 'db-form-modal',
+      windowClass: 'db-form-modal diag-modal-xl',
+    });
+
+    // Ejecutar sonda TCP segura tras montar el modal en el DOM
+    setTimeout(() => {
+      this.ejecutarDiagnosticoTcpSeguro();
+    }, 80);
+  }
+
+  public ejecutarDiagnosticoTcpSeguro(): void {
+    const rawHost = String(this.data?.host || '').trim();
+    if (!rawHost) {
+      this.diagErrorMsg = 'La conexión no tiene un host configurado para diagnosticar.';
+      this.utilservice.AlertMini('top-end', 'warning', this.diagErrorMsg, 2500);
+      this.cdr.detectChanges();
+      return;
+    }
+
+    // Limpiar posible protocolo y puerto embebido en host (ej. http://host:8080/ruta o 10.0.0.1:3306)
+    let cleanHost = rawHost;
+    try {
+      if (/^https?:\/\//i.test(rawHost)) {
+        cleanHost = new URL(rawHost).hostname;
+      } else if (rawHost.includes(':') && !rawHost.includes(']')) {
+        cleanHost = rawHost.split(':')[0].trim();
+      }
+    } catch {}
+
+    const driverPort = this.resolverPuertoDriver(this.data);
+    const parsedPorts = String(this.diagPuertosCtrl.value || '')
+      .split(/[\s,;]+/)
+      .map((p) => Number(p.trim()))
+      .filter((n) => Number.isInteger(n) && n >= 1 && n <= 65535);
+    const puertosFinal = parsedPorts.length > 0 ? parsedPorts : [driverPort];
+
+    this.isScanningTcp = true;
+    this.diagErrorMsg = '';
+    this.tcpScanResult = null;
+    this.cdr.detectChanges();
+
+    this.apiService
+      .DiagnosticoEscanearRed({
+        ips: [cleanHost],
+        puertos: puertosFinal,
+        timeout_ms: 1500,
+        concurrencia: 8,
+        resolver_dns: false,
+      })
+      .pipe(
+        timeout(10000),
+        takeUntil(this._unsubscribeAll),
+        finalize(() => {
+          this.isScanningTcp = false;
+          this.cdr.detectChanges();
+        }),
+      )
+      .subscribe({
+        next: (resp) => {
+          this.tcpScanDurationMs = resp?.duracion_ms || 0;
+          const first = resp?.resultados?.[0] || null;
+          if (first) {
+            this.tcpScanResult = {
+              ...first,
+              puertos_abiertos: Array.isArray(first.puertos_abiertos) ? first.puertos_abiertos : [],
+            };
+          } else {
+            this.tcpScanResult = {
+              ip: cleanHost,
+              estado: 'inactivo',
+              latencia_ms: 0,
+              puertos_abiertos: [],
+              puertos_probados: puertosFinal.length,
+            };
+          }
+          this.evaluarAnalisisSeguro();
+
+          const abiertos = (this.tcpScanResult.puertos_abiertos || []).map((p) => p.puerto);
+          const isWeb =
+            String(this.data?.driver || '').toLowerCase().includes('url') ||
+            abiertos.includes(443) ||
+            abiertos.includes(8443) ||
+            abiertos.includes(80);
+          if (isWeb && !this.tlsCheckResult) {
+            this.ejecutarVerificacionTlsHttp(cleanHost, abiertos);
+          }
+
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.diagErrorMsg =
+            err?.name === 'TimeoutError'
+              ? `Tiempo de espera agotado sondeando ${cleanHost}:${puertosFinal.join(',')}.`
+              : err?.error?.error || err?.message || 'Error ejecutando sonda TCP segura.';
+          this.utilservice.AlertMini('top-end', 'error', this.diagErrorMsg, 3200);
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  public ejecutarVerificacionTlsHttp(hostOverride?: string, openPorts?: number[]): void {
+    const rawHost = hostOverride || String(this.data?.host || '').trim();
+    if (!rawHost) return;
+
+    let urlObjetivo = rawHost;
+    if (!/^https?:\/\//i.test(urlObjetivo)) {
+      const ports = openPorts || (this.tcpScanResult?.puertos_abiertos || []).map((p) => p.puerto);
+      const useHttps = ports.includes(443) || ports.includes(8443) || Number(this.data?.puerto) === 443;
+      const customPort = ports.includes(8443) && !ports.includes(443) ? ':8443' : '';
+      urlObjetivo = `${useHttps ? 'https' : 'http'}://${rawHost}${customPort}`;
+    }
+
+    this.isCheckingTls = true;
+    this.cdr.detectChanges();
+
+    this.apiService
+      .DiagnosticoVerificarURL({
+        url: urlObjetivo,
+        metodo: 'HEAD',
+        timeout_ms: 4000,
+        seguir_redirecciones: true,
+      })
+      .pipe(takeUntil(this._unsubscribeAll))
+      .subscribe({
+        next: (resp) => {
+          this.isCheckingTls = false;
+          this.tlsCheckResult = resp?.resultado || (resp?.url ? resp : null);
+          this.evaluarAnalisisSeguro();
+          this.cdr.detectChanges();
+        },
+        error: () => {
+          this.isCheckingTls = false;
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  private evaluarAnalisisSeguro(): void {
+    const findings: Array<{ severity: 'ok' | 'warn' | 'critical'; title: string; detail: string }> = [];
+    let score = 100;
+
+    const targetPort = Number(this.data?.puerto || 0);
+    const abiertos = this.tcpScanResult?.puertos_abiertos || [];
+    const openNums = abiertos.map((p) => p.puerto);
+
+    // 1. Disponibilidad del puerto principal del motor BD
+    if (this.tcpScanResult) {
+      if (targetPort > 0) {
+        const match = abiertos.find((p) => p.puerto === targetPort);
+        if (match) {
+          findings.push({
+            severity: 'ok',
+            title: `Puerto objetivo :${targetPort} accesible`,
+            detail: `Handshake TCP exitoso en ${match.latencia_ms ?? this.tcpScanResult.latencia_ms ?? 0} ms.`,
+          });
+        } else {
+          score -= 35;
+          findings.push({
+            severity: 'critical',
+            title: `Puerto objetivo :${targetPort} cerrado o filtrado`,
+            detail: `El motor ${this.data?.driver || 'BD'} no responde en ${this.data?.host}:${targetPort}. Revise firewall o servicio.`,
+          });
+        }
+      }
+
+      // 2. Exposición de puertos administrativos / riesgosos
+      const riskyMap: Record<number, string> = {
+        21: 'FTP sin cifrado',
+        23: 'Telnet en texto plano',
+        445: 'SMB expuesto',
+        3389: 'RDP expuesto',
+        6379: 'Redis expuesto',
+      };
+      const riskyOpen = openNums.filter((p) => riskyMap[p]);
+      if (riskyOpen.length > 0) {
+        score -= 25;
+        findings.push({
+          severity: 'critical',
+          title: `Puertos sensibles expuestos (${riskyOpen.join(', ')})`,
+          detail: riskyOpen.map((p) => `:${p} ${riskyMap[p]}`).join(' · ') + '. Se recomienda restringir por firewall/VPN.',
+        });
+      }
+
+      if (openNums.includes(22)) {
+        score -= 5;
+        findings.push({
+          severity: 'warn',
+          title: 'Administración SSH (:22) visible en el mismo host',
+          detail: 'Verifique que el acceso SSH esté restringido a bastiones o llaves autorizadas.',
+        });
+      }
+
+      // 3. Evaluación de latencia TCP
+      const lat = Number(this.tcpScanResult.latencia_ms || 0);
+      if (lat > 150) {
+        score -= 10;
+        findings.push({
+          severity: 'warn',
+          title: `Latencia TCP elevada (${lat} ms)`,
+          detail: 'Supera el umbral recomendado (≤ 150 ms) para conexiones de base de datos en caliente.',
+        });
+      } else if (lat > 0) {
+        findings.push({
+          severity: 'ok',
+          title: `Latencia de enlace óptima (${lat} ms)`,
+          detail: 'Respuesta TCP saludable para pools concurrentes de Sandra.',
+        });
+      }
+    }
+
+    // 4. Análisis TLS / Certificado
+    if (this.tlsCheckResult) {
+      if (this.tlsCheckResult.tls_valido === false) {
+        score -= 20;
+        findings.push({
+          severity: 'critical',
+          title: 'Certificado TLS inválido o vencido',
+          detail: this.tlsCheckResult.error || 'Se detectó un problema de validación TLS en el extremo remoto.',
+        });
+      } else if (this.tlsCheckResult.tls_valido === true) {
+        findings.push({
+          severity: 'ok',
+          title: 'Transporte HTTPS / TLS verificado',
+          detail: `Certificado válido${this.tlsCheckResult.tls_expira ? ' · Expira: ' + this.tlsCheckResult.tls_expira : ''} · TLS ${this.tlsCheckResult.tls_ms ?? 0} ms.`,
+        });
+      } else if (openNums.includes(80) && !openNums.includes(443)) {
+        score -= 10;
+        findings.push({
+          severity: 'warn',
+          title: 'Servicio HTTP (:80) sin HTTPS (:443)',
+          detail: 'Se detectó puerto 80 abierto sin equivalente cifrado en puerto 443.',
+        });
+      }
+    }
+
+    this.securityScore = Math.max(0, Math.min(100, score));
+    this.securityFindings = findings;
+  }
+
+  public esPuertoObjetivo(puerto: number): boolean {
+    return Number(this.data?.puerto || 0) === puerto;
+  }
+
+  public copiarSalidaNmap(): void {
+    const txt = String(this.xrsCtrl.value || '');
+    if (!txt) return;
+    navigator.clipboard.writeText(txt).then(() => {
+      this.utilservice.AlertMini('top-end', 'success', 'Salida de consola copiada', 2000);
     });
   }
 
   public async ScanRed(): Promise<void> {
-    this.xrsCtrl.setValue('Escaneando socket TCP y enlace de conexión remoto, por favor espere...');
+    this.diagTab = 'nmap';
+    this.xrsCtrl.setValue('Ejecutando escaneo Nmap remoto (Fnx_ScanRed), por favor espere...');
     this.btnShow = false;
     const fnx = {
       funcion: 'Fnx_ScanRed',
@@ -1189,18 +1989,18 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
 
     try {
       const data: any = await this.apiService.ExecFnx(fnx).toPromise();
-      this.utilservice.AlertMini('top-end', 'success', 'Realizando diagnóstico de conexión', 3000);
+      this.utilservice.AlertMini('top-end', 'success', 'Ejecutando escaneo Nmap profundo', 3000);
       const scanResult: any = await this.apiService.ConsultarPidScan(data.contenido.id, fnx);
-      this.xrsCtrl.setValue(scanResult.rs || 'Diagnóstico de conexión completado exitosamente.');
+      this.xrsCtrl.setValue(scanResult.rs || 'Escaneo Nmap completado exitosamente.');
     } catch (error) {
       console.error('Error en ScanRed:', error);
       const hostInfo = this.data?.host
         ? `${this.data.host}:${this.data?.puerto || '3306'}`
         : 'Servidor Remoto';
       this.xrsCtrl.setValue(
-        `Diagnóstico de socket para ${hostInfo}:\n- No se pudo obtener respuesta directa del escáner remoto.`,
+        `Diagnóstico Nmap para ${hostInfo}:\n- No se pudo obtener respuesta directa de Fnx_ScanRed.\n- Utilice la pestaña "Sonda TCP Segura" para verificación concurrente nativa.`,
       );
-      this.utilservice.AlertMini('top-end', 'warning', 'Diagnóstico TCP finalizado con observaciones', 3000);
+      this.utilservice.AlertMini('top-end', 'warning', 'Escaneo Nmap finalizado con observaciones', 3000);
     } finally {
       this.btnShow = true;
       this.cdr.detectChanges();

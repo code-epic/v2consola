@@ -45,6 +45,7 @@
             <span class="chip-label">Ver</span>
             <strong class="chip-val">v{{ versionCtrl.value || '0.0.1' }}</strong>
           </span>
+          <app-help-dot module="new-api" topic="identity" tooltip="Guía interactiva: cómo registrar y configurar una Nueva API (IAPICore)"></app-help-dot>
         </div>
 
         <a *ngIf="getURL === 'update-api'"
@@ -294,7 +295,10 @@
                         <span [data-feather]="'sliders'" [size]="15"></span>
                       </span>
                       <div>
-                        <h6>Puertos de Red, Clasificación y Documentación</h6>
+                        <h6 class="d-inline-flex align-items-center" style="gap: 0.4rem;">
+                          <span>Puertos de Red, Clasificación y Documentación</span>
+                          <app-help-dot module="new-api" topic="driver-ports" size="sm" tooltip="¿Qué significan los puertos 80/443 y el driver de conexión?"></app-help-dot>
+                        </h6>
                         <span class="section-hint">Puertos HTTP/HTTPS de escucha, categoría funcional y propósito del endpoint</span>
                       </div>
                     </div>
@@ -699,7 +703,10 @@
                           <span [data-feather]="'terminal'" [size]="15"></span>
                         </span>
                         <div>
-                          <h6>Parámetros Posicionales, Valor de Retorno y Auxiliares de Consulta</h6>
+                          <h6 class="d-inline-flex align-items-center" style="gap: 0.4rem;">
+                            <span>Parámetros Posicionales, Valor de Retorno y Auxiliares de Consulta</span>
+                            <app-help-dot module="new-api" topic="params" size="sm" tooltip="¿Cómo declarar parámetros seguros y evitar SQL Injection?"></app-help-dot>
+                          </h6>
                           <span class="section-hint">Defina los parámetros esperados y el formato de retorno</span>
                         </div>
                       </div>

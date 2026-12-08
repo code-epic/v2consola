@@ -54,6 +54,7 @@ import { NgSelectModule } from "@ng-select/ng-select";
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
 import { CoreDirectivesModule } from "@core/directives/directives";
 import { CorePipesModule } from "@core/pipes/pipes.module";
+import { SandraHelpDotComponent } from "app/layout/components/sandra-help-dot/sandra-help-dot.component";
 
 @Component({
   selector: "app-user",
@@ -69,6 +70,7 @@ import { CorePipesModule } from "@core/pipes/pipes.module";
     NgbModule,
     NgSelectModule,
     ContentHeaderComponent,
+    SandraHelpDotComponent,
     CoreDirectivesModule,
     CorePipesModule,
   ],

@@ -6,7 +6,7 @@
     <!-- ===================================================================== -->
     <!-- MENÚ ADAPTABLE SUPERIOR (DIRECTORIO VS EDITOR DE PERFILES)            -->
     <!-- ===================================================================== -->
-    <nav class="profile-adaptive-menu mb-2" aria-label="Secciones de Perfiles de Seguridad">
+    <nav *sandraPriv="['nuevo_perfil', 'modificar_perfil']; route: 'security/profile'" class="profile-adaptive-menu mb-2" aria-label="Secciones de Perfiles de Seguridad">
       <button
         type="button"
         class="profile-menu-tab"
@@ -101,7 +101,7 @@
                 <i class="fa fa-refresh" [class.fa-spin]="isLoading"></i>
                 <span>Recargar</span>
               </button>
-              <button
+              <button *sandraPriv="'nuevo_perfil'; route: 'security/profile'"
                 type="button"
                 class="btn-prof btn-prof-primary"
                 (click)="nuevoPerfilParaApp(selectedAppGroup)">
@@ -244,7 +244,7 @@
                       }
                     </div>
                     <div class="card-quick-actions">
-                      <button
+                      <button *sandraPriv="'nuevo_perfil'; route: 'security/profile'"
                         type="button"
                         class="card-add-btn"
                         (click)="nuevoPerfilParaApp(group, $event)"
@@ -312,7 +312,7 @@
               <div class="empty-orb mb-2"><i class="fa fa-user-plus"></i></div>
               <h5 class="font-weight-bold mb-50">Sin perfiles en {{ selectedAppGroup.nombre }}</h5>
               <p class="text-muted small mb-2">Crea el primer perfil de autorización para esta aplicación.</p>
-              <button type="button" class="btn-prof btn-prof-primary" (click)="nuevoPerfilParaApp(selectedAppGroup)">
+              <button *sandraPriv="'nuevo_perfil'; route: 'security/profile'" type="button" class="btn-prof btn-prof-primary" (click)="nuevoPerfilParaApp(selectedAppGroup)">
                 <i class="fa fa-plus"></i> Crear Perfil
               </button>
             </div>
@@ -361,10 +361,10 @@
                 <ngx-datatable-column name="ACCIONES" [width]="140" [sortable]="false" [canAutoResize]="false" cellClass="tbl-actions-col" headerClass="tbl-actions-header">
                   <ng-template ngx-datatable-cell-template let-row="row">
                     <div class="tbl-actions-group">
-                      <button type="button" class="tbl-action-btn action-edit" (click)="editarRol(row)" title="Editar Perfil">
+                      <button *sandraPriv="'modificar_perfil'; route: 'security/profile'" type="button" class="tbl-action-btn action-edit" (click)="editarRol(row)" title="Editar Perfil">
                         <i class="fa fa-pencil"></i>
                       </button>
-                      <button type="button" class="tbl-action-btn action-delete" (click)="eliminarRol(row)" title="Eliminar Perfil">
+                      <button *sandraPriv="'eliminar_perfil'; route: 'security/profile'" type="button" class="tbl-action-btn action-delete" (click)="eliminarRol(row)" title="Eliminar Perfil">
                         <i class="fa fa-trash-o"></i>
                       </button>
                     </div>
@@ -396,11 +396,11 @@
                   <div class="card-bottom">
                     <span class="version-pill">{{ row.version ? ('v' + row.version) : 'ROL' }}</span>
                     <div class="card-quick-actions">
-                      <button type="button" class="btn-prof btn-prof-primary btn-sm-pill" (click)="editarRol(row)">
+                      <button *sandraPriv="'modificar_perfil'; route: 'security/profile'" type="button" class="btn-prof btn-prof-primary btn-sm-pill" (click)="editarRol(row)">
                         <i class="fa fa-pencil"></i>
                         <span>Editar</span>
                       </button>
-                      <button type="button" class="tbl-action-btn action-delete" (click)="eliminarRol(row)" title="Eliminar Perfil">
+                      <button *sandraPriv="'eliminar_perfil'; route: 'security/profile'" type="button" class="tbl-action-btn action-delete" (click)="eliminarRol(row)" title="Eliminar Perfil">
                         <i class="fa fa-trash-o"></i>
                       </button>
                     </div>
@@ -446,7 +446,7 @@
                 </button>
               }
               @if (!blApp) {
-                <button type="button" class="btn-prof btn-prof-mint" (click)="exportarPDF()">
+                <button *sandraPriv="'generar_pdf'; route: 'security/profile'" type="button" class="btn-prof btn-prof-mint" (click)="exportarPDF()">
                   <i class="fa fa-file-pdf-o"></i>
                   <span>Generar PDF</span>
                 </button>
@@ -457,13 +457,13 @@
               </button>
 
               @if (Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && blApp) {
-                <button type="button" class="btn-prof btn-prof-primary" (click)="guardarPerfiles()">
+                <button *sandraPriv="'nuevo_perfil'; route: 'security/profile'" type="button" class="btn-prof btn-prof-primary" (click)="guardarPerfiles()">
                   <i class="fa fa-save"></i>
                   <span>Guardar Perfil</span>
                 </button>
               }
               @if (Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && !blApp) {
-                <button type="button" class="btn-prof btn-prof-primary" (click)="guardarPerfiles()" [disabled]="!hasProfileChanged()">
+                <button *sandraPriv="'modificar_perfil'; route: 'security/profile'" type="button" class="btn-prof btn-prof-primary" (click)="guardarPerfiles()" [disabled]="!hasProfileChanged()">
                   <i class="fa fa-save"></i>
                   <span>Modificar Perfil</span>
                 </button>
@@ -747,19 +747,19 @@
                   <span>Cancelar</span>
                 </button>
                 @if (!blApp) {
-                  <button type="button" class="btn-prof btn-prof-mint" (click)="exportarPDF()">
+                  <button *sandraPriv="'generar_pdf'; route: 'security/profile'" type="button" class="btn-prof btn-prof-mint" (click)="exportarPDF()">
                     <i class="fa fa-file-pdf-o"></i>
                     <span>Generar PDF</span>
                   </button>
                 }
                 @if (Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && blApp) {
-                  <button type="button" class="btn-prof btn-prof-primary" (click)="guardarPerfiles()">
+                  <button *sandraPriv="'nuevo_perfil'; route: 'security/profile'" type="button" class="btn-prof btn-prof-primary" (click)="guardarPerfiles()">
                     <i class="fa fa-save"></i>
                     <span>Guardar Perfil</span>
                   </button>
                 }
                 @if (Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && !blApp) {
-                  <button type="button" class="btn-prof btn-prof-primary" (click)="guardarPerfiles()" [disabled]="!hasProfileChanged()">
+                  <button *sandraPriv="'modificar_perfil'; route: 'security/profile'" type="button" class="btn-prof btn-prof-primary" (click)="guardarPerfiles()" [disabled]="!hasProfileChanged()">
                     <i class="fa fa-save"></i>
                     <span>Modificar Perfil</span>
                   </button>
@@ -837,7 +837,7 @@
 
   <div class="prof-modal-footer">
     @if (!blApp) {
-      <button type="button" class="btn-prof btn-prof-mint" (click)="exportarPDF()">
+      <button *sandraPriv="'generar_pdf'; route: 'security/profile'" type="button" class="btn-prof btn-prof-mint" (click)="exportarPDF()">
         <i class="fa fa-file-pdf-o"></i> Exportar PDF
       </button>
     }

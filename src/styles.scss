@@ -781,3 +781,19 @@ a.btn {
 }
 
 
+
+
+// Estado visual limpio para formularios bloqueados por [sandraFormPriv] (solo lectura)
+.sandra-form-readonly {
+  position: relative;
+  input:disabled,
+  textarea:disabled,
+  select:disabled {
+    background-color: #f4f3f9 !important;
+    cursor: not-allowed !important;
+    opacity: 0.78;
+  }
+  button[type="submit"] {
+    display: none !important;
+  }
+}

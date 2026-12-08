@@ -30,6 +30,7 @@ import Swal from "sweetalert2";
 import { environment } from "environments/environment";
 import { ApiService, IAPICore } from "@services/apicore/api.service";
 import { UtilService } from "@services/util/util.service";
+import { SandraGuideService } from "@services/util/sandra-guide.service";
 import { Sha256Service } from "@services/util/sha256";
 import { IdleService, IIdleState } from '@services/seguridad/idle.service';
 import { WsSandraService } from "@services/seguridad/ws-sandra.service";
@@ -185,7 +186,8 @@ export class NavbarComponent implements OnInit, OnDestroy {
     private router: Router,
     private idleService: IdleService,
     private ws: WsSandraService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    public sandraGuide: SandraGuideService
   ) {
     this.languageOptions = {
       en: {
@@ -201,6 +203,12 @@ export class NavbarComponent implements OnInit, OnDestroy {
 
     // Set the private defaults
     this._unsubscribeAll = new Subject();
+  }
+
+  public abrirGuiaGlobal(event?: Event): void {
+    event?.preventDefault();
+    event?.stopPropagation();
+    this.sandraGuide.open();
   }
 
 

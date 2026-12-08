@@ -1,0 +1,241 @@
+@if (state.isOpen) {
+  <div class="sg-backdrop" (click)="guideService.close()">
+    <div
+      class="sg-dialog"
+      (click)="$event.stopPropagation()"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Guía Interactiva Sandra">
+
+      <!-- Cabecera Dinámica (Modo Módulo Detallado vs Modo Global) -->
+      <div class="sg-head">
+        <div class="d-flex align-items-center" style="gap: 0.7rem;">
+          <span class="sg-orb">
+            <span [data-feather]="isModuleMode ? (activeModuleGuide?.icon || 'book-open') : 'book-open'" [size]="18"></span>
+          </span>
+          <div>
+            @if (isModuleMode && activeModuleGuide) {
+              <h5 class="mb-0">{{ activeModuleGuide.title }}</h5>
+              <small>{{ activeModuleGuide.subtitle }}</small>
+            } @else {
+              <h5 class="mb-0">Guía Global · Consola Sandra Core</h5>
+              <small>Mapa descriptivo de todos los módulos: Redes, Herramientas, APIs, Usuarios, Seguridad y NOC</small>
+            }
+          </div>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 0.45rem;">
+          @if (isModuleMode) {
+            <button type="button" class="sg-mode-pill" (click)="guideService.openGlobal(state.moduleId || undefined)">
+              <span [data-feather]="'globe'" [size]="12"></span>
+              <span>Guía Global</span>
+            </button>
+          }
+          <span class="sg-esc-kbd">ESC</span>
+          <button type="button" class="sg-close-x" (click)="guideService.close()" aria-label="Cerrar guía">&times;</button>
+        </div>
+      </div>
+
+      <!-- =============================================================== -->
+      <!-- MODO 1: GUÍA INTERACTIVA PROFUNDA DEL MÓDULO (CAMPOS Y DETALLE) -->
+      <!-- =============================================================== -->
+      @if (isModuleMode && activeModuleGuide && activeModuleSubTopic) {
+        <div class="sg-body">
+          <aside class="sg-rail">
+            <div class="sg-rail-label">TEMAS DEL MÓDULO</div>
+            <nav class="sg-topics-list">
+              @for (sub of activeModuleGuide.topics; track sub.id) {
+                <button
+                  type="button"
+                  class="sg-topic-btn"
+                  [class.active]="activeModuleSubTopic.id === sub.id"
+                  (click)="guideService.selectTopic(sub.id)">
+                  <span class="sg-topic-ico">
+                    <span [data-feather]="sub.icon" [size]="14"></span>
+                  </span>
+                  <span class="sg-topic-text">
+                    <span class="sg-topic-name">{{ sub.shortTitle }}</span>
+                  </span>
+                </button>
+              }
+            </nav>
+          </aside>
+
+          <section class="sg-content">
+            <div class="sg-content-top">
+              <span class="sg-badge">{{ activeModuleSubTopic.badge }}</span>
+            </div>
+
+            <h4 class="sg-title">{{ activeModuleSubTopic.title }}</h4>
+            <p class="sg-summary">{{ activeModuleSubTopic.summary }}</p>
+
+            <!-- Diccionario de Campos del Módulo -->
+            @if (activeModuleSubTopic.fields && activeModuleSubTopic.fields.length > 0) {
+              <div class="sg-fields-box">
+                <div class="sg-fields-head">
+                  <span [data-feather]="'sliders'" [size]="13"></span>
+                  <strong>Naturaleza de los Campos</strong>
+                </div>
+                <div class="sg-fields-list">
+                  @for (f of activeModuleSubTopic.fields; track f.name) {
+                    <div class="sg-field-row">
+                      <div class="sg-field-name">
+                        <strong>{{ f.name }}</strong>
+                        @if (f.example) {
+                          <code>{{ f.example }}</code>
+                        }
+                      </div>
+                      <span class="sg-field-desc">{{ f.meaning }}</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- Ejemplos Prácticos de Reglas y Políticas -->
+            @if (activeModuleSubTopic.examples && activeModuleSubTopic.examples.length > 0) {
+              <div class="sg-examples-box">
+                <div class="sg-examples-head">
+                  <span [data-feather]="'code'" [size]="13"></span>
+                  <strong>Ejemplos Prácticos y Políticas Recomendadas</strong>
+                </div>
+                <div class="sg-examples-list">
+                  @for (ex of activeModuleSubTopic.examples; track ex.title) {
+                    <div class="sg-example-item">
+                      <div class="sg-ex-title">{{ ex.title }}</div>
+                      <pre class="sg-ex-code"><code>{{ ex.code }}</code></pre>
+                      <small class="sg-ex-note">{{ ex.note }}</small>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- Conceptos y buenas prácticas -->
+            <div class="sg-points-grid">
+              @for (pt of activeModuleSubTopic.points; track pt.label) {
+                <div class="sg-point-card" [ngClass]="'tone-' + (pt.tone || 'info')">
+                  <strong>{{ pt.label }}</strong>
+                  <p>{{ pt.desc }}</p>
+                </div>
+              }
+            </div>
+
+            <!-- Consejo operativo -->
+            <div class="sg-tip-box">
+              <span [data-feather]="'compass'" [size]="15"></span>
+              <div>
+                <strong>Consejo Operativo:</strong>
+                <span>{{ activeModuleSubTopic.actionTip }}</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      }
+
+      <!-- =============================================================== -->
+      <!-- MODO 2: GUÍA GLOBAL DESCRIPTIVA DE TODA LA PLATAFORMA           -->
+      <!-- =============================================================== -->
+      @else {
+        <div class="sg-body">
+          <aside class="sg-rail">
+            <div class="sg-search-box">
+              <span [data-feather]="'search'" [size]="13"></span>
+              <input
+                type="text"
+                [(ngModel)]="searchTerm"
+                placeholder="Buscar módulo o tema..." />
+            </div>
+
+            <nav class="sg-topics-list">
+              @for (topic of filteredTopics; track topic.id) {
+                <button
+                  type="button"
+                  class="sg-topic-btn"
+                  [class.active]="activeTopic.id === topic.id"
+                  (click)="guideService.selectTopic(topic.id)">
+                  <span class="sg-topic-ico">
+                    <span [data-feather]="topic.icon" [size]="14"></span>
+                  </span>
+                  <span class="sg-topic-text">
+                    <span class="sg-topic-name">{{ topic.shortTitle }}</span>
+                    <small class="sg-topic-cat">{{ topic.category }}</small>
+                  </span>
+                  @if (state.currentRouteTopicId === topic.id) {
+                    <span class="sg-here-dot" title="Módulo actual"></span>
+                  }
+                </button>
+              } @empty {
+                <div class="sg-empty-search">Sin resultados para «{{ searchTerm }}»</div>
+              }
+            </nav>
+          </aside>
+
+          <section class="sg-content">
+            <div class="sg-content-top">
+              <div class="d-flex align-items-center flex-wrap" style="gap: 0.45rem;">
+                <span class="sg-badge">{{ activeTopic.badge }}</span>
+                @if (state.currentRouteTopicId === activeTopic.id) {
+                  <span class="sg-here-pill">Módulo Actual</span>
+                }
+              </div>
+              <div class="d-flex align-items-center flex-wrap" style="gap: 0.4rem;">
+                @if (guideService.hasModuleGuide(activeTopic.id)) {
+                  <button
+                    type="button"
+                    class="sg-deep-btn"
+                    (click)="guideService.openModule(activeTopic.id)">
+                    <span [data-feather]="'book-open'" [size]="12"></span>
+                    <span>Guía detallada de campos</span>
+                  </button>
+                }
+                @if (activeTopic.quickRoute) {
+                  <button
+                    type="button"
+                    class="sg-jump-btn"
+                    (click)="guideService.navigateToRoute(activeTopic.quickRoute)">
+                    <span>{{ activeTopic.quickRouteLabel || 'Ir al módulo' }}</span>
+                    <span [data-feather]="'arrow-right'" [size]="13"></span>
+                  </button>
+                }
+              </div>
+            </div>
+
+            <h4 class="sg-title">{{ activeTopic.title }}</h4>
+            <p class="sg-summary">{{ activeTopic.summary }}</p>
+
+            <div class="sg-points-grid">
+              @for (pt of activeTopic.points; track pt.label) {
+                <div class="sg-point-card" [ngClass]="'tone-' + (pt.tone || 'info')">
+                  <strong>{{ pt.label }}</strong>
+                  <p>{{ pt.desc }}</p>
+                </div>
+              }
+            </div>
+
+            @if (activeTopic.steps && activeTopic.steps.length > 0) {
+              <div class="sg-steps-box">
+                <div class="sg-steps-title">
+                  <span [data-feather]="'check-circle'" [size]="14"></span>
+                  <strong>Flujo Recomendado Paso a Paso</strong>
+                </div>
+                <ol class="sg-steps-list">
+                  @for (st of activeTopic.steps; track $index) {
+                    <li>{{ st }}</li>
+                  }
+                </ol>
+              </div>
+            }
+
+            <div class="sg-tip-box">
+              <span [data-feather]="'compass'" [size]="15"></span>
+              <div>
+                <strong>Consejo Operativo:</strong>
+                <span>{{ activeTopic.actionTip }}</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      }
+    </div>
+  </div>
+}

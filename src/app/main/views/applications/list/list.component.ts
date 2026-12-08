@@ -50,6 +50,7 @@ import { CoreCommonModule } from '@core/common.module';
 import { CoreDirectivesModule } from '@core/directives/directives';
 import { CorePipesModule } from '@core/pipes/pipes.module';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
+import { SandraHelpDotComponent } from 'app/layout/components/sandra-help-dot/sandra-help-dot.component';
 import { environment } from 'environments/environment';
 
 export interface GitOpTelemetryState {
@@ -86,6 +87,7 @@ export interface GitOpTelemetryState {
     CoreDirectivesModule,
     CorePipesModule,
     ContentHeaderComponent,
+    SandraHelpDotComponent,
     NgSelectModule,
     NgxDatatableModule,
     BaseChartDirective,
@@ -512,6 +514,7 @@ export class ListComponent implements OnInit, OnDestroy {
   // =========================================================================
 
   public Clonar(app: any): void {
+    (document.activeElement as HTMLElement)?.blur();
     const primeraRama = app?.rama ? String(app.rama).split(',')[0].trim() : '';
 
     Swal.fire({
@@ -593,6 +596,7 @@ export class ListComponent implements OnInit, OnDestroy {
   }
 
   public Pull(app: any): void {
+    (document.activeElement as HTMLElement)?.blur();
     const ramasList = app?.rama
       ? String(app.rama)
           .split(',')
@@ -681,6 +685,7 @@ export class ListComponent implements OnInit, OnDestroy {
       return;
     }
 
+    (document.activeElement as HTMLElement)?.blur();
     Swal.fire({
       title: 'Confirmar Fusión de Ramas',
       text: `¿Está seguro de fusionar "${origen}" → "${destino}" en "${this.proyecto}"?${this.pushAfterMergeCtrl.value ? ' Se publicarán los cambios automáticamente en el repositorio remoto.' : ''}`,
@@ -760,6 +765,7 @@ export class ListComponent implements OnInit, OnDestroy {
       : [];
     this.gitLogRamaCtrl.setValue(this.selectedRamas[0] || '');
     this.verLogs(data, true);
+    (document.activeElement as HTMLElement)?.blur();
     this.modalService.open(modal, {
       centered: true,
       size: 'xl',
@@ -1127,6 +1133,7 @@ export class ListComponent implements OnInit, OnDestroy {
     this.pushAfterMergeCtrl.setValue(false);
     this.updateDefaultCommitMessage();
 
+    (document.activeElement as HTMLElement)?.blur();
     this.modalService.open(modal, {
       centered: true,
       size: 'lg',

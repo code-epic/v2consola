@@ -2,6 +2,7 @@ import {
   ChangeDetectorRef,
   Component,
   ElementRef,
+  HostListener,
   NgZone,
   OnDestroy,
   OnInit,
@@ -46,8 +47,32 @@ import {
 export type IBSThemeId = 'sandra-pastel' | 'noc-dark' | 'high-contrast';
 export type IBSDensity = 'comfortable' | 'compact';
 export type IBSSortMode = 'severity' | 'latency' | 'name' | 'domain' | 'port';
-export type IBSNocViewMode = 'domains' | 'wall' | 'cards' | 'table';
+export type IBSNocViewMode = 'nodes' | 'domains' | 'wall' | 'heartbeat' | 'cards' | 'table';
 export type IBSStatusFilter = 'ALL' | 'GREEN' | 'YELLOW' | 'ORANGE' | 'RED' | 'DOWN_OR_CB';
+
+export interface IBSNetworkInferenceItem {
+  code: 'HOST_DOWN' | 'MSGW_CONGESTION' | 'NET_L4_LATENCY' | 'APP_L7_BOTTLENECK' | 'ALL_CLEAR';
+  severity: 'critical' | 'orange' | 'warn' | 'ok';
+  title: string;
+  detail: string;
+  affectedCount: number;
+  host?: string;
+}
+
+export interface IBSNetworkNodeGroup {
+  host: string;
+  state: IBSSignalLevel;
+  totalPorts: number;
+  green: number;
+  yellow: number;
+  orange: number;
+  red: number;
+  avgL4Ms: number;
+  avgL7Ms: number;
+  availabilityPct: number;
+  inferenceTag: string;
+  services: IBSServiceHealth[];
+}
 
 export interface IBSDownAssertion {
   code: string;
@@ -58,6 +83,7 @@ export interface IBSDownAssertion {
 }
 
 export interface IBSWidgetConfig {
+  showInference: boolean;
   showKpis: boolean;
   showCharts: boolean;
   showAlertsBanner: boolean;
@@ -111,6 +137,7 @@ const DEFAULT_BASE_PROFILE: IBSDashboardProfile = {
   sortBy: 'severity',
   pollIntervalSec: 5,
   widgets: {
+    showInference: true,
     showKpis: true,
     showCharts: true,
     showAlertsBanner: true,
@@ -184,6 +211,254 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
   // Navegación principal de 3 módulos
   public activeTab: 'noc' | 'rules' | 'studio' = 'noc';
 
+  // Sistema de Ayuda Inmersiva (Glosario / Guía NOC interactiva)
+  public activeHelpTopic: string | null = null;
+  public readonly nocHelpTopics: Array<{
+    id: string;
+    shortTitle: string;
+    icon: string;
+    badge: string;
+    title: string;
+    summary: string;
+    points: Array<{ label: string; desc: string; tone?: 'green' | 'yellow' | 'orange' | 'red' | 'info' }>;
+    actionTip: string;
+  }> = [
+    {
+      id: 'noc',
+      shortTitle: '¿Qué es NOC?',
+      icon: 'activity',
+      badge: 'FUNDAMENTOS',
+      title: '¿Qué es el Monitor NOC IBS AS400?',
+      summary:
+        'NOC (Network Operations Center) es el centro de control en tiempo real que supervisa la disponibilidad, velocidad y salud de más de 60 canales transaccionales IBS / IBM i (AS400) desde Sandra Core.',
+      points: [
+        {
+          label: 'Vigilancia continua 24/7',
+          desc: 'Sondea cada canal en capa de red (L4 TCP/TLS) y capa de aplicación (L7) sin afectar transacciones productivas.',
+          tone: 'info',
+        },
+        {
+          label: '5 Vistas operativas',
+          desc: 'Cambia entre Nodos IP, Dominios, Muro TV 60+, Tabla masiva y Tarjetas según estés en escritorio o pantalla de sala.',
+          tone: 'green',
+        },
+        {
+          label: 'Recarga en caliente',
+          desc: 'Puedes agregar, editar o dar de baja canales en ./rules_ibs sin reiniciar el servidor Sandra.',
+          tone: 'info',
+        },
+      ],
+      actionTip: 'Usa el ícono de pantalla completa y el modo Sala Nocturna en «Temas» para proyectar el tablero en un televisor NOC.',
+    },
+    {
+      id: 'semaphore',
+      shortTitle: 'Semáforo 4 Luces',
+      icon: 'alert-circle',
+      badge: 'ESTADOS',
+      title: '¿Cómo interpretar el Semáforo de 4 Niveles?',
+      summary:
+        'Cada canal IBS se clasifica automáticamente en cuatro colores para distinguir entre lentitud normal, bloqueo interno del AS400 y caída real de red.',
+      points: [
+        {
+          label: 'VERDE · Óptimo (SLA OK)',
+          desc: 'El puerto TCP/TLS conecta y la respuesta L7 llega dentro del umbral SLA Verde configurado.',
+          tone: 'green',
+        },
+        {
+          label: 'AMARILLO · Degradado / Lento',
+          desc: 'El servicio responde correctamente pero supera el SLA Verde. Señal temprana de congestión.',
+          tone: 'yellow',
+        },
+        {
+          label: 'NARANJA · Bloqueo MSGW / L7',
+          desc: 'El socket TCP abre bien, pero el trabajo en AS400 quedó congelado esperando mensaje (MSGW) o superó el Timeout L7.',
+          tone: 'orange',
+        },
+        {
+          label: 'ROJO · Caída Crítica L4',
+          desc: 'El puerto está cerrado, rechazado o inalcanzable a nivel TCP/TLS. Requiere atención inmediata.',
+          tone: 'red',
+        },
+      ],
+      actionTip: 'Haz clic en cualquier tarjeta KPI del semáforo para filtrar al instante solo los canales en ese estado.',
+    },
+    {
+      id: 'msgw',
+      shortTitle: 'MSGW y AS400',
+      icon: 'cpu',
+      badge: 'IBM i / IBS',
+      title: '¿Qué significa MSGW en canales IBS?',
+      summary:
+        'MSGW (Message Wait) es un estado clásico de IBM i / AS400 donde un subsistema o job transaccional se detiene esperando respuesta de un operador, aunque el puerto TCP siga abierto.',
+      points: [
+        {
+          label: '¿Por qué un ping no lo detecta?',
+          desc: 'La conexión TCP (L4) responde normal, pero el cliente nunca recibe trama de vuelta (L7 Timeout).',
+          tone: 'orange',
+        },
+        {
+          label: 'Detección temprana Sandra',
+          desc: 'El monitor distingue L4 OK + L7 colgado y enciende la luz NARANJA antes de que colapse toda la cola bancaria.',
+          tone: 'orange',
+        },
+      ],
+      actionTip: 'Al ver un canal en Naranja (MSGW), revisa el subsistema en AS400 (WRKACTJOB) y usa «ACK» para indicar al equipo que ya está en revisión.',
+    },
+    {
+      id: 'latency',
+      shortTitle: 'L4 vs L7 y SLA',
+      icon: 'zap',
+      badge: 'MÉTRICAS',
+      title: 'Diferencia entre Latencia L4, TLS y L7',
+      summary:
+        'Medir las capas por separado permite saber en segundos si un problema pertenece a la red física/firewall o a la aplicación core.',
+      points: [
+        {
+          label: 'L4 (TCP Handshake)',
+          desc: 'Tiempo que tarda el paquete en abrir conexión al puerto del host. Si L4 sube o falla, el problema es de red, firewall o host caído.',
+          tone: 'info',
+        },
+        {
+          label: 'TLS (Cifrado)',
+          desc: 'Tiempo de negociación del certificado cuando el canal usa túnel seguro TLS.',
+          tone: 'info',
+        },
+        {
+          label: 'L7 (Aplicación IBS)',
+          desc: 'Tiempo total hasta recibir respuesta válida del servicio IBS. Se evalúa contra SLA Verde y SLA Amarillo.',
+          tone: 'green',
+        },
+      ],
+      actionTip: 'En el modal de Editar Canal puedes afinar SLA Verde, SLA Amarillo, Timeout L4 y Timeout L7 de forma independiente por servicio.',
+    },
+    {
+      id: 'health',
+      shortTitle: 'Health Score & SRE',
+      icon: 'shield',
+      badge: 'INFERENCIA',
+      title: 'Health Score e Inferencia de Red SRE',
+      summary:
+        'En lugar de obligarte a revisar 60 tarjetas una por una, el motor SRE agrupa fallos por Host/IP y calcula un puntaje de salud de 0 a 100.',
+      points: [
+        {
+          label: 'Correlación por Host/IP',
+          desc: 'Si varios puertos del mismo servidor caen juntos, el panel infiere una caída de nodo o enlace y te lleva directo a ese Host.',
+          tone: 'red',
+        },
+        {
+          label: 'Health Score (0–100)',
+          desc: 'Pondera canales verdes, alertas lentas, bloqueos MSGW y caídas confirmadas para resumir la salud global en un solo número.',
+          tone: 'green',
+        },
+      ],
+      actionTip: 'Usa la vista «Nodos IP» para inspeccionar todos los puertos de un mismo servidor agrupados en una sola tarjeta.',
+    },
+    {
+      id: 'ack',
+      shortTitle: 'ACK y Circuit Breaker',
+      icon: 'bell-off',
+      badge: 'OPERACIÓN',
+      title: 'Reconocimiento (ACK) y Circuit Breaker (CB)',
+      summary:
+        'Herramientas operativas para coordinar turnos NOC y evitar saturar canales que ya están caídos.',
+      points: [
+        {
+          label: 'ACK (Acknowledge)',
+          desc: 'Marca un incidente como atendido por un operador, silencia la alarma sonora de ese evento y deja trazabilidad en la bitácora.',
+          tone: 'yellow',
+        },
+        {
+          label: 'Circuit Breaker (CB)',
+          desc: 'Cuando un canal acumula fallos consecutivos, el protector de circuito se abre para evitar tormentas de reintentos y registra baja confirmada.',
+          tone: 'red',
+        },
+        {
+          label: 'Persistir Auto-Start',
+          desc: 'El botón de guardado junto a Encender/Apagar decide si el estado del motor se graba en auto_start de targets.json para futuros reinicios.',
+          tone: 'info',
+        },
+      ],
+      actionTip: 'Presiona la tecla ESC en cualquier momento para cerrar el modal o panel de ayuda abierto.',
+    },
+    {
+      id: 'heartbeat',
+      shortTitle: 'Monitor Cardíaco (30s)',
+      icon: 'heart',
+      badge: 'TELEMETRÍA SINCRONIZADA',
+      title: '¿Cómo leer el Monitor Cardíaco Global Sincronizado (30s)?',
+      summary:
+        'Unifica todos los dominios bancarios (o todos los servicios) sobre una sola línea de tiempo real con ciclo completo de 30 segundos (1 tick/segundo) y colores distintivos por canal.',
+      points: [
+        {
+          label: 'Colores por Dominio / Servicio',
+          desc: 'Cada dominio o servicio tiene su propio color, halo pulsante en el extremo derecho y chip interactivo con icono bancario.',
+          tone: 'info',
+        },
+        {
+          label: 'Ciclo Completo 30s (Reloj 1s)',
+          desc: 'La hora general avanza de forma uniforme segundo a segundo hasta cumplir todo el recorrido de la gráfica sin saltos.',
+          tone: 'green',
+        },
+        {
+          label: 'Ritmo según Estado Real',
+          desc: 'Verde (sinusal estable), Amarillo (taquicardia SLA), Naranja (arritmia MSGW irregular) y Rojo (asistolia / línea plana L4).',
+          tone: 'orange',
+        },
+      ],
+      actionTip: 'Pasa el cursor sobre cualquier chip inferior para resaltar esa curva, haz clic para ocultarla/mostrarla, o pulsa «Pausar» para inspeccionar un pico.',
+    },
+  ];
+
+  public get currentHelpTopic() {
+    return this.nocHelpTopics.find((t) => t.id === this.activeHelpTopic) || this.nocHelpTopics[0];
+  }
+
+  public abrirGuiaNoc(topicId: string = 'noc', event?: Event): void {
+    event?.stopPropagation();
+    (document.activeElement as HTMLElement)?.blur();
+    this.activeHelpTopic = topicId;
+    this.cdr.detectChanges();
+  }
+
+  public cerrarGuiaNoc(): void {
+    this.activeHelpTopic = null;
+    this.cdr.detectChanges();
+  }
+
+  @HostListener('document:keydown.escape', ['$event'])
+  public onEscapeKey(event: KeyboardEvent): void {
+    if (this.activeHelpTopic) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.cerrarGuiaNoc();
+      return;
+    }
+    if (this.modalService.hasOpenModals()) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.modalService.dismissAll('escape');
+      return;
+    }
+    if (this.showCardConfigurator) {
+      event.preventDefault();
+      this.showCardConfigurator = false;
+      this.cdr.detectChanges();
+    }
+  }
+
+  private getModalBaseOptions(size: 'md' | 'lg' | 'xl' = 'lg'): any {
+    (document.activeElement as HTMLElement)?.blur();
+    return {
+      centered: true,
+      size,
+      backdrop: true,
+      keyboard: true,
+      scrollable: true,
+      windowClass: 'fondo-modal ibs-studio-modal',
+      container: this.isFullscreen && this.monitorRoot?.nativeElement ? this.monitorRoot.nativeElement : 'body',
+    };
+  }
+
   // Estado del Monitor NOC
   public estadoIBS: IBSEstadoResponse | null = null;
   public persistirAutoStart: boolean = false;
@@ -222,6 +497,12 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
   // Bitácora de eventos en vivo y configurador rápido de tarjetas
   public liveEvents: IBSLiveEvent[] = [];
   public showCardConfigurator: boolean = false;
+
+  // Motor de Inferencia de Red + Nodos por Host/IP + Caché Memoizada (60–200+ canales)
+  public healthScore: number = 100;
+  public networkInferences: IBSNetworkInferenceItem[] = [];
+  public networkNodes: IBSNetworkNodeGroup[] = [];
+  public avgL4GlobalMs: number = 0;
 
   // Editor de Reglas ./rules_ibs/* (estilo forensic-explorer)
   public rulesListResponse: IBSRulesListResponse | null = null;
@@ -342,12 +623,14 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
     this.cargarListaReglas(false);
     this.suscribirWebSocketIBS();
     this.iniciarCanalEnVivo();
+    this.iniciarRelojEcgSincronizado();
 
     document.addEventListener('fullscreenchange', this.onFullscreenChange);
   }
 
   ngOnDestroy(): void {
     this.detenerCanalEnVivo();
+    this.detenerRelojEcgSincronizado();
     this.limpiarTemaGlobalSistema();
     document.removeEventListener('fullscreenchange', this.onFullscreenChange);
     if (this._wsSub) this._wsSub.unsubscribe();
@@ -477,6 +760,199 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
 
   public getServiceHistory(svc: IBSServiceHealth): IBSProbeResult[] {
     return Array.isArray(svc?.history) ? svc.history : [];
+  }
+
+  /**
+   * Motor de Inferencia SRE sobre la red:
+   * Correlaciona los 60+ servicios por Host/IP, Capa L4 (TCP) vs Capa L7 (Aplicación AS400),
+   * Circuit Breakers y Dominios para deducir automáticamente la causa raíz y agrupar por Nodo.
+   */
+  public recomputeNetworkIntelligence(): void {
+    const list = this.services || [];
+    if (list.length === 0) {
+      this.healthScore = 100;
+      this.avgL4GlobalMs = 0;
+      this.networkNodes = [];
+      this.networkInferences = [];
+      return;
+    }
+
+    const hiddenDomains = new Set((this.profile.widgets?.hiddenDomains || []).map((d) => d.toLowerCase()));
+    const visibleList = list.filter((s) => !hiddenDomains.has(this.getServiceDomain(s).toLowerCase()));
+
+    // 1. Health Score ponderado (0..100) + L4 promedio global
+    let weightedSum = 0;
+    let l4Sum = 0;
+    let l4Cnt = 0;
+    let highL4Count = 0;
+    let appL7OnlySlowCount = 0;
+
+    const nodeMap = new Map<
+      string,
+      IBSNetworkNodeGroup & { _l4Sum: number; _l4Cnt: number; _l7Sum: number; _l7Cnt: number }
+    >();
+    const rank = (s: IBSSignalLevel) => (s === 'RED' ? 4 : s === 'ORANGE' ? 3 : s === 'YELLOW' ? 2 : 1);
+
+    for (const svc of visibleList) {
+      const st = this.normalizeState(svc);
+      const l4 = this.getL4Latency(svc);
+      const l7 = this.getL7Latency(svc);
+      const slaG = this.getSlaGreen(svc);
+
+      if (st === 'GREEN') weightedSum += 100;
+      else if (st === 'YELLOW') weightedSum += 70;
+      else if (st === 'ORANGE') weightedSum += 30;
+      else weightedSum += 0;
+
+      if (l4 > 0) {
+        l4Sum += l4;
+        l4Cnt++;
+        if (l4 >= 150) highL4Count++;
+      }
+      if (l4 > 0 && l4 < 60 && l7 > slaG) {
+        appL7OnlySlowCount++;
+      }
+
+      const host = this.getServiceHost(svc) || 'Host sin definir';
+      let node = nodeMap.get(host);
+      if (!node) {
+        node = {
+          host,
+          state: 'GREEN',
+          totalPorts: 0,
+          green: 0,
+          yellow: 0,
+          orange: 0,
+          red: 0,
+          avgL4Ms: 0,
+          avgL7Ms: 0,
+          availabilityPct: 100,
+          inferenceTag: 'Nodo Sano',
+          services: [],
+          _l4Sum: 0,
+          _l4Cnt: 0,
+          _l7Sum: 0,
+          _l7Cnt: 0,
+        };
+        nodeMap.set(host, node);
+      }
+
+      node.totalPorts++;
+      node.services.push(svc);
+      if (st === 'GREEN') node.green++;
+      else if (st === 'YELLOW') node.yellow++;
+      else if (st === 'ORANGE') node.orange++;
+      else node.red++;
+
+      if (rank(st) > rank(node.state)) node.state = st;
+      if (l4 > 0) {
+        node._l4Sum += l4;
+        node._l4Cnt++;
+      }
+      if (l7 > 0) {
+        node._l7Sum += l7;
+        node._l7Cnt++;
+      }
+    }
+
+    this.healthScore = visibleList.length > 0 ? Math.round(weightedSum / visibleList.length) : 100;
+    this.avgL4GlobalMs = l4Cnt > 0 ? Math.round(l4Sum / l4Cnt) : 0;
+
+    // 2. Finalizar nodos de red y generar inferencias correlacionadas
+    const inferences: IBSNetworkInferenceItem[] = [];
+    const nodes: IBSNetworkNodeGroup[] = [];
+
+    nodeMap.forEach((n) => {
+      n.avgL4Ms = n._l4Cnt > 0 ? Math.round(n._l4Sum / n._l4Cnt) : 0;
+      n.avgL7Ms = n._l7Cnt > 0 ? Math.round(n._l7Sum / n._l7Cnt) : 0;
+      n.availabilityPct = n.totalPorts > 0 ? Math.round(((n.green + n.yellow) * 1000) / n.totalPorts) / 10 : 100;
+
+      // Ordenar puertos dentro del nodo: críticos primero
+      n.services.sort((a, b) => rank(this.normalizeState(b)) - rank(this.normalizeState(a)) || this.getServicePort(a) - this.getServicePort(b));
+
+      if (n.red >= 2 && n.red >= Math.ceil(n.totalPorts * 0.5)) {
+        n.inferenceTag = 'Posible Caída de Host / Enlace';
+        inferences.push({
+          code: 'HOST_DOWN',
+          severity: 'critical',
+          title: `Posible caída de nodo o enlace en ${n.host}`,
+          detail: `${n.red} de ${n.totalPorts} puertos inalcanzables en capa TCP L4. Sugiere falla de red, firewall o caída del servidor/LPAR.`,
+          affectedCount: n.red,
+          host: n.host,
+        });
+      } else if (n.red > 0) {
+        n.inferenceTag = `${n.red} puerto(s) caído(s)`;
+      } else if (n.orange > 0) {
+        n.inferenceTag = `${n.orange} bloqueo(s) MSGW / L7`;
+        inferences.push({
+          code: 'MSGW_CONGESTION',
+          severity: 'orange',
+          title: `Bloqueo de aplicación (MSGW / L7) en ${n.host}`,
+          detail: `TCP L4 responde (${n.avgL4Ms}ms), pero ${n.orange} proceso(s) no devuelven respuesta L7. Revise colas/subsistema AS400.`,
+          affectedCount: n.orange,
+          host: n.host,
+        });
+      } else if (n.yellow > 0) {
+        n.inferenceTag = n.avgL4Ms >= 120 ? 'Latencia de Red (L4)' : 'Saturación App (L7)';
+      } else {
+        n.inferenceTag = 'Enlace y Puertos Óptimos';
+      }
+
+      nodes.push({
+        host: n.host,
+        state: n.state,
+        totalPorts: n.totalPorts,
+        green: n.green,
+        yellow: n.yellow,
+        orange: n.orange,
+        red: n.red,
+        avgL4Ms: n.avgL4Ms,
+        avgL7Ms: n.avgL7Ms,
+        availabilityPct: n.availabilityPct,
+        inferenceTag: n.inferenceTag,
+        services: n.services,
+      });
+    });
+
+    if (highL4Count >= 3) {
+      inferences.push({
+        code: 'NET_L4_LATENCY',
+        severity: 'warn',
+        title: `Congestión de red detectada en capa TCP L4`,
+        detail: `${highL4Count} canales registran latencia L4 ≥ 150ms (promedio global L4: ${this.avgL4GlobalMs}ms). Posible saturación en enlace/VPN.`,
+        affectedCount: highL4Count,
+      });
+    } else if (appL7OnlySlowCount >= 2) {
+      inferences.push({
+        code: 'APP_L7_BOTTLENECK',
+        severity: 'warn',
+        title: `Red sana (L4 bajo), lentitud en procesamiento L7`,
+        detail: `${appL7OnlySlowCount} canales superan SLA Verde en L7 mientras TCP L4 responde < 60ms. Cuello de botella interno del servicio.`,
+        affectedCount: appL7OnlySlowCount,
+      });
+    }
+
+    if (inferences.length === 0) {
+      inferences.push({
+        code: 'ALL_CLEAR',
+        severity: 'ok',
+        title: `Topología de red estable (${nodes.length} nodo(s) · ${visibleList.length} canales)`,
+        detail: `Latencia TCP L4 promedio de ${this.avgL4GlobalMs}ms y L7 promedio de ${this.avgLatencyMs}ms sin anomalías correlacionadas.`,
+        affectedCount: 0,
+      });
+    }
+
+    this.networkNodes = nodes.sort((a, b) => rank(b.state) - rank(a.state) || b.totalPorts - a.totalPorts);
+    this.networkInferences = inferences.slice(0, 4);
+  }
+
+  public filtrarPorHost(host: string): void {
+    this.searchTerm = host;
+    this.currentPage = 1;
+    if (this.profile.nocView === 'nodes') {
+      this.profile.nocView = 'table';
+      this.onProfileChanged(false);
+    }
   }
 
   /**
@@ -1005,13 +1481,16 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
   public abrirInspectorCanal(svc: IBSServiceHealth): void {
     this.inspectedService = svc;
     if (this.modalInspectTemplate) {
-      this.modalService.open(this.modalInspectTemplate, {
-        centered: true,
-        size: 'lg',
-        backdrop: true,
-        windowClass: 'fondo-modal ibs-studio-modal',
-      });
+      this.modalService.dismissAll('switch-modal');
+      this.modalService.open(this.modalInspectTemplate, this.getModalBaseOptions('lg'));
     }
+  }
+
+  public editarDesdeInspector(svc: IBSServiceHealth): void {
+    this.modalService.dismissAll('to-edit');
+    setTimeout(() => {
+      this.abrirModalEditarTarget(svc);
+    }, 60);
   }
 
   public toggleDarDeBajaTarget(svc: IBSServiceHealth): void {
@@ -1117,6 +1596,8 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
     this.evaluarTransicionesYSonido(rawList, source);
     this.services = rawList;
     this.lastSyncAt = new Date().toLocaleTimeString();
+    this.recomputeNetworkIntelligence();
+    this.registrarMuestraEcg(rawList);
 
     if (this.inspectedService) {
       const targetName = this.getServiceName(this.inspectedService).toLowerCase();
@@ -1623,12 +2104,8 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
     this.newFileAutoStart = true;
     this.newFileWsBroadcast = true;
     if (this.modalNewFileTemplate) {
-      this.modalService.open(this.modalNewFileTemplate, {
-        centered: true,
-        size: 'md',
-        backdrop: 'static',
-        windowClass: 'fondo-modal ibs-studio-modal',
-      });
+      this.modalService.dismissAll('switch-modal');
+      this.modalService.open(this.modalNewFileTemplate, this.getModalBaseOptions('md'));
     }
   }
 
@@ -1756,12 +2233,8 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
 
   private openTargetModal(): void {
     if (this.modalTargetTemplate) {
-      this.modalService.open(this.modalTargetTemplate, {
-        centered: true,
-        size: 'lg',
-        backdrop: 'static',
-        windowClass: 'fondo-modal ibs-studio-modal',
-      });
+      this.modalService.dismissAll('switch-modal');
+      this.modalService.open(this.modalTargetTemplate, this.getModalBaseOptions('lg'));
     }
   }
 
@@ -1904,6 +2377,7 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
   public onProfileChanged(restartPolling: boolean = false): void {
     this.inheritanceSource = 'custom';
     this.aplicarTemaGlobalSistema(this.profile.theme);
+    this.recomputeNetworkIntelligence();
     this.guardarPerfilActivoLocal(false);
     if (restartPolling) {
       this.iniciarCanalEnVivo();
@@ -2014,5 +2488,555 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
   public toggleMuteGlobal(): void {
     this.profile.sound.enabled = !this.profile.sound.enabled;
     this.onProfileChanged(false);
+  }
+
+  // =========================================================================
+  // MOTOR DE GRÁFICA ÚNICA SINCRONIZADA DE LATIDOS (ESCALA DE GRISES)
+  // =========================================================================
+
+  public ecgPaused: boolean = false;
+  public ecgScopeMode: 'domains' | 'services' = 'domains';
+  public ecgFocusChannel: string | null = null;
+  public ecgHiddenChannels = new Set<string>();
+  public ecgHoverIndex: number | null = null;
+
+  private _ecgClockTimer: any = null;
+  private _ecgTickSeq: number = 0;
+  public readonly ECG_MAX_TICKS = 30;
+  public ecgCycleSec: number = 1;
+  public ecgCycleProgressPct: number = 0;
+  private readonly ECG_COLOR_PALETTE = [
+    '#10b981', // Esmeralda
+    '#6366f1', // Índigo
+    '#0ea5e9', // Cielo
+    '#f59e0b', // Ámbar
+    '#f43f5e', // Rosa/Carmín
+    '#8b5cf6', // Violeta
+    '#14b8a6', // Turquesa
+    '#f97316', // Naranja
+    '#3b82f6', // Azul
+    '#ec4899', // Magenta
+    '#84cc16', // Lima
+    '#06b6d4', // Cian
+  ];
+  private readonly ECG_DASH_PATTERNS = ['', '', '', '', '', '', '7 3', '4 3', '10 3 2 3', '', '', '5 3'];
+
+  public ecgTimeline: Array<{
+    ts: string;
+    fleetAvgL7: number;
+    fleetMaxL7: number;
+    byDomain: Record<string, { avgL7: number; state: IBSSignalLevel; count: number }>;
+    byService: Record<string, { l7: number; state: IBSSignalLevel; domain: string }>;
+  }> = [];
+
+  public ecgChartSeries: Array<{
+    id: string;
+    label: string;
+    count: number;
+    currentMs: number;
+    maxMs: number;
+    state: IBSSignalLevel;
+    stroke: string;
+    dash: string;
+    path: string;
+    lastX: number;
+    lastY: number;
+  }> = [];
+
+  public ecgFleetAvgPath: string = '';
+  public ecgFleetAreaPath: string = '';
+  public ecgYMaxMs: number = 400;
+  public ecgYAxisTicks: Array<{ label: string; y: number }> = [];
+  public ecgXAxisTicks: Array<{ label: string; x: number }> = [];
+  public ecgLastSyncClock: string = '--:--:--';
+
+  private iniciarRelojEcgSincronizado(): void {
+    this.detenerRelojEcgSincronizado();
+    this._ecgClockTimer = setInterval(() => {
+      if (this.activeTab === 'noc' && this.profile.nocView === 'heartbeat' && !this.ecgPaused && this.services.length > 0) {
+        this.registrarMuestraEcg(this.services, true);
+        this.cdr.detectChanges();
+      }
+    }, 1000);
+  }
+
+  private detenerRelojEcgSincronizado(): void {
+    if (this._ecgClockTimer) {
+      clearInterval(this._ecgClockTimer);
+      this._ecgClockTimer = null;
+    }
+  }
+
+  public toggleEcgPause(): void {
+    this.ecgPaused = !this.ecgPaused;
+    this.cdr.detectChanges();
+  }
+
+  public setEcgScopeMode(mode: 'domains' | 'services'): void {
+    this.ecgScopeMode = mode;
+    this.ecgFocusChannel = null;
+    this.recalcularGraficaEcgUnificada();
+  }
+
+  public toggleEcgChannelVisibility(channelId: string): void {
+    if (this.ecgHiddenChannels.has(channelId)) {
+      this.ecgHiddenChannels.delete(channelId);
+    } else {
+      this.ecgHiddenChannels.add(channelId);
+    }
+    this.recalcularGraficaEcgUnificada();
+  }
+
+  public mostrarTodosCanalesEcg(): void {
+    this.ecgHiddenChannels.clear();
+    this.ecgFocusChannel = null;
+    this.recalcularGraficaEcgUnificada();
+  }
+
+  public onEcgChartMouseMove(event: MouseEvent): void {
+    const target = event.currentTarget as SVGSVGElement | null;
+    if (!target || this.ecgTimeline.length < 2) return;
+    const rect = target.getBoundingClientRect();
+    const relX = (event.clientX - rect.left) / Math.max(1, rect.width);
+    const padLeft = 46 / 900;
+    const padRight = 18 / 900;
+    const norm = Math.max(0, Math.min(1, (relX - padLeft) / (1 - padLeft - padRight)));
+    this.ecgHoverIndex = Math.round(norm * (this.ecgTimeline.length - 1));
+  }
+
+  public onEcgChartMouseLeave(): void {
+    this.ecgHoverIndex = null;
+  }
+
+  public get ecgHoverTick() {
+    if (this.ecgHoverIndex === null || this.ecgHoverIndex < 0 || this.ecgHoverIndex >= this.ecgTimeline.length) {
+      return null;
+    }
+    return this.ecgTimeline[this.ecgHoverIndex];
+  }
+
+  public get ecgHoverX(): number {
+    if (this.ecgHoverIndex === null || this.ecgTimeline.length < 2) return 46;
+    const plotW = 900 - 46 - 18;
+    return 46 + (this.ecgHoverIndex / (this.ecgTimeline.length - 1)) * plotW;
+  }
+
+  public get ecgFleetBpm(): number {
+    if (this.countTotal === 0) return 0;
+    if (this.globalSignalLevel === 'RED' && this.countRed >= this.countTotal) return 0;
+    if (this.globalSignalLevel === 'RED') return 142;
+    if (this.globalSignalLevel === 'ORANGE') return 126;
+    if (this.globalSignalLevel === 'YELLOW') return 102;
+    return 68 + Math.min(18, Math.round(this.avgLatencyMs / 40));
+  }
+
+  public get ecgRhythmLabel(): string {
+    if (this.countTotal === 0) return 'SIN SEÑAL';
+    if (this.globalSignalLevel === 'RED' && this.countRed >= this.countTotal) return 'ASISTOLIA L4';
+    if (this.globalSignalLevel === 'RED') return 'ALERTA CRÍTICA L4';
+    if (this.globalSignalLevel === 'ORANGE') return 'ARRITMIA MSGW';
+    if (this.globalSignalLevel === 'YELLOW') return 'TAQUICARDIA SLA';
+    return 'RITMO SINUSAL';
+  }
+
+  public get ecgMaxFleetMs(): number {
+    if (this.services.length === 0) return 0;
+    let mx = 0;
+    for (const s of this.services) {
+      const l = this.getL7Latency(s);
+      if (l > mx) mx = l;
+    }
+    return Math.round(mx);
+  }
+
+  private registrarMuestraEcg(list: IBSServiceHealth[], advanceClock: boolean = false): void {
+    if (this.ecgPaused || !Array.isArray(list) || list.length === 0) return;
+
+    const nowMs = Date.now();
+    const formatClock = (ms: number) =>
+      new Date(ms).toLocaleTimeString('es-ES', { hour12: false });
+    const nowStr = formatClock(nowMs);
+    const domAgg = new Map<string, { sumL7: number; count: number; worst: IBSSignalLevel }>();
+    const byService: Record<string, { l7: number; state: IBSSignalLevel; domain: string }> = {};
+
+    const prio = (l: IBSSignalLevel) => (l === 'RED' ? 4 : l === 'ORANGE' ? 3 : l === 'YELLOW' ? 2 : 1);
+    let sumL7 = 0;
+    let maxL7 = 0;
+
+    list.forEach((svc) => {
+      const name = this.getServiceName(svc);
+      const dom = this.getServiceDomain(svc) || 'General';
+      const l7 = this.getL7Latency(svc);
+      const state = this.normalizeState(svc);
+
+      sumL7 += l7;
+      if (l7 > maxL7) maxL7 = l7;
+      byService[name] = { l7: Math.round(l7), state, domain: dom };
+
+      const cur = domAgg.get(dom) || { sumL7: 0, count: 0, worst: 'GREEN' as IBSSignalLevel };
+      cur.sumL7 += l7;
+      cur.count += 1;
+      if (prio(state) > prio(cur.worst)) cur.worst = state;
+      domAgg.set(dom, cur);
+    });
+
+    const byDomain: Record<string, { avgL7: number; state: IBSSignalLevel; count: number }> = {};
+    domAgg.forEach((v, k) => {
+      byDomain[k] = {
+        avgL7: Math.round(v.sumL7 / Math.max(1, v.count)),
+        state: v.worst,
+        count: v.count,
+      };
+    });
+
+    const tick = {
+      ts: nowStr,
+      fleetAvgL7: Math.round(sumL7 / Math.max(1, list.length)),
+      fleetMaxL7: Math.round(maxL7),
+      byDomain,
+      byService,
+    };
+
+    // Inicializar ventana completa de 30s con marcas reales hacia atrás (T-29s .. AHORA)
+    if (this.ecgTimeline.length === 0) {
+      for (let i = this.ECG_MAX_TICKS - 1; i >= 0; i--) {
+        this.ecgTimeline.push({
+          ...tick,
+          ts: formatClock(nowMs - i * 1000),
+        });
+      }
+      this._ecgTickSeq = 0;
+    } else if (advanceClock) {
+      // Solo el reloj maestro 1s avanza la línea de tiempo para cumplir el ciclo completo 100%
+      this.ecgTimeline.push(tick);
+      if (this.ecgTimeline.length > this.ECG_MAX_TICKS) {
+        this.ecgTimeline.shift();
+      }
+      this._ecgTickSeq++;
+    } else {
+      // Un snapshot intermedio actualiza los valores del instante actual sin romper el ciclo del reloj
+      this.ecgTimeline[this.ecgTimeline.length - 1] = {
+        ...tick,
+        ts: this.ecgTimeline[this.ecgTimeline.length - 1].ts,
+      };
+    }
+
+    this.ecgCycleSec = (this._ecgTickSeq % this.ECG_MAX_TICKS) + 1;
+    this.ecgCycleProgressPct = Math.round((this.ecgCycleSec / this.ECG_MAX_TICKS) * 100);
+    this.ecgLastSyncClock = this.ecgTimeline[this.ecgTimeline.length - 1]?.ts || nowStr;
+    this.recalcularGraficaEcgUnificada();
+  }
+
+  private recalcularGraficaEcgUnificada(): void {
+    const ticks = this.ecgTimeline;
+    if (ticks.length === 0) {
+      this.ecgChartSeries = [];
+      this.ecgFleetAvgPath = '';
+      return;
+    }
+
+    const W = 900;
+    const H = 290;
+    const padL = 46;
+    const padR = 18;
+    const padT = 18;
+    const padB = 30;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const latest = ticks[ticks.length - 1];
+    const channelKeys =
+      this.ecgScopeMode === 'domains'
+        ? Object.keys(latest.byDomain).sort((a, b) => a.localeCompare(b))
+        : Object.keys(latest.byService).sort((a, b) => a.localeCompare(b));
+
+    // Calcular escala Y sincronizada para todas las series visibles
+    let maxVal = 120;
+    ticks.forEach((t) => {
+      if (t.fleetAvgL7 > maxVal) maxVal = t.fleetAvgL7;
+      channelKeys.forEach((k) => {
+        if (this.ecgHiddenChannels.has(k)) return;
+        const val = this.ecgScopeMode === 'domains' ? (t.byDomain[k]?.avgL7 ?? 0) : (t.byService[k]?.l7 ?? 0);
+        if (val > maxVal) maxVal = val;
+      });
+    });
+    const yMax = Math.ceil((maxVal * 1.18) / 50) * 50;
+    this.ecgYMaxMs = Math.max(100, yMax);
+
+    const xOf = (idx: number) =>
+      ticks.length <= 1 ? padL + plotW : padL + (idx / (ticks.length - 1)) * plotW;
+    const yOf = (ms: number) => {
+      const clamped = Math.max(0, Math.min(this.ecgYMaxMs, ms));
+      return padT + plotH - (clamped / this.ecgYMaxMs) * plotH;
+    };
+
+    // Ticks eje Y
+    this.ecgYAxisTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => {
+      const val = Math.round(this.ecgYMaxMs * f);
+      return { label: `${val}`, y: yOf(val) };
+    });
+
+    // Ticks eje X sincronizados
+    const xCount = Math.min(6, ticks.length);
+    this.ecgXAxisTicks = [];
+    for (let i = 0; i < xCount; i++) {
+      const idx = xCount <= 1 ? 0 : Math.round((i / (xCount - 1)) * (ticks.length - 1));
+      this.ecgXAxisTicks.push({ label: ticks[idx].ts, x: xOf(idx) });
+    }
+
+    // Construir trazo con pulso cardíaco fluido sincronizado para una serie de valores
+    const buildCardiacSeriesPath = (
+      values: number[],
+      state: IBSSignalLevel = 'GREEN',
+      phaseOffset: number = 0,
+    ): { path: string; lastX: number; lastY: number } => {
+      if (values.length === 0) return { path: '', lastX: padL, lastY: yOf(0) };
+      const pts: string[] = [];
+      let lastX = xOf(0);
+      let lastY = yOf(values[0]);
+      pts.push(`M ${lastX.toFixed(1)} ${lastY.toFixed(1)}`);
+
+      const isFlatline = state === 'RED';
+      const isArrhythmia = state === 'ORANGE';
+      const isTachy = state === 'YELLOW';
+
+      for (let i = 1; i < values.length; i++) {
+        const x0 = xOf(i - 1);
+        const x1 = xOf(i);
+        const y0 = yOf(values[i - 1]);
+        const y1 = yOf(values[i]);
+        const dx = x1 - x0;
+        const midY = (y0 + y1) / 2;
+
+        if (isFlatline || (values[i] <= 0 && values[i - 1] <= 0)) {
+          pts.push(`L ${x1.toFixed(1)} ${y1.toFixed(1)}`);
+        } else {
+          // Pulso QRS dinámico sincronizado con la fase del reloj
+          const beatPhase = (i + this._ecgTickSeq + phaseOffset) % (isTachy ? 2 : 3);
+          const isMainBeat = beatPhase === 0 || isArrhythmia;
+          const baseSpike = isArrhythmia ? 16 : isTachy ? 14 : isMainBeat ? 12 : 4;
+          const spike = Math.min(22, baseSpike + Math.abs(y1 - y0) * 0.25);
+
+          if (isArrhythmia) {
+            pts.push(`L ${(x0 + dx * 0.25).toFixed(1)} ${Math.max(padT, midY - spike * 0.7).toFixed(1)}`);
+            pts.push(`L ${(x0 + dx * 0.50).toFixed(1)} ${Math.min(padT + plotH, midY + spike * 0.45).toFixed(1)}`);
+            pts.push(`L ${(x0 + dx * 0.75).toFixed(1)} ${Math.max(padT, midY - spike * 0.95).toFixed(1)}`);
+            pts.push(`L ${x1.toFixed(1)} ${y1.toFixed(1)}`);
+          } else if (isMainBeat) {
+            pts.push(`L ${(x0 + dx * 0.22).toFixed(1)} ${midY.toFixed(1)}`);
+            pts.push(`L ${(x0 + dx * 0.34).toFixed(1)} ${Math.min(padT + plotH, midY + spike * 0.32).toFixed(1)}`);
+            pts.push(`L ${(x0 + dx * 0.48).toFixed(1)} ${Math.max(padT, midY - spike).toFixed(1)}`);
+            pts.push(`L ${(x0 + dx * 0.62).toFixed(1)} ${Math.min(padT + plotH, midY + spike * 0.48).toFixed(1)}`);
+            pts.push(`L ${(x0 + dx * 0.76).toFixed(1)} ${midY.toFixed(1)}`);
+            pts.push(`L ${x1.toFixed(1)} ${y1.toFixed(1)}`);
+          } else {
+            pts.push(`L ${(x0 + dx * 0.5).toFixed(1)} ${Math.max(padT, midY - spike * 0.45).toFixed(1)}`);
+            pts.push(`L ${x1.toFixed(1)} ${y1.toFixed(1)}`);
+          }
+        }
+        lastX = x1;
+        lastY = y1;
+      }
+      return { path: pts.join(' '), lastX, lastY };
+    };
+
+    // Trazo promedio global de la flota + área suave
+    const fleetBuilt = buildCardiacSeriesPath(
+      ticks.map((t) => t.fleetAvgL7),
+      this.globalSignalLevel,
+      0,
+    );
+    this.ecgFleetAvgPath = fleetBuilt.path;
+    const baseBottom = (padT + plotH).toFixed(1);
+    this.ecgFleetAreaPath = fleetBuilt.path
+      ? `${fleetBuilt.path} L ${fleetBuilt.lastX.toFixed(1)} ${baseBottom} L ${xOf(0).toFixed(1)} ${baseBottom} Z`
+      : '';
+
+    // Series por dominio global o por todos los servicios con color distintivo
+    this.ecgChartSeries = channelKeys.map((key, idx) => {
+      const vals = ticks.map((t) =>
+        this.ecgScopeMode === 'domains' ? (t.byDomain[key]?.avgL7 ?? 0) : (t.byService[key]?.l7 ?? 0),
+      );
+      const maxMs = Math.max(...vals, 0);
+      const currentMs = vals[vals.length - 1] ?? 0;
+      const meta = this.ecgScopeMode === 'domains' ? latest.byDomain[key] : latest.byService[key];
+      const st = (meta?.state || 'GREEN') as IBSSignalLevel;
+      const built = buildCardiacSeriesPath(vals, st, idx % 3);
+
+      return {
+        id: key,
+        label: key,
+        count: this.ecgScopeMode === 'domains' ? (latest.byDomain[key]?.count ?? 1) : 1,
+        currentMs,
+        maxMs,
+        state: st,
+        stroke: this.ECG_COLOR_PALETTE[idx % this.ECG_COLOR_PALETTE.length],
+        dash: this.ECG_DASH_PATTERNS[idx % this.ECG_DASH_PATTERNS.length],
+        path: built.path,
+        lastX: built.lastX,
+        lastY: built.lastY,
+      };
+    });
+  }
+
+  // =========================================================================
+  // ASOCIACIÓN INTELIGENTE Y DINÁMICA DE ICONOS BANCARIOS (DOMINIOS / SERVICIOS)
+  // =========================================================================
+
+  private _iconCache = new Map<string, { url: string; tone: string; label: string }>();
+
+  private readonly _bankingIconRules: Array<{
+    file: string;
+    tone: string;
+    label: string;
+    keywords: string[];
+  }> = [
+    {
+      file: 'cards-pos.svg',
+      tone: 'tone-indigo',
+      label: 'Tarjetas / POS',
+      keywords: ['tarjeta', 'card', 'tdc', 'tdd', 'visa', 'master', 'pos', 'tpv', 'punto', 'pinpad', 'debito', 'credito'],
+    },
+    {
+      file: 'transfers-pagos.svg',
+      tone: 'tone-teal',
+      label: 'Pagos / Transferencias',
+      keywords: ['pago', 'transf', 'p2p', 'p2c', 'c2p', 'ach', 'swift', 'camara', 'compens', 'remesa', 'movil', 'instant', 'pago_movil'],
+    },
+    {
+      file: 'accounts-wallet.svg',
+      tone: 'tone-emerald',
+      label: 'Cuentas / Saldos',
+      keywords: ['cuenta', 'saldo', 'movim', 'ahorro', 'corriente', 'deposito', 'cheque', 'balance', 'cta', 'wallet', 'billetera'],
+    },
+    {
+      file: 'atm-cash.svg',
+      tone: 'tone-mint',
+      label: 'Cajeros / Efectivo',
+      keywords: ['atm', 'cajero', 'efectivo', 'taquilla', 'retiro', 'boveda', 'cash', 'caja', 'agencia', 'sucursal'],
+    },
+    {
+      file: 'loans-credit.svg',
+      tone: 'tone-amber',
+      label: 'Préstamos / Cartera',
+      keywords: ['prestamo', 'loan', 'hipotec', 'cartera', 'financ', 'microcred', 'cuota', 'interes', 'amortiz'],
+    },
+    {
+      file: 'fx-currency.svg',
+      tone: 'tone-gold',
+      label: 'Divisas / Tesorería',
+      keywords: ['divisa', 'cambio', 'fx', 'dolar', 'usd', 'eur', 'euro', 'tesorer', 'mesa', 'bcv', 'moneda', 'interbanc'],
+    },
+    {
+      file: 'clients-kyc.svg',
+      tone: 'tone-sky',
+      label: 'Clientes / KYC',
+      keywords: ['cliente', 'kyc', 'persona', 'juridic', 'afiliac', 'onboard', 'cedula', 'rif', 'perfil', 'cif', 'usuario'],
+    },
+    {
+      file: 'security-auth.svg',
+      tone: 'tone-rose',
+      label: 'Seguridad / Auth',
+      keywords: ['segur', 'auth', 'token', 'otp', 'clave', 'biometr', 'fraude', 'waf', 'login', 'sesion', 'llave', 'cifra', 'riesgo'],
+    },
+    {
+      file: 'mobile-digital.svg',
+      tone: 'tone-violet',
+      label: 'Banca Digital / App',
+      keywords: ['app', 'digital', 'web', 'portal', 'online', 'linea', 'omnicanal', 'internet', 'canal', 'mobile'],
+    },
+    {
+      file: 'payroll-corp.svg',
+      tone: 'tone-slate',
+      label: 'Empresas / Nómina',
+      keywords: ['empresa', 'nomina', 'corp', 'comercio', 'proveedor', 'pyme', 'lote', 'masivo'],
+    },
+    {
+      file: 'billing-tax.svg',
+      tone: 'tone-orange',
+      label: 'Recaudación / Impuestos',
+      keywords: ['factur', 'recaud', 'impuesto', 'cobranz', 'servicio', 'tributo', 'seniat', 'recibo', 'cantv', 'corpoelec'],
+    },
+    {
+      file: 'reports-audit.svg',
+      tone: 'tone-blue',
+      label: 'Reportes / Auditoría',
+      keywords: ['report', 'audit', 'contab', 'concil', 'estadist', 'regulat', 'sudeban', 'balance', 'cierre'],
+    },
+    {
+      file: 'alerts-msg.svg',
+      tone: 'tone-cyan',
+      label: 'Notificaciones / SMS',
+      keywords: ['notif', 'sms', 'correo', 'mail', 'alert', 'mensaj', 'push', 'whatsapp', 'aviso'],
+    },
+    {
+      file: 'invest-vault.svg',
+      tone: 'tone-emerald',
+      label: 'Inversiones / Valores',
+      keywords: ['invers', 'plazo', 'fideicom', 'valor', 'custodia', 'patrimonio', 'bono', 'titulo'],
+    },
+    {
+      file: 'database-ledger.svg',
+      tone: 'tone-slate',
+      label: 'Base de Datos / Ledger',
+      keywords: ['db2', 'sql', 'mongo', 'postgres', 'mysql', 'base', 'datos', 'ledger', 'maestro', 'catalogo'],
+    },
+    {
+      file: 'api-gateway.svg',
+      tone: 'tone-indigo',
+      label: 'API / Switch / Gateway',
+      keywords: ['api', 'gateway', 'switch', 'conect', 'bus', 'integr', 'webhook', 'socket', 'bridge', 'iso8583', 'rest', 'grpc'],
+    },
+    {
+      file: 'mainframe-as400.svg',
+      tone: 'tone-slate',
+      label: 'AS400 / Mainframe',
+      keywords: ['as400', 'ibm', 'mainframe', 'host', 'subsistema', 'batch', 'cola', 'msgw', 'rpg', 'cobol'],
+    },
+  ];
+
+  private resolveBankingIconByText(rawText: string): { url: string; tone: string; label: string } {
+    const key = (rawText || 'core').trim().toLowerCase();
+    const cached = this._iconCache.get(key);
+    if (cached) return cached;
+
+    const norm = key
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9_\s]/g, ' ');
+
+    let matched = {
+      url: 'assets/images/ibs-icons/bank-core.svg',
+      tone: 'tone-lavender',
+      label: 'Core Bancario',
+    };
+
+    for (const rule of this._bankingIconRules) {
+      if (rule.keywords.some((kw) => norm.includes(kw))) {
+        matched = {
+          url: `assets/images/ibs-icons/${rule.file}`,
+          tone: rule.tone,
+          label: rule.label,
+        };
+        break;
+      }
+    }
+
+    this._iconCache.set(key, matched);
+    return matched;
+  }
+
+  public getDomainIconMeta(domain: string): { url: string; tone: string; label: string } {
+    return this.resolveBankingIconByText(domain || 'core');
+  }
+
+  public getServiceIconMeta(svc: any): { url: string; tone: string; label: string } {
+    const combined = [
+      svc?.title || svc?.description || '',
+      svc?.name || svc?.service || '',
+      svc?.domain || '',
+      Array.isArray(svc?.tags) ? svc.tags.join(' ') : '',
+    ].join(' ');
+    return this.resolveBankingIconByText(combined);
   }
 }

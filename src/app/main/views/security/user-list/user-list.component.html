@@ -23,6 +23,16 @@
             <p class="hero-subtitle mb-0">
               Gestión centralizada de identidades, perfiles asignados, bloqueos temporales y credenciales
             </p>
+            <div class="ul-priv-strip mt-50">
+              <span class="priv-label">
+                <i class="fa fa-shield"></i> Privilegios ({{ privilegiosComponente.length }}):
+              </span>
+              @for (p of privilegiosComponente; track p.metodo) {
+                <span class="priv-pill" [title]="p.accion">{{ p.descripcion }}</span>
+              } @empty {
+                <span class="priv-pill priv-empty">Solo lectura (sin privilegios de acción)</span>
+              }
+            </div>
           </div>
         </div>
 
@@ -35,10 +45,12 @@
             <i class="fa fa-refresh" [class.fa-spin]="isLoading"></i>
             <span>Actualizar</span>
           </button>
-          <button type="button" class="btn-ul btn-ul-mint" (click)="exportarUsuariosPDF()">
-            <i class="fa fa-file-pdf-o"></i>
-            <span>Exportar PDF</span>
-          </button>
+          @if (puede('Imprimir')) {
+            <button type="button" class="btn-ul btn-ul-mint" (click)="exportarUsuariosPDF()">
+              <i class="fa fa-file-pdf-o"></i>
+              <span>Exportar PDF</span>
+            </button>
+          }
           <button type="button" class="btn-ul btn-ul-primary" (click)="irANuevoUsuario()">
             <i class="fa fa-user-plus"></i>
             <span>Nuevo Usuario</span>
@@ -173,7 +185,12 @@
                 <div class="user-meta">
                   <div class="user-name-line">
                     <span class="user-name" [title]="row.nombre">{{ row.nombre }}</span>
-                    @if (row.bloqueo) {
+                    @if (puede('DesactivarTOTP') && tieneTotpActivo(row)) {
+                  <button type="button" class="tbl-action-btn action-unlock" (click)="DesactivarTOTP(row)" title="Desactivar TOTP (2FA)">
+                    <i class="fa fa-shield"></i>
+                  </button>
+                }
+                @if (row.bloqueo) {
                       <i class="fa fa-lock text-danger" title="Cuenta bloqueada"></i>
                     }
                   </div>
@@ -228,9 +245,11 @@
                 <button type="button" class="tbl-action-btn action-edit" (click)="EditarUser(row)" title="Editar Usuario">
                   <i class="fa fa-pencil"></i>
                 </button>
-                <button type="button" class="tbl-action-btn action-key" (click)="openChangePasswordModal(row, modalChangePass)" title="Cambiar Contraseña">
-                  <i class="fa fa-key"></i>
-                </button>
+                @if (puede('CambiarClave')) {
+                  <button type="button" class="tbl-action-btn action-key" (click)="openChangePasswordModal(row, modalChangePass)" title="Cambiar Contraseña">
+                    <i class="fa fa-key"></i>
+                  </button>
+                }
                 <div ngbDropdown container="body" class="d-inline-block">
                   <button ngbDropdownToggle type="button" class="tbl-action-btn action-more hide-arrow" title="Más Opciones">
                     <i class="fa fa-ellipsis-v"></i>
@@ -240,12 +259,19 @@
                     <a (click)="EditarUser(row)" ngbDropdownItem class="dropdown-item">
                       <i class="fa fa-pencil mr-1"></i> Editar Perfil
                     </a>
-                    <a (click)="openChangePasswordModal(row, modalChangePass)" ngbDropdownItem class="dropdown-item">
-                      <i class="fa fa-key mr-1"></i> Cambiar Clave
-                    </a>
-                    @if (!isBDV) {
+                    @if (puede('CambiarClave')) {
+                      <a (click)="openChangePasswordModal(row, modalChangePass)" ngbDropdownItem class="dropdown-item">
+                        <i class="fa fa-key mr-1"></i> Cambiar Clave
+                      </a>
+                    }
+                    @if (!isBDV && puede('GenerarCaucion')) {
                       <a (click)="GeneraCaucion(row)" ngbDropdownItem class="dropdown-item">
                         <i class="fa fa-print mr-1"></i> Imprimir Caución
+                      </a>
+                    }
+                    @if (puede('DesactivarTOTP') && tieneTotpActivo(row)) {
+                      <a (click)="DesactivarTOTP(row)" ngbDropdownItem class="dropdown-item text-warning">
+                        <i class="fa fa-shield mr-1"></i> Desactivar TOTP
                       </a>
                     }
                     @if (row.bloqueo) {
@@ -254,10 +280,12 @@
                         <i class="fa fa-unlock mr-1"></i> Desbloquear Acceso
                       </a>
                     }
-                    <div class="dropdown-divider"></div>
-                    <a (click)="EliminarUser(row)" ngbDropdownItem class="dropdown-item text-danger">
-                      <i class="fa fa-trash-o mr-1"></i> Eliminar Usuario
-                    </a>
+                    @if (puede('EliminarUsuario')) {
+                      <div class="dropdown-divider"></div>
+                      <a (click)="EliminarUser(row)" ngbDropdownItem class="dropdown-item text-danger">
+                        <i class="fa fa-trash-o mr-1"></i> Eliminar Usuario
+                      </a>
+                    }
                   </div>
                 </div>
               </div>
@@ -302,17 +330,26 @@
                 <button type="button" class="tbl-action-btn action-edit" (click)="EditarUser(row)" title="Editar">
                   <i class="fa fa-pencil"></i>
                 </button>
-                <button type="button" class="tbl-action-btn action-key" (click)="openChangePasswordModal(row, modalChangePass)" title="Cambiar Clave">
-                  <i class="fa fa-key"></i>
-                </button>
+                @if (puede('CambiarClave')) {
+                  <button type="button" class="tbl-action-btn action-key" (click)="openChangePasswordModal(row, modalChangePass)" title="Cambiar Clave">
+                    <i class="fa fa-key"></i>
+                  </button>
+                }
+                @if (puede('DesactivarTOTP') && tieneTotpActivo(row)) {
+                  <button type="button" class="tbl-action-btn action-unlock" (click)="DesactivarTOTP(row)" title="Desactivar TOTP (2FA)">
+                    <i class="fa fa-shield"></i>
+                  </button>
+                }
                 @if (row.bloqueo) {
                   <button type="button" class="tbl-action-btn action-unlock" (click)="DesbloquearUser(row)" title="Desbloquear">
                     <i class="fa fa-unlock"></i>
                   </button>
                 }
-                <button type="button" class="tbl-action-btn action-delete" (click)="EliminarUser(row)" title="Eliminar">
-                  <i class="fa fa-trash-o"></i>
-                </button>
+                @if (puede('EliminarUsuario')) {
+                  <button type="button" class="tbl-action-btn action-delete" (click)="EliminarUser(row)" title="Eliminar">
+                    <i class="fa fa-trash-o"></i>
+                  </button>
+                }
               </div>
             </div>
           </article>

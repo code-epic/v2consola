@@ -11,6 +11,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { UtilService } from '@services/util/util.service';
 import { Sha256Service } from '@services/util/sha256';
+import { IPrivilegioMenu, LoginService } from '@services/seguridad/login.service';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
 import { CoreDirectivesModule } from '@core/directives/directives';
@@ -171,6 +172,27 @@ export class UserListComponent implements OnInit, OnDestroy {
 
   public isBDV: boolean = false
 
+  // Privilegios extraídos dinámicamente del menú en memoria para security/user-list
+  public privilegiosComponente: IPrivilegioMenu[] = [];
+  private privilegiosSet = new Set<string>();
+
+  public cargarPrivilegiosComponente(): void {
+    this.privilegiosComponente = this.loginService.extraerPrivilegiosPorRuta('security/user-list');
+    this.privilegiosSet.clear();
+    for (const priv of this.privilegiosComponente) {
+      if (priv.metodo) {
+        this.privilegiosSet.add(priv.metodo.trim().replace(/\(\s*\)$/, '').toLowerCase());
+      }
+      if (priv.accion) {
+        this.privilegiosSet.add(priv.accion.trim().replace(/\(\s*\)$/, '').toLowerCase());
+      }
+    }
+  }
+
+  public puede(metodoOAccion: string): boolean {
+    const clave = String(metodoOAccion || '').trim().replace(/\(\s*\)$/, '').toLowerCase();
+    return Boolean(clave && this.privilegiosSet.has(clave));
+  }
 
   constructor(
     private router: Router,
@@ -178,9 +200,11 @@ export class UserListComponent implements OnInit, OnDestroy {
     private modalService: NgbModal,
     private utilService: UtilService,
     private sha256: Sha256Service,
+    private loginService: LoginService,
   ) { }
 
   async ngOnInit() {
+    this.cargarPrivilegiosComponente();
     this.newPasswordCtrl.valueChanges.subscribe(val =>
       this.checkPasswordStrength(val as string)
     );
@@ -409,6 +433,60 @@ export class UserListComponent implements OnInit, OnDestroy {
           }
         });
       }
+    });
+  }
+
+  public tieneTotpActivo(usuario: any): boolean {
+    return Boolean(usuario?.token && String(usuario.token).trim() !== '');
+  }
+
+  public DesactivarTOTP(usuario: any): void {
+    if (!this.puede('DesactivarTOTP')) {
+      this.utilService.AlertMini('top-end', 'warning', 'No posee el privilegio para desactivar TOTP.', 2800);
+      return;
+    }
+    if (!this.tieneTotpActivo(usuario)) {
+      this.utilService.AlertMini('top-end', 'info', 'Este usuario no tiene TOTP activo.', 2500);
+      return;
+    }
+
+    (document.activeElement as HTMLElement)?.blur();
+    Swal.fire({
+      title: 'Desactivar TOTP (2FA)',
+      text: `¿Está seguro que desea desactivar la verificación en dos pasos (TOTP) para "${usuario.nombre || usuario.login}"?`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, desactivar TOTP',
+      cancelButtonText: 'Cancelar',
+      reverseButtons: true,
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+
+      this.xAPI = {} as IAPICore;
+      this.xAPI.funcion = environment.functions.ACTUALIZAR_TOTP;
+      this.xAPI.parametros = String(usuario.token).trim();
+
+      this.apiService.Ejecutar(this.xAPI).subscribe({
+        next: () => {
+          usuario.token = '';
+          this.utilService.AlertMini(
+            'top-end',
+            'success',
+            `TOTP desactivado correctamente para ${usuario.login || usuario.nombre}.`,
+            2800,
+          );
+          this.listarUsuarios();
+        },
+        error: (error) => {
+          console.error('Error al desactivar TOTP:', error);
+          this.utilService.AlertMini(
+            'top-end',
+            'error',
+            'No se pudo desactivar el TOTP del usuario.',
+            3200,
+          );
+        },
+      });
     });
   }
 
