@@ -281,7 +281,7 @@
           </div>
 
           <div class="functions-list">
-            @for (fn of filteredFunciones; track (fn.aplicacion_origen || '') + '::' + fn.nombre_funcion) {
+            @for (fn of paginatedFunciones; track (fn.aplicacion_origen || '') + '::' + fn.nombre_funcion) {
               <div class="fn-item">
                 <div class="fn-row" (click)="toggleFunctionExpand(fn)">
                   <div class="fn-left">
@@ -387,6 +387,26 @@
               </div>
             }
           </div>
+
+          @if (filteredFunciones.length > 0) {
+            <div class="monitor-pagination-footer">
+              <span class="pagination-summary">
+                Mostrando <strong>{{ pageRangeStart }}–{{ pageRangeEnd }}</strong> de <strong>{{ filteredFunciones.length }}</strong> función(es)
+              </span>
+              @if (filteredFunciones.length > pageSize) {
+                <ngb-pagination
+                  [collectionSize]="filteredFunciones.length"
+                  [(page)]="currentPage"
+                  [pageSize]="pageSize"
+                  [maxSize]="5"
+                  [rotate]="true"
+                  [boundaryLinks]="true"
+                  size="sm"
+                  class="mb-0 monitor-ngb-pagination">
+                </ngb-pagination>
+              }
+            </div>
+          }
         </div>
       }
     </div>

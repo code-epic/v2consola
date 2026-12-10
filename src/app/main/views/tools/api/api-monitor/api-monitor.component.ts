@@ -214,6 +214,42 @@ export class ApiMonitorComponent implements OnInit, OnDestroy {
     });
   });
 
+  // Paginación (10 elementos por página)
+  public readonly pageSize: number = 10;
+  private _currentPage = signal<number>(1);
+  get currentPage(): number {
+    const totalPages = Math.max(1, Math.ceil(this.filteredFuncionesSignal().length / this.pageSize));
+    const page = this._currentPage();
+    return page > totalPages ? totalPages : Math.max(1, page);
+  }
+  set currentPage(value: number) {
+    const n = Number(value) || 1;
+    this._currentPage.set(Math.max(1, n));
+  }
+
+  public paginatedFuncionesSignal = computed<ApiFuncionSensor[]>(() => {
+    const list = this.filteredFuncionesSignal();
+    if (list.length === 0) return [];
+    const totalPages = Math.max(1, Math.ceil(list.length / this.pageSize));
+    const safePage = Math.min(Math.max(1, this._currentPage()), totalPages);
+    const start = (safePage - 1) * this.pageSize;
+    return list.slice(start, start + this.pageSize);
+  });
+
+  get paginatedFunciones(): ApiFuncionSensor[] {
+    return this.paginatedFuncionesSignal();
+  }
+
+  get pageRangeStart(): number {
+    const total = this.filteredFuncionesSignal().length;
+    if (total === 0) return 0;
+    return (this.currentPage - 1) * this.pageSize + 1;
+  }
+
+  get pageRangeEnd(): number {
+    return Math.min(this.currentPage * this.pageSize, this.filteredFuncionesSignal().length);
+  }
+
   get filteredFunciones(): ApiFuncionSensor[] {
     return this.filteredFuncionesSignal();
   }
@@ -414,6 +450,7 @@ export class ApiMonitorComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this._unsubscribeAll))
       .subscribe((val) => {
         this._searchText.set(val || '');
+        this._currentPage.set(1);
         this.cdr.markForCheck();
       });
 
@@ -650,18 +687,21 @@ export class ApiMonitorComponent implements OnInit, OnDestroy {
 
   public selectAppIndex(idx: number): void {
     this._selectedAppIdx.set(idx);
+    this._currentPage.set(1);
     this.rebuildCharts();
     this.cdr.detectChanges();
   }
 
   public setLatencyFilter(filter: 'ALL' | 'FAST' | 'SLOW' | 'CRITICAL'): void {
     this._latencyFilter.set(filter);
+    this._currentPage.set(1);
   }
 
   public setSortBy(
     sort: 'latencia' | 'memoria' | 'cpu' | 'tiempoTotal' | 'invocaciones' | 'nombre',
   ): void {
     this._sortBy.set(sort);
+    this._currentPage.set(1);
   }
 
   public toggleFunctionExpand(fn: ApiFuncionSensor): void {

@@ -12,13 +12,15 @@
   <!-- / horizontal-layout -->
 
   @if (coreConfig?.layout?.customizer && showContent) {
-    <core-sidebar name="themeCustomizer" class="customizer d-none d-md-block" [invisibleOverlay]="true"
-      >
+    <core-sidebar #themeCustomizerSidebar name="themeCustomizer" class="customizer d-none d-md-block" [invisibleOverlay]="true"
+      [hideOnEsc]="true">
       <a class="customizer-toggle d-flex align-items-center justify-content-center"
         (click)="toggleSidebar('themeCustomizer')">
         <span [data-feather]="'settings'" [class]="'spinner'"></span>
       </a>
-      <core-theme-customizer></core-theme-customizer>
+      @if (themeCustomizerSidebar.isOpened) {
+        <core-theme-customizer></core-theme-customizer>
+      }
     </core-sidebar>
   }
   <!-- <app-license-bunker></app-license-bunker> -->

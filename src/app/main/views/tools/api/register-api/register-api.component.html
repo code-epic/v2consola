@@ -61,6 +61,73 @@
       </div>
     </div>
 
+    <!-- Diagnóstico de Carga y Salud del Documento API -->
+    @if (getURL === 'update-api' && (apiLoadError || diagnosticoDoc.length > 0 || mostrarDocCrudo)) {
+      <div class="api-diag-banner mb-150" [class.diag-error]="tieneErroresDiagnostico" [class.diag-warn]="!tieneErroresDiagnostico">
+        <div class="diag-header">
+          <div class="diag-title-group">
+            <span class="diag-icon-badge">
+              <span [data-feather]="tieneErroresDiagnostico ? 'alert-octagon' : 'alert-triangle'" [size]="15"></span>
+            </span>
+            <div>
+              <h6 class="diag-title">
+                {{ apiLoadError ? 'Error al cargar el documento API' : 'Diagnóstico del Documento API (' + diagnosticoDoc.length + ' hallazgo' + (diagnosticoDoc.length === 1 ? '' : 's') + ')' }}
+              </h6>
+              <span class="diag-subtitle">
+                {{ apiLoadError ? apiLoadError : 'Se detectaron inconsistencias heredadas en el documento que pueden causar fallos en la nueva plataforma.' }}
+              </span>
+            </div>
+          </div>
+
+          <div class="diag-actions">
+            @if (apiLoadError) {
+              <button type="button" class="btn-diag-action" (click)="LeerAPI(rutaURL)">
+                <span [data-feather]="'refresh-cw'" [size]="13"></span>
+                <span>Reintentar carga</span>
+              </button>
+            }
+            @if (tieneReparablesDiagnostico) {
+              <button type="button" class="btn-diag-repair" (click)="autoRepararDocumento()">
+                <span [data-feather]="'tool'" [size]="13"></span>
+                <span>Reparar automáticamente</span>
+              </button>
+            }
+            <button type="button" class="btn-diag-action" (click)="mostrarDocCrudo = !mostrarDocCrudo">
+              <span [data-feather]="'code'" [size]="13"></span>
+              <span>{{ mostrarDocCrudo ? 'Ocultar JSON crudo' : 'Ver documento crudo' }}</span>
+            </button>
+          </div>
+        </div>
+
+        @if (diagnosticoDoc.length > 0) {
+          <ul class="diag-list">
+            @for (item of diagnosticoDoc; track item.titulo) {
+              <li class="diag-item" [ngClass]="'diag-lvl-' + item.nivel">
+                <span class="diag-badge">{{ item.campo }}</span>
+                <div class="diag-item-body">
+                  <strong>{{ item.titulo }}</strong>
+                  <span>{{ item.detalle }}</span>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (mostrarDocCrudo && rawApiDocJson) {
+          <div class="diag-raw-box">
+            <div class="diag-raw-header">
+              <span>Documento crudo recibido desde Sandra / MongoDB</span>
+              <button type="button" class="btn-editor-tool" (click)="copiarTexto(rawApiDocJson, 'Documento JSON')">
+                <span [data-feather]="'copy'" [size]="12"></span>
+                <span>Copiar JSON</span>
+              </button>
+            </div>
+            <pre class="diag-raw-pre">{{ rawApiDocJson }}</pre>
+          </div>
+        }
+      </div>
+    }
+
     <!-- Horizontal Wizard -->
     <section class="horizontal-wizard">
       <div id="stepper1" class="bs-stepper horizontal-wizard-example">

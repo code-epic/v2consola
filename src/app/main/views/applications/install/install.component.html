@@ -46,7 +46,7 @@
                               <span [data-feather]="'layers'" [size]="14" class="mr-50"></span>
                               Seleccionar Existente
                             </button>
-                            <button type="button" class="btn-mode-pill"
+                            <button *sandraPriv="'nueva_aplicacion'; route: 'applications/install'" type="button" class="btn-mode-pill"
                               [class.active]="showAppB"
                               (click)="setModoRegistro('nueva')">
                               <span [data-feather]="'plus-circle'" [size]="14" class="mr-50"></span>
@@ -120,15 +120,17 @@
                               <!-- Custom Dropdown Options -->
                               <ng-template ng-option-tmp let-item="item" let-index="index" let-search="searchTerm">
                                 @if (item.isActionNew) {
-                                  <div class="app-select-option is-new-option">
-                                    <div class="app-avatar">
-                                      <span [data-feather]="'plus'" [size]="14"></span>
+                                  @if (puedeCrearNuevaAplicacion) {
+                                    <div class="app-select-option is-new-option">
+                                      <div class="app-avatar">
+                                        <span [data-feather]="'plus'" [size]="14"></span>
+                                      </div>
+                                      <div class="app-info">
+                                        <div class="app-title text-primary">+ Registrar Nueva Aplicación</div>
+                                        <div class="app-sub">Configurar un nuevo proyecto</div>
+                                      </div>
                                     </div>
-                                    <div class="app-info">
-                                      <div class="app-title text-primary">+ Registrar Nueva Aplicación</div>
-                                      <div class="app-sub">Configurar un nuevo proyecto</div>
-                                    </div>
-                                  </div>
+                                  }
                                 } @else {
                                   <div class="app-select-option">
                                     <div class="app-avatar">
@@ -262,12 +264,12 @@
                             class="form-control bg-light"
                             readonly
                             placeholder="Se asigna al registrar o consultar la aplicación" />
-                          @if (iApp.llave) {
+                          @if (iAppLlaveCtrl.value || iApp.llave) {
                             <div class="input-group-append">
                               <button
                                 type="button"
                                 class="input-group-text cursor-pointer border-left"
-                                (click)="copiarTexto(iApp.llave, 'ID de Aplicación (Llave)')"
+                                (click)="copiarTexto(iAppLlaveCtrl.value || iApp.llave, 'ID de Aplicación (Llave)')"
                                 ngbTooltip="Copiar ID de aplicación (llave)"
                                 placement="top"
                                 container="body">
@@ -557,7 +559,7 @@
                       @if (showInput) {
                         <div class="form-group col-md-1">
                           <label class="form-label" for="lenguaje">Archivo</label>
-                          <button *sandraPriv="'SubirArchivo'; route: 'applications/install'" class="btn btn-success" (click)="modalFile(ModalFiles)"><i
+                          <button *sandraPriv="'nueva_aplicacion'; route: 'applications/install'" class="btn btn-success" (click)="modalFile(ModalFiles)"><i
                           data-feather="paperclip" class="mr-0 mr-sm-0"></i></button>
                         </div>
                       }
@@ -599,7 +601,7 @@
                             </span>
                           </div>
                           <div class="d-flex align-items-center" style="gap: 6px;">
-                            <button *sandraPriv="['GenerarJWT', 'GenerarToken']; route: 'applications/install'"
+                            <button *sandraPriv="'generar_token'; route: 'applications/install'"
                               type="button"
                               class="btn btn-sm btn-primary d-inline-flex align-items-center"
                               (click)="confirmarGenerarJwt()"
@@ -677,7 +679,7 @@
                                             <span [data-feather]="'copy'" [size]="14"></span>
                                           </button>
                                         }
-                                        <button *sandraPriv="['RevocarJWT', 'GenerarJWT']; route: 'applications/install'"
+                                        <button *sandraPriv="'eliminar_token'; route: 'applications/install'"
                                           type="button"
                                           class="backup-icon-action-btn backup-icon-danger"
                                           (click)="confirmarRevocarJwt(tk)"
@@ -707,7 +709,7 @@
                         <i data-feather="arrow-left" class="align-middle mr-sm-25 mr-0"></i>
                         <span class="align-middle d-sm-inline-block d-none">Atrás</span>
                       </button>
-                      <button (click)="horizontalWizardStepperNext(accountDetailsForm);CargarDrivers();"
+                      <button (click)="horizontalWizardStepperNext(accountDetailsForm)"
                         type="submit" class="btn btn-primary btn-next" rippleEffect>
                         <span class="align-middle d-sm-inline-block d-none">Siguiente</span>
                         <i data-feather="arrow-right" class="align-middle ml-sm-25 ml-0"></i>
@@ -848,7 +850,7 @@
                             class="btn btn-primary backup-action-btn w-100 d-flex align-items-center justify-content-center"
                             rippleEffect
                             (click)="backupDatabase()"
-                            *sandraPriv="'CrearRespaldo'; route: 'applications/install'"
+                            *sandraPriv="'crear_respaldo'; route: 'applications/install'"
                             [disabled]="!bDescarga || driverCtrl.invalid"
                             [title]="driverCtrl.invalid ? 'Seleccione un driver primero' : 'Crear y descargar respaldo'">
                             @if (bDescarga) {
@@ -1110,7 +1112,7 @@
                         <span class="align-middle d-sm-inline-block d-none">Atrás</span>
                       </button>
                       @if (bDescarga && !isRestoring) {
-                        <button *sandraPriv="'RestaurarDB'; route: 'applications/install'" type="button" (click)="ProcesarDB()"
+                        <button *sandraPriv="'restaurar_bd'; route: 'applications/install'" type="button" (click)="ProcesarDB()"
                           [disabled]="bRestaurar || !isDriverSelected() || !selectedFile"
                           [class.btn-restaurar-active]="!bRestaurar && isDriverSelected() && selectedFile"
                           class="btn btn-primary btn-next" rippleEffect>
@@ -1142,7 +1144,7 @@
                               </button>
                             }
                             @if (backupDescargasDriver.length > 1) {
-                              <button *sandraPriv="'EliminarRespaldo'; route: 'applications/install'" type="button"
+                              <button *sandraPriv="'crear_respaldo'; route: 'applications/install'" type="button"
                                 class="backup-icon-action-btn backup-icon-danger mr-50"
                                 (click)="confirmarLimpiarRespaldosDriver()"
                                 [disabled]="isLoadingBackups"
@@ -1186,14 +1188,14 @@
                                   </td>
                                   <td class="text-right">
                                     <div class="d-inline-flex align-items-center">
-                                      <button *sandraPriv="'DescargarRespaldo'; route: 'applications/install'" type="button"
+                                      <button *sandraPriv="'crear_respaldo'; route: 'applications/install'" type="button"
                                         class="backup-icon-action-btn backup-icon-primary mr-50"
                                         (click)="descargarArchivoRespaldo(item)"
                                         [ngbTooltip]="'Descargar respaldo ' + item.nombre + ' (' + (item.tamano_humano || '0 B') + ')'"
                                         placement="top" container="body">
                                         <i [data-feather]="'download'" [size]="15"></i>
                                       </button>
-                                      <button *sandraPriv="'EliminarRespaldo'; route: 'applications/install'" type="button"
+                                      <button *sandraPriv="'crear_respaldo'; route: 'applications/install'" type="button"
                                         class="backup-icon-action-btn backup-icon-danger"
                                         (click)="confirmarEliminarRespaldo(item)"
                                         [ngbTooltip]="'Eliminar respaldo ' + item.nombre + ' del servidor'"

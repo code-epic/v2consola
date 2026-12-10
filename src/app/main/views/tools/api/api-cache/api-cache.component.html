@@ -174,16 +174,16 @@
     <div class="card cache-table-card">
       <div class="cache-table-toolbar">
         <div class="cache-filter-pills">
-          <button type="button" class="filter-chip" [class.active]="originFilter === 'all'" (click)="originFilter = 'all'">
+          <button type="button" class="filter-chip" [class.active]="originFilter === 'all'" (click)="setOriginFilter('all')">
             Todas <span>{{ cachedApis.length }}</span>
           </button>
-          <button type="button" class="filter-chip" [class.active]="originFilter === 'apicore'" (click)="originFilter = 'apicore'">
+          <button type="button" class="filter-chip" [class.active]="originFilter === 'apicore'" (click)="setOriginFilter('apicore')">
             Core (apicore) <span>{{ coreCount }}</span>
           </button>
-          <button type="button" class="filter-chip" [class.active]="originFilter === 'sys-version'" (click)="originFilter = 'sys-version'">
+          <button type="button" class="filter-chip" [class.active]="originFilter === 'sys-version'" (click)="setOriginFilter('sys-version')">
             Versionadas <span>{{ versionedCount }}</span>
           </button>
-          <button type="button" class="filter-chip chip-warn" [class.active]="originFilter === 'expiring'" (click)="originFilter = 'expiring'">
+          <button type="button" class="filter-chip chip-warn" [class.active]="originFilter === 'expiring'" (click)="setOriginFilter('expiring')">
             Por expirar <span>{{ expiringSoonCount }}</span>
           </button>
         </div>
@@ -193,6 +193,7 @@
           <input
             type="text"
             [(ngModel)]="searchTerm"
+            (ngModelChange)="onSearchChange()"
             placeholder="Buscar función, aplicación, driver o colección..." />
         </div>
       </div>
@@ -222,7 +223,7 @@
                 </td>
               </tr>
             }
-            @for (entry of filteredApis; track entry.clave) {
+            @for (entry of paginatedApis; track entry.clave) {
               <tr>
                 <td>
                   <code class="fn-code">{{ entry.funcion }}</code>
@@ -277,6 +278,26 @@
           </tbody>
         </table>
       </div>
+
+      @if (filteredApis.length > 0) {
+        <div class="cache-pagination-footer">
+          <span class="pagination-summary">
+            Mostrando <strong>{{ pageRangeStart }}–{{ pageRangeEnd }}</strong> de <strong>{{ filteredApis.length }}</strong> API(s) en RAM
+          </span>
+          @if (filteredApis.length > pageSize) {
+            <ngb-pagination
+              [collectionSize]="filteredApis.length"
+              [(page)]="currentPage"
+              [pageSize]="pageSize"
+              [maxSize]="5"
+              [rotate]="true"
+              [boundaryLinks]="true"
+              size="sm"
+              class="mb-0 cache-ngb-pagination">
+            </ngb-pagination>
+          }
+        </div>
+      }
     </div>
   </div>
 </div>

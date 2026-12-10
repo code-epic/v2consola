@@ -106,6 +106,9 @@ export class ApiDetailsComponent implements OnInit, OnDestroy {
 
   public activeSection: "resumen" | "esquema" | "laboratorio" | "codigo" = "resumen";
   public isLoadingApi: boolean = false;
+  public apiLoadError: string = "";
+  public rawApiResponseJson: string = "";
+  public mostrarRespuestaCruda: boolean = false;
   public isExecuting: boolean = false;
   public executionTimeMs: number | null = null;
 
@@ -312,9 +315,49 @@ export class ApiDetailsComponent implements OnInit, OnDestroy {
     }
   }
 
+  private extraerListaRespuesta(data: any): any[] {
+    if (data == null) return [];
+    if (Array.isArray(data)) return data;
+    const cuerpo = data.Cuerpo !== undefined ? data.Cuerpo : data.cuerpo;
+    if (cuerpo !== undefined && cuerpo !== null) {
+      if (Array.isArray(cuerpo)) return cuerpo;
+      if (typeof cuerpo === "string") {
+        try {
+          const parsed = JSON.parse(cuerpo);
+          return Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+        } catch {
+          return [];
+        }
+      }
+      if (typeof cuerpo === "object") return [cuerpo];
+    }
+    if (typeof data === "string") {
+      try {
+        const parsed = JSON.parse(data);
+        return Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+      } catch {
+        return [];
+      }
+    }
+    if (typeof data === "object" && (data.funcion || data.Funcion || data._id)) {
+      return [data];
+    }
+    return [];
+  }
+
   ConsultarAPI(api: string): void {
     if (!api) return;
     this.isLoadingApi = true;
+    this.apiLoadError = "";
+    this.rawApiResponseJson = "";
+    this.mostrarRespuestaCruda = false;
+
+    // Preservar siempre el nombre de función de la ruta para evitar enlaces rotos (update-api//...)
+    this.xAPI = {
+      ...this.xAPI,
+      funcion: api,
+    };
+
     const apiConnect = {
       funcion: environment.functions.LISTAR_APIS_ID,
       parametros: api,
@@ -322,8 +365,21 @@ export class ApiDetailsComponent implements OnInit, OnDestroy {
     this.apiService.Ejecutar(apiConnect).subscribe({
       next: (data) => {
         this.isLoadingApi = false;
-        if (Array.isArray(data) && data.length > 0) {
-          this.xAPI = data[0];
+        const lista = this.extraerListaRespuesta(data);
+        if (lista.length > 0) {
+          this.xAPI = { ...lista[0], funcion: lista[0].funcion || api };
+        } else {
+          const serverMsg =
+            (data && typeof data === "object" && (data.msj || data.Mensaje || data.mensaje || data.error)) ||
+            "El servidor devolvió una respuesta vacía o con formato no reconocido para esta función.";
+          this.apiLoadError = `No se pudieron cargar los datos de "${api}" desde ${environment.functions.LISTAR_APIS_ID}: ${serverMsg}`;
+          try {
+            this.rawApiResponseJson = JSON.stringify(data ?? { detalle: "Respuesta vacía" }, null, 2);
+          } catch {
+            this.rawApiResponseJson = String(data);
+          }
+          // Asegurar que xAPI.funcion nunca quede vacío
+          this.xAPI.funcion = api;
         }
 
         const apiPrefix = this.xAPI?.entorno === "produccion" ? "/v1/" : "/devel/";
@@ -353,7 +409,16 @@ export class ApiDetailsComponent implements OnInit, OnDestroy {
       },
       error: (error) => {
         this.isLoadingApi = false;
-        console.log(error);
+        const status = error?.status ? `HTTP ${error.status}` : "Error de red";
+        const msg = error?.error?.Mensaje || error?.error?.msj || error?.message || "Error al consultar la API";
+        this.apiLoadError = `Fallo al consultar "${api}" (${status}): ${msg}`;
+        try {
+          this.rawApiResponseJson = JSON.stringify(error?.error || error, null, 2);
+        } catch {
+          this.rawApiResponseJson = String(msg);
+        }
+        this.xAPI.funcion = api;
+        console.error("Error en ConsultarAPI:", error);
         this.cdr.detectChanges();
       },
     });

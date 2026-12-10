@@ -1702,11 +1702,13 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
 
     this._sseAbort = new AbortController();
     try {
+      const integrityHeaders = await this.apiService.getIntegrityHeaders('');
       const resp = await fetch(url, {
         method: 'GET',
         headers: {
           Accept: 'text/event-stream',
           Authorization: 'Bearer ' + token,
+          ...integrityHeaders,
         },
         signal: this._sseAbort.signal,
       });

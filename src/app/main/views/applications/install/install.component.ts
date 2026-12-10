@@ -16,6 +16,7 @@ import { environment } from 'environments/environment';
 import { UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
 import { FileService } from '@services/apicore/file.service';
 import { MensajeService } from '@services/util/mensaje.service';
+import { LoginService } from '@services/seguridad/login.service';
 import Swal from 'sweetalert2';
 import { CoreCommonModule } from '@core/common.module';
 import { CoreDirectivesModule } from '@core/directives/directives';
@@ -89,7 +90,8 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
   };
 
   // Reactive Form Controls
-  public nameAppCtrl = new FormControl<any>(null);
+  public step1Submitted: boolean = false;
+  public nameAppCtrl = new FormControl<any>(null, Validators.required);
   public iAppNombreCtrl = new FormControl('', Validators.required);
   public iAppLlaveCtrl = new FormControl({ value: '', disabled: true });
   public iAppEstatusCtrl = new FormControl<number>(0);
@@ -254,7 +256,8 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
     private comunicacionesService: ComunicacionesService,
     private mensajeService: MensajeService,
     private cdr: ChangeDetectorRef,
-    private sanitizer: DomSanitizer
+    private sanitizer: DomSanitizer,
+    private loginService: LoginService
   ) { }
 
   ngOnInit(): void {
@@ -373,7 +376,7 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
     const stepperEl = document.querySelector('#stepper1');
     if (stepperEl) {
       try {
-        this.horizontalWizardStepper = new Stepper(stepperEl, {});
+        this.horizontalWizardStepper = new Stepper(stepperEl, { linear: true });
       } catch (e) {
         console.warn('[InstallComponent] No se pudo inicializar bs-stepper:', e);
       }
@@ -922,16 +925,95 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
     this.passwordTextType = !this.passwordTextType;
   }
 
+  get puedeCrearNuevaAplicacion(): boolean {
+    return this.loginService.tienePrivilegio('applications/install', 'nueva_aplicacion');
+  }
+
+  private isControlEmpty(ctrl: FormControl): boolean {
+    const v = ctrl.value;
+    if (v === null || v === undefined) return true;
+    if (typeof v === 'string') return v.trim().length === 0;
+    return false;
+  }
+
+  validarPaso1(): boolean {
+    const controlesBase: { ctrl: FormControl; label: string }[] = [
+      { ctrl: this.iAppProyectoCtrl, label: 'Nombre Proyecto' },
+      { ctrl: this.iAppRamaCtrl, label: 'Nombre de la Rama' },
+      { ctrl: this.iAppTipoCtrl, label: 'Tipo de instalación' },
+      { ctrl: this.iAppOrigenCtrl, label: 'Servidor' },
+      { ctrl: this.iAppSistemaCtrl, label: 'Sistema Operativo' },
+      { ctrl: this.iAppRepositorioCtrl, label: 'Repositorio Url' },
+      { ctrl: this.iAppUsuarioCtrl, label: 'Usuario' },
+      { ctrl: this.iAppBasedatosCtrl, label: 'Base de Datos' },
+      { ctrl: this.iAppVersionCtrl, label: 'Versión' },
+      { ctrl: this.iAppLenguajeCtrl, label: 'Lenguaje' },
+      { ctrl: this.iAppObservacionCtrl, label: 'Descripción' },
+    ];
+
+    const faltantes: string[] = [];
+
+    if (this.showAppA) {
+      this.nameAppCtrl.markAsTouched();
+      const val = this.nameAppCtrl.value;
+      if (val === null || val === undefined || val === '' || val === 'NEW') {
+        this.nameAppCtrl.setErrors({ required: true });
+        faltantes.push('Aplicación');
+      }
+    } else if (this.showAppB) {
+      this.iAppNombreCtrl.markAsTouched();
+      if (this.isControlEmpty(this.iAppNombreCtrl)) {
+        this.iAppNombreCtrl.setErrors({ required: true });
+        faltantes.push('Nombre de Nueva Aplicación');
+      }
+    }
+
+    for (const item of controlesBase) {
+      item.ctrl.markAsTouched();
+      if (item.ctrl.invalid || this.isControlEmpty(item.ctrl)) {
+        faltantes.push(item.label);
+      }
+    }
+
+    if (faltantes.length > 0) {
+      const resumen = faltantes.length > 3
+        ? `${faltantes.slice(0, 3).join(', ')} y ${faltantes.length - 3} campo(s) más`
+        : faltantes.join(', ');
+      this.utilservice.AlertMini(
+        'top-end',
+        'warning',
+        `Complete los campos requeridos antes de continuar: ${resumen}`,
+        4000
+      );
+      this.cdr.detectChanges();
+      return false;
+    }
+
+    return true;
+  }
+
   /**
    * Horizontal Wizard Stepper Next
    *
    * @param data
    */
   horizontalWizardStepperNext(data) {
-    if (data.form.valid === true) {
-      this.guardarAplicacion();
-      this.horizontalWizardStepper.next();
+    this.step1Submitted = true;
+    if (!this.validarPaso1()) {
+      return;
     }
+    if (this.showAppB && !this.puedeCrearNuevaAplicacion) {
+      this.utilservice.AlertMini(
+        'top-end',
+        'warning',
+        'No posee privilegio "nueva_aplicacion" para registrar nuevas aplicaciones',
+        3500
+      );
+      return;
+    }
+    this.guardarAplicacion();
+    this.CargarDrivers();
+    this.horizontalWizardStepper.next();
   }
   /**
    * Horizontal Wizard Stepper Previous
@@ -946,9 +1028,9 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
     this.iApp.estatus = this.normalizeEstatus(this.iApp.estatus);
     this.xAPI = {} as IAPICore;
     this.xAPI.funcion = environment.functions.INSERTAR_APLICACION;
-    if (!this.iApp.llave) {
-      this.iApp.llave = this.iApp.nombre + '.sse';
-    }
+   
+    this.iApp.llave = this.iApp.nombre + '.sse';
+    
     this.xAPI.valores = JSON.stringify(this.iApp);
     if (this.iApp.identificador != null && this.iApp.identificador !== ('NEW' as any)) {
       this.xAPI.funcion = "SSB_UAplicacion";
@@ -1008,12 +1090,23 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
 
   setModoRegistro(modo: 'existente' | 'nueva') {
     if (modo === 'nueva') {
+      if (!this.puedeCrearNuevaAplicacion) {
+        this.utilservice.AlertMini(
+          'top-end',
+          'warning',
+          'No posee privilegio para registrar una nueva aplicación',
+          3000
+        );
+        return;
+      }
       this.showAppA = false;
       this.showAppB = true;
+      this.step1Submitted = false;
       this.resetearFormularioNuevaApp();
     } else {
       this.showAppA = true;
       this.showAppB = false;
+      this.step1Submitted = false;
     }
     this.cdr.detectChanges();
   }
@@ -1076,6 +1169,16 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     if (e === 'NEW' || (typeof e === 'object' && e?.identificador === 'NEW')) {
+      if (!this.puedeCrearNuevaAplicacion) {
+        this.nameAppCtrl.reset(null, { emitEvent: false });
+        this.utilservice.AlertMini(
+          'top-end',
+          'warning',
+          'No posee privilegio para registrar una nueva aplicación',
+          3000
+        );
+        return;
+      }
       this.setModoRegistro('nueva');
       return;
     }
@@ -1162,12 +1265,14 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
             return e;
           });
 
-          this.dataApp.push({
-            identificador: 'NEW',
-            nombre: '+ Registrar Nueva Aplicación',
-            name: '+ Registrar Nueva Aplicación',
-            isActionNew: true
-          });
+          if (this.puedeCrearNuevaAplicacion) {
+            this.dataApp.push({
+              identificador: 'NEW',
+              nombre: '+ Registrar Nueva Aplicación',
+              name: '+ Registrar Nueva Aplicación',
+              isActionNew: true
+            });
+          }
 
           this.ListaAplicaciones = data.Cuerpo.map((e: any) => {
             e.name = e.nombre + ' : ' + (e.VERSION || e.version || '');

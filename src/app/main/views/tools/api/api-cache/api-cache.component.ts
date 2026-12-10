@@ -53,9 +53,11 @@ export class ApiCacheComponent implements OnInit, OnDestroy {
   public isPurging: boolean = false;
   public lastRefreshAt: Date | null = null;
 
-  // Filtros y búsqueda
+  // Filtros, búsqueda y paginación (10 elementos por página)
   public originFilter: 'all' | 'apicore' | 'sys-version' | 'expiring' = 'all';
   public searchTerm: string = '';
+  public pageSize: number = 10;
+  public currentPage: number = 1;
 
   // Auto-refresh y ticker local de 1s
   public autoRefreshEnabled: boolean = true;
@@ -336,6 +338,40 @@ export class ApiCacheComponent implements OnInit, OnDestroy {
         .toLowerCase()
         .includes(q),
     );
+  }
+
+  public setOriginFilter(
+    filter: 'all' | 'apicore' | 'sys-version' | 'expiring',
+  ): void {
+    this.originFilter = filter;
+    this.currentPage = 1;
+  }
+
+  public onSearchChange(): void {
+    this.currentPage = 1;
+  }
+
+  public get paginatedApis(): APICacheEntry[] {
+    const list = this.filteredApis;
+    if (list.length === 0) return [];
+    const totalPages = Math.max(1, Math.ceil(list.length / this.pageSize));
+    if (this.currentPage > totalPages) {
+      this.currentPage = totalPages;
+    }
+    if (this.currentPage < 1) {
+      this.currentPage = 1;
+    }
+    const start = (this.currentPage - 1) * this.pageSize;
+    return list.slice(start, start + this.pageSize);
+  }
+
+  public get pageRangeStart(): number {
+    if (this.filteredApis.length === 0) return 0;
+    return (this.currentPage - 1) * this.pageSize + 1;
+  }
+
+  public get pageRangeEnd(): number {
+    return Math.min(this.currentPage * this.pageSize, this.filteredApis.length);
   }
 
   public getTtlPercent(entry: APICacheEntry): number {

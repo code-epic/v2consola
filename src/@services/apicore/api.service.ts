@@ -12,6 +12,8 @@ import { environment } from "../../environments/environment";
 import { WsocketsService } from "@services/websockets/wsockets.service";
 import { UtilService } from "@services/util/util.service";
 import { TaskService } from "./task.service";
+import { Sha256Service } from "@services/util/sha256";
+import { SandraPriorityToastService } from "@services/util/sandra-priority-toast.service";
 
 import { Md5 } from "ts-md5";
 
@@ -1195,8 +1197,18 @@ export class ApiService {
     private router: Router,
     private http: HttpClient,
     private ws: WsocketsService,
+    private sha256: Sha256Service,
+    private priorityToast: SandraPriorityToastService,
     @Inject(DOCUMENT) private document: Document,
   ) {}
+
+  /**
+   * Evalúa manualmente cualquier respuesta de API fuera de HttpClient (ej. fetch/WS)
+   * usando las mismas reglas globales (Caso A: 403/ERR_ACCESS_LEVEL, Caso B: tipo 77).
+   */
+  public evaluarRespuestaGlobal(payload: any, funcion?: string): boolean {
+    return this.priorityToast.evaluarRespuesta(payload, funcion);
+  }
 
   //EnviarArchivos generales
   EnviarArchivos(frm: FormData): Observable<any> {
@@ -1569,8 +1581,8 @@ export class ApiService {
   Validar_TOTP(codigo: string, tempAuthToken: string): Observable<any> {
     const options = {
       headers: new HttpHeaders({
+        "Content-Type": "application/json",
         Authorization: "Bearer " + tempAuthToken,
-        "X-Skip-Interceptor": "true", // <--- Nuestra señal secreta
       }),
     };
 
@@ -1585,8 +1597,8 @@ export class ApiService {
   MultipleSesion(tempAuthToken: string): Observable<any> {
     const options = {
       headers: new HttpHeaders({
+        "Content-Type": "application/json",
         Authorization: "Bearer " + tempAuthToken,
-        "X-Skip-Interceptor": "true",
       }),
     };
 
@@ -1639,22 +1651,49 @@ export class ApiService {
     return this.http.post<any>(url, body, opts);
   }
 
+  /**
+   * Genera las cabeceras de integridad HMAC-SHA256 (Web-Api-Key, X-Timestamp, X-Signature)
+   * compatibles con ValidarIntegridad(bodyBytes, ts, firma, key) en Sandra Core Go.
+   * Útil para llamadas fuera de HttpClient (XMLHttpRequest / fetch / SSE).
+   */
+  public async getIntegrityHeaders(
+    bodyStr: string = "",
+  ): Promise<Record<string, string>> {
+    const ts = Date.now().toString();
+    const signature = await this.sha256.hmac(bodyStr + ts, this.hash);
+    return {
+      "Web-Api-Key": this.hash,
+      "X-Timestamp": ts,
+      "X-Signature": signature,
+    };
+  }
+
   public async postStream<T>(
     endpoint: string,
     body: unknown,
     onRow: (row: T) => void,
   ): Promise<void> {
     const url = this._resolveUrl(endpoint);
+    const serializedBody =
+      typeof body === "string" ? body : JSON.stringify(body ?? {});
+    const integrityHeaders = await this.getIntegrityHeaders(serializedBody);
+    const funcionContexto =
+      body && typeof body === "object"
+        ? String((body as any).funcion || (body as any).Funcion || "").trim()
+        : "";
     console.log(`[ApiService] Iniciando XHR stream para: ${url}`);
 
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open("POST", url, true);
       xhr.setRequestHeader("Content-Type", "application/json");
-      xhr.setRequestHeader(
-        "Authorization",
-        `Bearer ${sessionStorage.getItem("token")}`,
-      );
+      const token = sessionStorage.getItem("token") || "";
+      if (token) {
+        xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+      }
+      xhr.setRequestHeader("Web-Api-Key", integrityHeaders["Web-Api-Key"]);
+      xhr.setRequestHeader("X-Timestamp", integrityHeaders["X-Timestamp"]);
+      xhr.setRequestHeader("X-Signature", integrityHeaders["X-Signature"]);
 
       let lastIndex = 0;
       let rowCount = 0;
@@ -1676,6 +1715,9 @@ export class ApiService {
           if (trimmedLine) {
             try {
               const row = JSON.parse(trimmedLine) as T;
+              if (this.evaluarRespuestaGlobal(row, funcionContexto)) {
+                continue;
+              }
               rowCount++;
               onRow(row);
             } catch (e) {
@@ -1687,12 +1729,26 @@ export class ApiService {
 
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) {
+          // Procesar remanente final si la última línea no terminó en '\n'
+          const tail = xhr.responseText.substring(lastIndex).trim();
+          if (tail) {
+            try {
+              const row = JSON.parse(tail) as T;
+              if (!this.evaluarRespuestaGlobal(row, funcionContexto)) {
+                rowCount++;
+                onRow(row);
+              }
+            } catch {
+              // ignorar
+            }
+          }
           console.log(
             `[ApiService] XHR Stream finalizado. Total filas: ${rowCount}`,
           );
           resolve();
         } else {
-          reject(new Error(`HTTP Error ${xhr.status}: ${xhr.statusText}`));
+          this.evaluarRespuestaGlobal(xhr.responseText, funcionContexto);
+          reject(new Error(`HTTP Error ${xhr.status}: ${xhr.statusText || xhr.responseText}`));
         }
       };
 
@@ -1700,7 +1756,7 @@ export class ApiService {
         reject(new Error("Network Error during XHR stream."));
       };
 
-      xhr.send(JSON.stringify(body));
+      xhr.send(serializedBody);
     });
   }
 
@@ -1879,11 +1935,16 @@ export class ApiService {
 
     (async () => {
       try {
+        const ts = Date.now().toString();
+        const sig = await this.sha256.hmac(ts, this.hash);
         const response = await fetch(url, {
           method: "GET",
           headers: {
             Authorization: `Bearer ${token}`,
             Accept: "application/x-ndjson",
+            "Web-Api-Key": this.hash,
+            "X-Timestamp": ts,
+            "X-Signature": sig,
           },
           signal: controller.signal,
         });

@@ -429,6 +429,46 @@
     }
   }
 
+  .cache-pagination-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 0.75rem 1rem;
+    background: #faf9fd;
+    border-top: 1px solid var(--c-border);
+
+    .pagination-summary {
+      font-size: 0.76rem;
+      color: var(--c-muted);
+
+      strong {
+        color: var(--c-slate);
+      }
+    }
+
+    .cache-ngb-pagination .pagination {
+      margin-bottom: 0;
+      gap: 3px;
+
+      .page-link {
+        border-radius: 7px;
+        border-color: var(--c-border);
+        color: var(--c-slate);
+        font-size: 0.76rem;
+        font-weight: 600;
+        padding: 0.28rem 0.6rem;
+      }
+
+      .page-item.active .page-link {
+        background: var(--c-purple);
+        border-color: var(--c-purple);
+        color: #ffffff;
+      }
+    }
+  }
+
   .cache-spin {
     animation: cacheSpinAnim 0.85s linear infinite;
   }

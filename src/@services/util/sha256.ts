@@ -18,47 +18,36 @@ export class Sha256Service {
     return (value >>> shift) | (value << (32 - shift));
   }
 
-  public async hash(message: string): Promise<string> {
-    // Convertir mensaje a buffer UTF-8
-    const msgBuffer = new TextEncoder().encode(message);
-    const len = msgBuffer.length * 8;
-
-    // Añadir padding (1 + ceros + longitud de 64 bits)
-    const totalLen = Math.ceil((len + 1 + 64) / 512) * 512;
+  private hashBytes(msgBuffer: Uint8Array): Uint8Array {
+    const bitLen = msgBuffer.length * 8;
+    const totalLen = Math.ceil((bitLen + 1 + 64) / 512) * 512;
     const padded = new Uint8Array(totalLen / 8);
     padded.set(msgBuffer);
-    padded[msgBuffer.length] = 0x80; // Bit '1' del padding
+    padded[msgBuffer.length] = 0x80;
 
-    // Escribir longitud en bits al final (big-endian)
     const lenView = new DataView(padded.buffer);
-    lenView.setUint32(padded.length - 4, len);
+    const highBits = Math.floor(bitLen / 0x100000000);
+    const lowBits = bitLen >>> 0;
+    lenView.setUint32(padded.length - 8, highBits, false);
+    lenView.setUint32(padded.length - 4, lowBits, false);
 
-    // Inicializar variables de hash
     let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
     let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
 
-    // Procesar cada bloque de 512 bits (64 bytes)
     for (let i = 0; i < padded.length; i += 64) {
       const block = padded.slice(i, i + 64);
       const words = new Array(64);
-
-      // Dividir bloque en 16 palabras de 32 bits (big-endian)
       const view = new DataView(block.buffer);
       for (let j = 0; j < 16; j++) {
-        words[j] = view.getUint32(j * 4);
+        words[j] = view.getUint32(j * 4, false);
       }
-
-      // Extender a 64 palabras
       for (let j = 16; j < 64; j++) {
         const s0 = this.rightRotate(words[j - 15], 7) ^ this.rightRotate(words[j - 15], 18) ^ (words[j - 15] >>> 3);
         const s1 = this.rightRotate(words[j - 2], 17) ^ this.rightRotate(words[j - 2], 19) ^ (words[j - 2] >>> 10);
         words[j] = (words[j - 16] + s0 + words[j - 7] + s1) >>> 0;
       }
 
-      // Inicializar variables de trabajo
       let [a, b, c, d, e, f, g, h] = [h0, h1, h2, h3, h4, h5, h6, h7];
-
-      // Compresión
       for (let j = 0; j < 64; j++) {
         const S1 = this.rightRotate(e, 6) ^ this.rightRotate(e, 11) ^ this.rightRotate(e, 25);
         const ch = (e & f) ^ (~e & g);
@@ -77,7 +66,6 @@ export class Sha256Service {
         a = (temp1 + temp2) >>> 0;
       }
 
-      // Actualizar hash
       h0 = (h0 + a) >>> 0;
       h1 = (h1 + b) >>> 0;
       h2 = (h2 + c) >>> 0;
@@ -88,37 +76,78 @@ export class Sha256Service {
       h7 = (h7 + h) >>> 0;
     }
 
-    // Combinar los hashes
-    const hashArray = [h0, h1, h2, h3, h4, h5, h6, h7];
-    return hashArray.map(h => h.toString(16).padStart(8, '0')).join('');
+    const out = new Uint8Array(32);
+    const outView = new DataView(out.buffer);
+    [h0, h1, h2, h3, h4, h5, h6, h7].forEach((val, idx) => outView.setUint32(idx * 4, val, false));
+    return out;
   }
 
+  private hmacJsFallback(messageData: Uint8Array, keyData: Uint8Array): string {
+    const blockSize = 64;
+    let k = keyData.length > blockSize ? this.hashBytes(keyData) : keyData;
+    const kPad = new Uint8Array(blockSize);
+    kPad.set(k);
+
+    const oKeyPad = new Uint8Array(blockSize);
+    const iKeyPad = new Uint8Array(blockSize);
+    for (let i = 0; i < blockSize; i++) {
+      oKeyPad[i] = kPad[i] ^ 0x5c;
+      iKeyPad[i] = kPad[i] ^ 0x36;
+    }
+
+    const innerInput = new Uint8Array(blockSize + messageData.length);
+    innerInput.set(iKeyPad, 0);
+    innerInput.set(messageData, blockSize);
+    const innerHash = this.hashBytes(innerInput);
+
+    const outerInput = new Uint8Array(blockSize + innerHash.length);
+    outerInput.set(oKeyPad, 0);
+    outerInput.set(innerHash, blockSize);
+    const outerHash = this.hashBytes(outerInput);
+
+    return Array.from(outerHash)
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  public async hash(message: string): Promise<string> {
+    const msgBuffer = new TextEncoder().encode(message);
+    const digest = this.hashBytes(msgBuffer);
+    return Array.from(digest)
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
 
   public async hmac(message: string, key: string): Promise<string> {
     const encoder = new TextEncoder();
     const keyData = encoder.encode(key);
     const messageData = encoder.encode(message);
 
-    // Importar la llave para HMAC
-    const cryptoKey = await crypto.subtle.importKey(
-      'raw',
-      keyData,
-      { name: 'HMAC', hash: 'SHA-256' },
-      false,
-      ['sign']
-    );
+    // Usar Web Crypto API cuando esté disponible (HTTPS / localhost),
+    // con fallback puro en JS (RFC 2104) para contextos HTTP locales/LAN
+    if (typeof crypto !== 'undefined' && crypto.subtle) {
+      try {
+        const cryptoKey = await crypto.subtle.importKey(
+          'raw',
+          keyData,
+          { name: 'HMAC', hash: 'SHA-256' },
+          false,
+          ['sign']
+        );
+        const signature = await crypto.subtle.sign(
+          'HMAC',
+          cryptoKey,
+          messageData
+        );
+        return Array.from(new Uint8Array(signature))
+          .map(b => b.toString(16).padStart(2, '0'))
+          .join('');
+      } catch {
+        // Fallback puro JS si crypto.subtle falla
+      }
+    }
 
-    // Firmar el mensaje
-    const signature = await crypto.subtle.sign(
-      'HMAC',
-      cryptoKey,
-      messageData
-    );
-
-    // Convertir el buffer resultante a Hexadecimal
-    return Array.from(new Uint8Array(signature))
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('');
+    return this.hmacJsFallback(messageData, keyData);
   }
 
   // Usando Web Crypto API para cifrar el contexto antes de enviarlo

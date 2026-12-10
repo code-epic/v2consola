@@ -24,6 +24,14 @@ import { NgSelectModule } from "@ng-select/ng-select";
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
 import { SandraHelpDotComponent } from "app/layout/components/sandra-help-dot/sandra-help-dot.component";
 
+export interface IApiDiagnosticoItem {
+  nivel: "error" | "warning" | "info";
+  campo: string;
+  titulo: string;
+  detalle: string;
+  reparable?: boolean;
+}
+
 @Component({
   selector: "app-register-api",
   templateUrl: "./register-api.component.html",
@@ -380,6 +388,24 @@ export class RegisterApiComponent implements OnInit {
   public isVerificandoFuncion: boolean = false;
   public isFuncionDisponible: boolean = false;
   public mensajeErrorFuncion: string = "";
+
+  // --- Diagnóstico de carga y salud del documento API ---
+  public isLoadingApiDoc: boolean = false;
+  public apiLoadError: string = "";
+  public rawApiDoc: any = null;
+  public rawApiDocJson: string = "";
+  public mostrarDocCrudo: boolean = false;
+  public diagnosticoDoc: IApiDiagnosticoItem[] = [];
+  public driverNoCatalogado: boolean = false;
+  public driversLoaded: boolean = false;
+
+  get tieneErroresDiagnostico(): boolean {
+    return !!this.apiLoadError || this.diagnosticoDoc.some((d) => d.nivel === "error");
+  }
+
+  get tieneReparablesDiagnostico(): boolean {
+    return this.diagnosticoDoc.some((d) => d.reparable);
+  }
   versionCtrl = new FormControl({ value: "0.0.1", disabled: true });
   driverCtrl = new FormControl(undefined);
   categoriaCtrl = new FormControl("", Validators.required);
@@ -474,14 +500,21 @@ export class RegisterApiComponent implements OnInit {
     this.urlControl = this.rutaActiva.snapshot.params.ruta;
     let url = "";
 
-    if (this.urlControl != undefined) {
-      let valor = atob(this.urlControl).split("|");
-      this.driversAPP = valor[0];
-      this.url = valor[1];
-      url = "/" + this.url;
+    if (this.urlControl != undefined && this.urlControl !== "") {
+      try {
+        const normalizedB64 = this.urlControl.replace(/-/g, "+").replace(/_/g, "/");
+        const valor = atob(normalizedB64).split("|");
+        this.driversAPP = valor[0] || "";
+        this.url = valor[1] || "";
+        url = this.url ? "/" + this.url : "";
+      } catch (e) {
+        console.warn("No se pudo decodificar urlControl en register-api:", this.urlControl, e);
+        this.driversAPP = "";
+        this.url = "";
+      }
     }
 
-    this.getURL = this.rutaActiva.snapshot.url[2].path;
+    this.getURL = this.rutaActiva.snapshot.url[2]?.path || "register-api";
     if (this.getURL === "update-api") {
       this.funcionCtrl.disable();
       this.isFuncionDisponible = true;
@@ -503,7 +536,7 @@ export class RegisterApiComponent implements OnInit {
       this.onTipo(this.xAPIDB.tipo);
       this.resolverAplicacion();
     }
-    let funcion = this.rutaActiva.snapshot.url[3].path;
+    let funcion = this.rutaActiva.snapshot.url[3]?.path || this.rutaURL || "Registrar";
 
     this.horizontalWizardStepper = new Stepper(
       document.querySelector("#stepper1"),
@@ -603,14 +636,20 @@ export class RegisterApiComponent implements OnInit {
   }
 
   CargarDrivers() {
-    this.xAPI = {} as IAPICore;
-    this.xAPI.funcion = environment.functions.LISTAR_DRIVERS;
+    const req: IAPICore = {
+      funcion: environment.functions.LISTAR_DRIVERS,
+      parametros: "",
+      valores: {},
+    };
     this.drivers = [];
-    this.apiService.Ejecutar(this.xAPI).subscribe(
+    this.driversLoaded = false;
+    this.apiService.Ejecutar(req).subscribe(
       (datax) => {
-        this.drivers = datax.map((e) => {
-          e.name = e.descripcion + " - " + "(" + e.basedatos + ")";
-          return e;
+        const lista = this.extraerListaRespuesta(datax);
+        this.drivers = lista.map((e: any) => {
+          const item = { ...e };
+          item.name = `${item.descripcion || item.id || "Driver"} - (${item.basedatos || "N/A"})`;
+          return item;
         });
         if (!this.drivers.some((e) => e.id === "MGDBA")) {
           this.drivers.push({
@@ -619,14 +658,120 @@ export class RegisterApiComponent implements OnInit {
             driver: "mongodb",
           });
         }
-        if (this.driverCtrl.value) {
+        this.driversLoaded = true;
+        this.resolverDriver();
+        if (this.driverCtrl.value && !this.driverNoCatalogado) {
           this.selDataBase(this.driverCtrl.value);
         }
+        if (this.getURL === "update-api" && this.rawApiDoc) {
+          this.diagnosticarDocumento(this.rawApiDoc);
+        }
+        this.cdr.detectChanges();
       },
       (error) => {
-        console.log(error);
+        this.driversLoaded = true;
+        console.error("Error al cargar catálogo de drivers:", error);
+        this.resolverDriver();
+        if (this.getURL === "update-api" && this.rawApiDoc) {
+          this.diagnosticarDocumento(this.rawApiDoc);
+        }
+        this.cdr.detectChanges();
       },
     );
+  }
+
+  private extraerListaRespuesta(data: any): any[] {
+    if (data == null) return [];
+    if (Array.isArray(data)) return data;
+    const cuerpo = data.Cuerpo !== undefined ? data.Cuerpo : data.cuerpo;
+    if (cuerpo !== undefined && cuerpo !== null) {
+      if (Array.isArray(cuerpo)) return cuerpo;
+      if (typeof cuerpo === "string") {
+        try {
+          const parsed = JSON.parse(cuerpo);
+          return Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+        } catch {
+          return [];
+        }
+      }
+      if (typeof cuerpo === "object") return [cuerpo];
+    }
+    if (typeof data === "string") {
+      try {
+        const parsed = JSON.parse(data);
+        return Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+      } catch {
+        return [];
+      }
+    }
+    if (typeof data === "object" && (data.funcion || data.Funcion || data.id || data._id)) {
+      return [data];
+    }
+    return [];
+  }
+
+  private toNum(val: any, fallback: number = 0): number {
+    if (val === null || val === undefined || val === "") return fallback;
+    if (typeof val === "object") {
+      const bsonVal = val.$numberInt ?? val.$numberLong ?? val.$numberDouble ?? val.value;
+      if (bsonVal !== undefined) {
+        const parsed = Number(bsonVal);
+        return isNaN(parsed) ? fallback : parsed;
+      }
+      return fallback;
+    }
+    const n = Number(val);
+    return isNaN(n) ? fallback : n;
+  }
+
+  private toBool(val: any, fallback: boolean = false): boolean {
+    if (val === null || val === undefined || val === "") return fallback;
+    if (typeof val === "boolean") return val;
+    if (typeof val === "number") return val !== 0;
+    const s = String(val).trim().toLowerCase();
+    if (s === "true" || s === "1" || s === "si" || s === "sí") return true;
+    if (s === "false" || s === "0" || s === "no") return false;
+    return fallback;
+  }
+
+  private toStr(val: any, fallback: string = ""): string {
+    if (val === null || val === undefined) return fallback;
+    if (typeof val === "object") {
+      return (val.nombre || val.name || val.id || val.identificador || fallback).toString();
+    }
+    return String(val);
+  }
+
+  private resolverDriver(explicitId?: string): void {
+    const rawDriver = explicitId !== undefined ? explicitId : (this.driverCtrl.value || this.xAPIDB?.driver || "");
+    const driverId = typeof rawDriver === "object" && rawDriver !== null ? (rawDriver.id || "") : String(rawDriver || "").trim();
+    if (!driverId) {
+      this.driverNoCatalogado = false;
+      return;
+    }
+    if (!Array.isArray(this.drivers)) {
+      this.drivers = [];
+    }
+    const exists = this.drivers.find((d: any) => String(d.id || "").toLowerCase() === driverId.toLowerCase());
+    if (exists) {
+      this.driverNoCatalogado = !!exists._noCatalogado;
+      if (exists.id !== driverId) {
+        this.driverCtrl.setValue(exists.id, { emitEvent: false });
+        this.xAPIDB.driver = exists.id;
+      }
+    } else if (this.driversLoaded) {
+      this.driverNoCatalogado = true;
+      this.drivers = [
+        ...this.drivers,
+        {
+          id: driverId,
+          name: `${driverId} — (No registrado en catálogo de conexiones)`,
+          driver: "unknown",
+          _noCatalogado: true,
+        },
+      ];
+      this.driverCtrl.setValue(driverId, { emitEvent: false });
+    }
   }
 
   // --- Reactive forms helpers ---
@@ -675,24 +820,23 @@ export class RegisterApiComponent implements OnInit {
   }
 
   syncFromModel(data: IAPI) {
-    const pHttp =
-      data.puertohttp != null && (data.puertohttp as any) !== ""
-        ? Number(data.puertohttp)
-        : 80;
-    const pHttps =
-      data.puertohttps != null && (data.puertohttps as any) !== ""
-        ? Number(data.puertohttps)
-        : 443;
-    if (!isNaN(pHttp) && !this.http.some((p) => p.id === pHttp)) {
+    const pHttp = this.toNum(data.puertohttp, 80);
+    const pHttps = this.toNum(data.puertohttps, 443);
+    if (!this.http.some((p) => p.id === pHttp)) {
       this.http = [...this.http, { id: pHttp, name: String(pHttp) }];
     }
-    if (!isNaN(pHttps) && !this.https.some((p) => p.id === pHttps)) {
+    if (!this.https.some((p) => p.id === pHttps)) {
       this.https = [...this.https, { id: pHttps, name: String(pHttps) }];
     }
-    this.puertohttpCtrl.setValue(isNaN(pHttp) ? 80 : pHttp, { emitEvent: false });
-    this.puertohttpsCtrl.setValue(isNaN(pHttps) ? 443 : pHttps, { emitEvent: false });
-    this.tipoCtrl.setValue(data.tipo || "CONSULTA", { emitEvent: false });
-    this.distribucionCtrl.setValue(data.distribucion, { emitEvent: false });
+    this.puertohttpCtrl.setValue(pHttp, { emitEvent: false });
+    this.puertohttpsCtrl.setValue(pHttps, { emitEvent: false });
+
+    const tipoNorm = this.toStr(data.tipo, "CONSULTA").trim().toUpperCase() || "CONSULTA";
+    if (!this.tipo.some((t) => t.id === tipoNorm)) {
+      this.tipo = [...this.tipo, { id: tipoNorm, name: `${tipoNorm} (Heredado)`, hidden: false }];
+    }
+    this.tipoCtrl.setValue(tipoNorm, { emitEvent: false });
+    this.distribucionCtrl.setValue(this.toNum(data.distribucion, 0), { emitEvent: false });
 
     // Normalizar aplicacion inicial asegurando compatibilidad con string u objeto y fallback a la URL
     const appVal = typeof data.aplicacion === "object" && data.aplicacion !== null
@@ -701,47 +845,81 @@ export class RegisterApiComponent implements OnInit {
     this.aplicacionCtrl.setValue(appVal, { emitEvent: false });
     this.xAPIDB.aplicacion = appVal;
 
-    this.funcionCtrl.setValue(data.funcion, { emitEvent: false });
+    this.funcionCtrl.setValue(this.toStr(data.funcion, this.rutaURL || ""), { emitEvent: false });
     if (this.getURL === "update-api") {
       this.funcionCtrl.disable({ emitEvent: false });
       this.isFuncionDisponible = true;
     }
-    this.versionCtrl.setValue(data.version, { emitEvent: false });
+    this.versionCtrl.setValue(this.toStr(data.version, "0.0.1") || "0.0.1", { emitEvent: false });
 
     // Normalizar driver en caso de que venga como objeto desde BD o string
-    const driverId = typeof data.driver === 'object' && data.driver !== null
-      ? (data.driver as any).id
-      : (data.driver || '');
+    const driverId = typeof data.driver === "object" && data.driver !== null
+      ? (data.driver as any).id || ""
+      : this.toStr(data.driver, "").trim();
     this.driverCtrl.setValue(driverId, { emitEvent: false });
-    if (driverId) {
+    this.resolverDriver(driverId);
+    if (driverId && !this.driverNoCatalogado) {
       this.selDataBase(driverId);
     }
 
-    this.categoriaCtrl.setValue(data.categoria, { emitEvent: false });
-    this.funcionalidadCtrl.setValue(data.funcionalidad, { emitEvent: false });
-    this.descripcionCtrl.setValue(data.descripcion, { emitEvent: false });
-    this.puenteCtrl.setValue(data.puente, { emitEvent: false });
-    this.metodoCtrl.setValue(data.metodo, { emitEvent: false });
-    this.relacionalCtrl.setValue(data.relacional, { emitEvent: false });
-    this.coleccionCtrl.setValue(data.coleccion, { emitEvent: false });
-    this.entradasCtrl.setValue(data.entradas, { emitEvent: false });
-    this.queryCtrl.setValue(data.query, { emitEvent: false });
-    this.parametrosCtrl.setValue(data.parametros || '', { emitEvent: false });
-    this.consumidoresCtrl.setValue(data.consumidores, { emitEvent: false });
-    this.cacheCtrl.setValue(data.cache, { emitEvent: false });
-    this.logsCtrl.setValue(data.logs, { emitEvent: false });
-    this.concurrenciaCtrl.setValue(data.concurrencia, { emitEvent: false });
-    this.retornaCtrl.setValue(data.retorna, { emitEvent: false });
-    this.tiempoduracionCtrl.setValue(data.tiempoduracion, { emitEvent: false });
-    this.tipoduracionCtrl.setValue(data.tipoduracion, { emitEvent: false });
-    this.prioridadCtrl.setValue(data.prioridad, { emitEvent: false });
-    this.entornoCtrl.setValue(data.entorno, { emitEvent: false });
-    this.accionCtrl.setValue(data.accion, { emitEvent: false });
-    this.estatusCtrl.setValue(data.estatus, { emitEvent: false });
-    this.bitacoraCtrl.setValue(data.bitacora, { emitEvent: false });
-    this.respaldoCtrl.setValue(data.respaldo, { emitEvent: false });
-    this.inclusionjwtCtrl.setValue(data.inclusionjwt, { emitEvent: false });
-    if (data.hsf != null) this.hsfCtrl.setValue(data.hsf, { emitEvent: false });
+    const catNorm = this.toStr(data.categoria, "").trim().toUpperCase();
+    if (catNorm && !this.categoria.some((c) => c.id === catNorm)) {
+      this.categoria = [...this.categoria, { id: catNorm, name: catNorm }];
+    }
+    this.categoriaCtrl.setValue(catNorm, { emitEvent: false });
+
+    const funcNorm = this.toStr(data.funcionalidad, "").trim().toUpperCase();
+    if (funcNorm && !this.funcionalidad.some((f) => f.id === funcNorm)) {
+      this.funcionalidad = [...this.funcionalidad, { id: funcNorm, name: funcNorm }];
+    }
+    this.funcionalidadCtrl.setValue(funcNorm, { emitEvent: false });
+
+    this.descripcionCtrl.setValue(this.toStr(data.descripcion, ""), { emitEvent: false });
+    this.puenteCtrl.setValue(this.toStr(data.puente, ""), { emitEvent: false });
+
+    const metodoNorm = this.toStr(data.metodo, "").trim().toUpperCase();
+    if (metodoNorm && !this.metodo.some((m) => m.id === metodoNorm)) {
+      this.metodo = [...this.metodo, { id: metodoNorm, name: metodoNorm }];
+    }
+    this.metodoCtrl.setValue(metodoNorm, { emitEvent: false });
+    if (metodoNorm) {
+      this.onMetodo(metodoNorm);
+    }
+
+    const relVal = this.toBool(data.relacional, false);
+    this.relacionalCtrl.setValue(relVal, { emitEvent: false });
+    this.clickRelacional(relVal);
+
+    this.coleccionCtrl.setValue(this.toStr(data.coleccion, ""), { emitEvent: false });
+    this.entradasCtrl.setValue(this.toStr(data.entradas, ""), { emitEvent: false });
+    this.queryCtrl.setValue(this.toStr(data.query, ""), { emitEvent: false });
+    this.parametrosCtrl.setValue(this.toStr(data.parametros, ""), { emitEvent: false });
+    this.consumidoresCtrl.setValue(this.toNum(data.consumidores, 100), { emitEvent: false });
+    this.cacheCtrl.setValue(this.toNum(data.cache, 0), { emitEvent: false });
+    this.logsCtrl.setValue(this.toBool(data.logs, false), { emitEvent: false });
+    this.concurrenciaCtrl.setValue(this.toBool(data.concurrencia, false), { emitEvent: false });
+    this.retornaCtrl.setValue(this.toBool(data.retorna, false), { emitEvent: false });
+    this.tiempoduracionCtrl.setValue(this.toNum(data.tiempoduracion, 20), { emitEvent: false });
+    this.tipoduracionCtrl.setValue(this.toNum(data.tipoduracion, 0), { emitEvent: false });
+
+    const prioNorm = this.toStr(data.prioridad, "0").trim() || "0";
+    if (!this.prioridad.some((p) => p.id === prioNorm)) {
+      this.prioridad = [...this.prioridad, { id: prioNorm, name: prioNorm }];
+    }
+    this.prioridadCtrl.setValue(prioNorm, { emitEvent: false });
+
+    const entornoNorm = this.toStr(data.entorno, "desarrollo").trim().toLowerCase() || "desarrollo";
+    if (!this.entorno.some((e) => e.id === entornoNorm)) {
+      this.entorno = [...this.entorno, { id: entornoNorm, name: entornoNorm.toUpperCase() }];
+    }
+    this.entornoCtrl.setValue(entornoNorm, { emitEvent: false });
+
+    this.accionCtrl.setValue(this.toBool(data.accion, false), { emitEvent: false });
+    this.estatusCtrl.setValue(this.toBool(data.estatus, true), { emitEvent: false });
+    this.bitacoraCtrl.setValue(this.toNum(data.bitacora, 0), { emitEvent: false });
+    this.respaldoCtrl.setValue(this.toNum(data.respaldo, 0), { emitEvent: false });
+    this.inclusionjwtCtrl.setValue(this.toBool(data.inclusionjwt, false), { emitEvent: false });
+    this.hsfCtrl.setValue(this.toBool(data.hsf, false), { emitEvent: false });
   }
 
   RegistrarAPI() {
@@ -758,16 +936,18 @@ export class RegisterApiComponent implements OnInit {
       return;
     }
     this.syncToModel();
-    // Asegurar que driver siempre sea string
-    if (typeof this.xAPIDB.driver === 'object' && this.xAPIDB.driver !== null) {
-      this.xAPIDB.driver = (this.xAPIDB.driver as any).id || '';
+    // Asegurar que driver siempre sea string y remover _id inmutable si existiera
+    const payload: any = { ...this.xAPIDB };
+    delete payload._id;
+    if (typeof payload.driver === "object" && payload.driver !== null) {
+      payload.driver = payload.driver.id || "";
     }
-    this.xAPIDB.puertohttp = parseInt(this.xAPIDB.puertohttp.toString());
-    this.xAPIDB.puertohttps = parseInt(this.xAPIDB.puertohttps.toString());
+    payload.puertohttp = this.toNum(payload.puertohttp, 80);
+    payload.puertohttps = this.toNum(payload.puertohttps, 443);
     var obj = {
       coleccion: "apicore",
-      objeto: this.xAPIDB,
-      donde: `{\"funcion\":\"${this.xAPIDB.funcion}\"}`,
+      objeto: payload,
+      donde: `{\"funcion\":\"${payload.funcion}\"}`,
       driver: "MGDBA",
       upsert: true,
     };
@@ -797,13 +977,23 @@ export class RegisterApiComponent implements OnInit {
 
   LeerAPI(funcion: string) {
     this.existe = true;
-    this.xAPI = {} as IAPICore;
-    this.xAPI.funcion = environment.functions.LISTAR_APIS_ID;
-    this.xAPI.parametros = funcion;
-    this.apiService.Ejecutar(this.xAPI).subscribe(
+    this.isLoadingApiDoc = true;
+    this.apiLoadError = "";
+    this.diagnosticoDoc = [];
+    const req: IAPICore = {
+      funcion: environment.functions.LISTAR_APIS_ID,
+      parametros: funcion,
+      valores: {},
+    };
+    this.apiService.Ejecutar(req).subscribe(
       (data) => {
-        if (data != null && data.length > 0) {
-          this.xAPIDB = data[0];
+        this.isLoadingApiDoc = false;
+        const lista = this.extraerListaRespuesta(data);
+        if (lista.length > 0) {
+          const doc = lista[0];
+          this.rawApiDoc = JSON.parse(JSON.stringify(doc));
+          this.rawApiDocJson = JSON.stringify(doc, null, 2);
+          this.xAPIDB = { ...this.xAPIDB, ...doc };
 
           // Normalizar aplicacion inicial si viene vacía usando la url de la ruta
           const appIni = typeof this.xAPIDB.aplicacion === "object" && this.xAPIDB.aplicacion !== null
@@ -813,22 +1003,266 @@ export class RegisterApiComponent implements OnInit {
 
           // Clon profundo para mantener el estado original de la BD para comparaciones
           this.xAPIAux = JSON.parse(JSON.stringify(this.xAPIDB));
+
+          this.syncFromModel(this.xAPIDB);
+          this.onTipo(this.tipoCtrl.value);
+          this.xAPIDB.version = this.toStr(this.xAPIDB.version, "0.0.1") || "0.0.1";
+          this.versionCtrl.setValue(this.xAPIDB.version, { emitEvent: false });
+          this.syncToModel();
+          this.resolverAplicacion();
+          this.resolverDriver();
+          this.diagnosticarDocumento(this.rawApiDoc);
+          setTimeout(() => this.clickRefresh(null), 120);
+        } else {
+          this.rawApiDoc = data;
+          this.rawApiDocJson = JSON.stringify(data ?? { detalle: "Respuesta vacía" }, null, 2);
+          this.apiLoadError = `No se encontró el documento de la API "${funcion}" o la respuesta del servidor llegó vacía / con formato inesperado.`;
+          this.mostrarDocCrudo = true;
+          this.diagnosticarDocumento(null);
+          this.utilservice.AlertMini(
+            "top-end",
+            "warning",
+            `No se pudo cargar la configuración de "${funcion}"`,
+            4500,
+          );
         }
-        this.syncFromModel(this.xAPIDB);
-        this.onTipo(this.xAPIDB.tipo);
-        this.xAPIDB.version = this.xAPIDB.version || "0.0.1";
-        this.versionCtrl.setValue(this.xAPIDB.version, { emitEvent: false });
-        this.syncToModel();
-        this.resolverAplicacion();
         this.cdr.detectChanges();
       },
       (error) => {
-        console.log(error);
+        this.isLoadingApiDoc = false;
+        console.error("Error al consultar API en LeerAPI:", error);
+        const status = error?.status ? `HTTP ${error.status}` : "Error de red";
+        const msg = error?.error?.Mensaje || error?.error?.msj || error?.message || "No se recibió respuesta válida del servidor";
+        this.apiLoadError = `Fallo al consultar "${funcion}" (${status}): ${msg}`;
+        this.rawApiDoc = error?.error || error;
+        try {
+          this.rawApiDocJson = JSON.stringify(this.rawApiDoc, null, 2);
+        } catch {
+          this.rawApiDocJson = String(msg);
+        }
+        this.mostrarDocCrudo = true;
+        this.diagnosticarDocumento(null);
+        this.utilservice.AlertMini(
+          "top-end",
+          "error",
+          `Error cargando API "${funcion}" (${status})`,
+          4500,
+        );
+        this.cdr.detectChanges();
       },
     );
   }
 
-  async UpdateAPI(funcion: string, entorno: string) {
+  diagnosticarDocumento(doc: any): void {
+    const items: IApiDiagnosticoItem[] = [];
+    if (!doc) {
+      this.diagnosticoDoc = items;
+      return;
+    }
+
+    // 1. Campo _id de MongoDB presente en el documento original
+    if (doc._id !== undefined) {
+      items.push({
+        nivel: "info",
+        campo: "_id",
+        titulo: "Metadato _id de MongoDB detectado",
+        detalle: "El documento incluye _id de MongoDB. Al guardar se excluirá automáticamente para evitar errores de campo inmutable (_id) en el nuevo motor.",
+        reparable: false,
+      });
+    }
+
+    // 2. Driver no encontrado en el catálogo de conexiones activas
+    const driverId = this.toStr(this.driverCtrl.value || doc.driver, "").trim();
+    if (!driverId) {
+      items.push({
+        nivel: "error",
+        campo: "driver",
+        titulo: "Conexión (Driver BD) vacía",
+        detalle: "La API no tiene un driver asignado. Seleccione una conexión válida en el Paso 1.",
+        reparable: false,
+      });
+    } else if (this.driversLoaded && this.driverNoCatalogado) {
+      items.push({
+        nivel: "error",
+        campo: "driver",
+        titulo: `Driver "${driverId}" no existe en el catálogo actual`,
+        detalle: `La conexión "${driverId}" no está registrada en LISTAR_DRIVERS de este servidor. Verifique la conexión en Redes → Conexiones o seleccione un driver activo.`,
+        reparable: false,
+      });
+    }
+
+    // 3. Campos nuevos de la plataforma faltantes en documentos heredados
+    const camposFaltantes: string[] = [];
+    if (doc.inclusionjwt === undefined || doc.inclusionjwt === null) camposFaltantes.push("inclusionjwt");
+    if (doc.hsf === undefined || doc.hsf === null) camposFaltantes.push("hsf");
+    if (doc.puente === undefined || doc.puente === null) camposFaltantes.push("puente");
+    if (camposFaltantes.length > 0) {
+      items.push({
+        nivel: "warning",
+        campo: camposFaltantes.join(", "),
+        titulo: `Campos de nueva plataforma ausentes (${camposFaltantes.join(", ")})`,
+        detalle: "Documento heredado sin propiedades requeridas por la consola/motor actual. Ya se normalizaron en pantalla; al actualizar se guardarán con sus valores por defecto.",
+        reparable: true,
+      });
+    }
+
+    // 4. Análisis de consulta SQL: placeholders $0, $1... vs campo parametros
+    const queryStr = this.toStr(this.queryCtrl.value ?? doc.query, "");
+    const paramStr = this.toStr(this.parametrosCtrl.value ?? doc.parametros, "").trim();
+    const matches = queryStr.match(/\$\d+/g) || [];
+    const uniquePlaceholders = Array.from(new Set(matches)).sort(
+      (a, b) => Number(a.slice(1)) - Number(b.slice(1)),
+    );
+    if (uniquePlaceholders.length > 0) {
+      const declaredCount = paramStr ? paramStr.split(",").filter((p) => p.trim() !== "").length : 0;
+      if (declaredCount < uniquePlaceholders.length) {
+        items.push({
+          nivel: "warning",
+          campo: "parametros",
+          titulo: `Consulta usa ${uniquePlaceholders.join(", ")} pero "parametros" está incompleto`,
+          detalle: `La consulta SQL referencia ${uniquePlaceholders.length} parámetro(s) posicional(es) (${uniquePlaceholders.join(", ")}) y el campo "parametros" declara ${declaredCount}. Puede declararlos (ej: rif,seccion) para evitar fallos en pruebas y clientes.`,
+          reparable: true,
+        });
+      }
+    }
+
+    // 5. Comentarios SQL inline "--" dentro de query
+    if (/--[^\n]*/.test(queryStr)) {
+      items.push({
+        nivel: "warning",
+        campo: "query",
+        titulo: "Comentarios SQL inline (--) detectados en la consulta",
+        detalle: "Los comentarios con doble guión (--) pueden truncar el resto de la consulta SQL si el motor o un proxy compacta los saltos de línea (\\n). Se recomienda eliminarlos.",
+        reparable: true,
+      });
+    }
+
+    // 6. Caracteres de control / invisibles / CRLF en query o entradas
+    const querySan = this.sanitizarTextoCodigo(queryStr);
+    if (querySan !== queryStr) {
+      items.push({
+        nivel: "warning",
+        campo: "query",
+        titulo: "Caracteres invisibles o saltos de línea CRLF en la consulta",
+        detalle: "La consulta contiene caracteres especiales/invisibles o CRLF que pueden causar errores de parsing.",
+        reparable: true,
+      });
+    }
+
+    // 7. Inconsistencia CONSULTA / CONSULTAR con retorna = false
+    const metodoNorm = this.toStr(this.metodoCtrl.value ?? doc.metodo, "").toUpperCase();
+    const tipoNorm = this.toStr(this.tipoCtrl.value ?? doc.tipo, "").toUpperCase();
+    const retornaVal = this.toBool(this.retornaCtrl.value ?? doc.retorna, false);
+    if (tipoNorm === "CONSULTA" && metodoNorm === "CONSULTAR" && !retornaVal) {
+      items.push({
+        nivel: "info",
+        campo: "retorna",
+        titulo: 'API de tipo CONSULTA/CONSULTAR marcada con "retorna: false"',
+        detalle: "Verifique si el servicio espera retorno de datos (retorna: true). En consultas SELECT heredadas suele dejarse en false por omisión.",
+        reparable: false,
+      });
+    }
+
+    // 8. Validación de Esquema JSON de entradas si no está vacío
+    const entradasStr = this.toStr(this.entradasCtrl.value ?? doc.entradas, "").trim();
+    if (entradasStr) {
+      try {
+        JSON.parse(entradasStr);
+      } catch (e: any) {
+        items.push({
+          nivel: "error",
+          campo: "entradas",
+          titulo: "Esquema de Entrada (JSON) inválido",
+          detalle: `JSON.parse falló: ${e?.message || "Sintaxis inválida"}. Corrija el panel Esquema de Entrada en el Paso 2.`,
+          reparable: false,
+        });
+      }
+    }
+
+    this.diagnosticoDoc = items;
+  }
+
+  autoRepararDocumento(): void {
+    const cambios: string[] = [];
+
+    // 1. Limpiar comentarios SQL "-- ..." y espacios/caracteres especiales en query
+    const queryOrig = this.toStr(this.queryCtrl.value, "");
+    if (queryOrig) {
+      let queryClean = this.sanitizarTextoCodigo(queryOrig);
+      // Remover comentarios de línea "-- ..." cuidando de no tocar strings entre comillas simples
+      const sinComentarios = queryClean
+        .split("\n")
+        .map((line) => {
+          let inSingle = false;
+          for (let i = 0; i < line.length - 1; i++) {
+            if (line[i] === "'" && line[i - 1] !== "\\") {
+              inSingle = !inSingle;
+            }
+            if (!inSingle && line[i] === "-" && line[i + 1] === "-") {
+              return line.slice(0, i).trimEnd();
+            }
+          }
+          return line.trimEnd();
+        })
+        .filter((line) => line.trim() !== "")
+        .join("\n")
+        .trim();
+
+      if (sinComentarios !== queryOrig) {
+        this.queryCtrl.setValue(sinComentarios, { emitEvent: false });
+        cambios.push("Consulta SQL sanitizada y comentarios '--' eliminados");
+      }
+    }
+
+    // 2. Autocompletar parametros si está vacío y query tiene $0, $1...
+    const qActual = this.toStr(this.queryCtrl.value, "");
+    const paramActual = this.toStr(this.parametrosCtrl.value, "").trim();
+    const matches = qActual.match(/\$\d+/g) || [];
+    const uniquePlaceholders = Array.from(new Set(matches)).sort(
+      (a, b) => Number(a.slice(1)) - Number(b.slice(1)),
+    );
+    if (uniquePlaceholders.length > 0 && !paramActual) {
+      const sugeridos = uniquePlaceholders.map((p, idx) => `param${idx}`);
+      this.parametrosCtrl.setValue(sugeridos.join(","), { emitEvent: false });
+      cambios.push(`Parámetros inicializados (${sugeridos.join(",")})`);
+    }
+
+    // 3. Normalizar campos booleanos/nuevos ausentes
+    if (this.inclusionjwtCtrl.value == null) {
+      this.inclusionjwtCtrl.setValue(false, { emitEvent: false });
+      cambios.push("inclusionjwt = false");
+    }
+    if (this.hsfCtrl.value == null) {
+      this.hsfCtrl.setValue(false, { emitEvent: false });
+      cambios.push("hsf = false");
+    }
+    if (this.puenteCtrl.value == null) {
+      this.puenteCtrl.setValue("", { emitEvent: false });
+    }
+
+    this.syncToModel();
+    this.clickRefresh(null);
+
+    // Actualizar snapshot de diagnóstico usando el estado ya reparado
+    const docReparado = {
+      ...(this.rawApiDoc || {}),
+      ...this.xAPIDB,
+    };
+    delete docReparado._id;
+    this.diagnosticarDocumento(docReparado);
+    this.cdr.detectChanges();
+
+    this.utilservice.AlertMini(
+      "top-end",
+      "success",
+      cambios.length > 0
+        ? `Reparación aplicada: ${cambios.join(" · ")}. Presione "Actualizar API" para guardar.`
+        : "Campos normalizados. Presione \"Actualizar API\" para persistir los cambios.",
+      4500,
+    );
+  }
+
+  async UpdateAPI(funcion?: string, entorno?: string) {
     if (!this.validarAntesDeGuardar()) {
       return;
     }
@@ -839,31 +1273,36 @@ export class RegisterApiComponent implements OnInit {
     this.xAPIDB.version = nuevaVersion;
     this.versionCtrl.setValue(nuevaVersion, { emitEvent: false });
 
+    // Construir payload limpio sin _id inmutable de MongoDB
+    const payload: any = { ...this.xAPIDB };
+    delete payload._id;
+
     // Asegurar que driver siempre sea string
-    if (typeof this.xAPIDB.driver === 'object' && this.xAPIDB.driver !== null) {
-      this.xAPIDB.driver = (this.xAPIDB.driver as any).id || '';
+    if (typeof payload.driver === "object" && payload.driver !== null) {
+      payload.driver = payload.driver.id || "";
     }
-    this.xAPIDB.puertohttp = parseInt(this.xAPIDB.puertohttp.toString());
-    this.xAPIDB.puertohttps = parseInt(this.xAPIDB.puertohttps.toString());
-    this.apiUpdate.entorno = entorno;
-    this.apiUpdate.funcion = funcion;
+    payload.puertohttp = this.toNum(payload.puertohttp, 80);
+    payload.puertohttps = this.toNum(payload.puertohttps, 443);
+
+    const targetFuncion = payload.funcion || funcion || this.rutaURL;
+    const targetEntorno = payload.entorno || entorno || "desarrollo";
+    this.apiUpdate.entorno = targetEntorno;
+    this.apiUpdate.funcion = targetFuncion;
+
     let jsonG = {
       coleccion: "apicore",
       relacional: false,
       tipo: "INSERTAR",
-      entorno: entorno,
-      valores: this.xAPIDB,
+      entorno: targetEntorno,
+      valores: payload,
     };
     let sApi = "crud";
-    this.xAPI = {};
-    // console.log(jsonG)
-    // console.log(this.xAPIDB)
-    await this.apiService.Guardar(jsonG, sApi).subscribe(
+    this.apiService.Guardar(jsonG, sApi).subscribe(
       (data) => {
         this.utilservice.AlertMini(
           "top-end",
           "success",
-          `Tu (API) ha sido actualizada a la versión ${this.xAPIDB.version}`,
+          `Tu (API) ha sido actualizada a la versión ${payload.version}`,
           3000,
         );
         this.router.navigate([
@@ -940,12 +1379,13 @@ export class RegisterApiComponent implements OnInit {
     this.isVerificandoFuncion = true;
     this.isFuncionDisponible = false;
 
-    this.xAPI = {} as IAPICore;
-    this.xAPI.funcion = environment.functions.CONSULTAR_EXISTENCIA_APICORE;
-    this.xAPI.parametros = nombre;
-    this.xAPI.valores = "";
+    const req: IAPICore = {
+      funcion: environment.functions.CONSULTAR_EXISTENCIA_APICORE,
+      parametros: nombre,
+      valores: "",
+    };
 
-    this.apiService.Ejecutar(this.xAPI).subscribe({
+    this.apiService.Ejecutar(req).subscribe({
       next: (data: any) => {
         this.isVerificandoFuncion = false;
         let lista: any[] = [];
@@ -1241,30 +1681,31 @@ export class RegisterApiComponent implements OnInit {
 
   selDataBase(valor: any): void {
     let driverObj: any;
-    if (typeof valor === 'object' && valor !== null) {
+    if (typeof valor === "object" && valor !== null) {
       driverObj = valor;
       this.driversID = valor.id;
     } else {
       this.driversID = valor;
-      driverObj = this.drivers?.find((d) => d.id === valor);
+      driverObj = Array.isArray(this.drivers) ? this.drivers.find((d) => d.id === valor) : null;
     }
 
-    if (!driverObj) {
+    if (!driverObj || driverObj._noCatalogado) {
       return;
     }
 
-    this.xAPI.parametros = driverObj.basedatos;
     this.dataModulo = [];
-    this.xAPI.funcion = "";
+    let fnSistema = "";
 
     switch (driverObj.driver) {
       case "mysql8":
       case "mariadb":
-        this.xAPI.funcion = "_SYS_MYSQL";
+      case "mysql":
+        fnSistema = "_SYS_MYSQL";
         break;
       case "postgres13":
       case "postgres96":
-        this.xAPI.funcion = "_SYS_POSTGRES";
+      case "postgres":
+        fnSistema = "_SYS_POSTGRES";
         break;
       case "mongodb":
       case "puenteurl":
@@ -1274,17 +1715,25 @@ export class RegisterApiComponent implements OnInit {
         break;
     }
 
-    if (this.xAPI.funcion != "") {
-      this.apiService.Ejecutar(this.xAPI).subscribe(
+    if (fnSistema !== "") {
+      const req: IAPICore = {
+        funcion: fnSistema,
+        parametros: driverObj.basedatos || "",
+        valores: {},
+      };
+      this.apiService.Ejecutar(req).subscribe(
         (data) => {
-          let i = 0;
-          this.dataModulo = data.Cuerpo.map((e) => {
-            i++;
-            return { id: e.tabla, name: e.tabla, definicion: e.definicion };
-          });
+          const rows = this.extraerListaRespuesta(data);
+          this.dataModulo = rows.map((e: any) => ({
+            id: e.tabla,
+            name: e.tabla,
+            definicion: e.definicion,
+          }));
+          this.cdr.detectChanges();
         },
         (error) => {
-          console.log(error);
+          console.warn("No se pudieron cargar tablas para driver", driverObj.id, error);
+          this.dataModulo = [];
         },
       );
     }
@@ -1398,25 +1847,29 @@ export class RegisterApiComponent implements OnInit {
   }
 
   async CargarListaAplicaciones() {
-    this.xAPI = {} as IAPICore;
-    this.xAPI.funcion = environment.functions.LISTAR_APLICACIONES;
-    this.xAPI.parametros = "";
-    this.apiService.Ejecutar(this.xAPI).subscribe({
+    const req: IAPICore = {
+      funcion: environment.functions.LISTAR_APLICACIONES,
+      parametros: "",
+      valores: {},
+    };
+    this.apiService.Ejecutar(req).subscribe({
       next: (data) => {
-        if (data && data.Cuerpo) {
-          this.ListaAplicaciones = data.Cuerpo.map((e: any) => {
-            const nombreApp = e.nombre || e.name || e.identificador || e.id || "";
-            const versionApp = e.VERSION || e.version || "";
-            e.nombre = nombreApp;
-            e.name = versionApp ? `${nombreApp} : ${versionApp}` : nombreApp;
-            return e;
+        const lista = this.extraerListaRespuesta(data);
+        if (lista.length > 0) {
+          this.ListaAplicaciones = lista.map((e: any) => {
+            const item = { ...e };
+            const nombreApp = item.nombre || item.name || item.identificador || item.id || "";
+            const versionApp = item.VERSION || item.version || "";
+            item.nombre = nombreApp;
+            item.name = versionApp ? `${nombreApp} : ${versionApp}` : nombreApp;
+            return item;
           });
           this.resolverAplicacion();
           this.cdr.detectChanges();
         }
       },
       error: (error) => {
-        console.log(error);
+        console.warn("Error al cargar lista de aplicaciones:", error);
       },
     });
   }

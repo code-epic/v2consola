@@ -54,6 +54,36 @@
       </div>
     </div>
 
+    <!-- Alerta de Diagnóstico si _SYS_R_ListarApisID falló o devolvió vacío -->
+    @if (apiLoadError) {
+      <div class="alert alert-warning mb-150 p-125" style="border-radius: 12px; border: 1px solid #f0d7a7; background: #fffbf2;">
+        <div class="d-flex align-items-start justify-content-between flex-wrap" style="gap: 0.75rem;">
+          <div class="d-flex align-items-start" style="gap: 0.65rem; flex: 1 1 320px;">
+            <span [data-feather]="'alert-triangle'" [size]="18" style="color: #b45309; flex-shrink: 0; margin-top: 2px;"></span>
+            <div>
+              <strong class="d-block" style="color: #92400e; font-size: 0.86rem;">No se pudo cargar el documento de esta API</strong>
+              <span style="color: #6b5531; font-size: 0.8rem;">{{ apiLoadError }}</span>
+            </div>
+          </div>
+          <div class="d-flex align-items-center flex-wrap" style="gap: 0.4rem;">
+            <button type="button" class="btn btn-sm btn-outline-warning" (click)="ConsultarAPI(rutaURL)">
+              <span [data-feather]="'refresh-cw'" [size]="12" class="mr-25"></span>
+              Reintentar
+            </button>
+            @if (rawApiResponseJson) {
+              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="mostrarRespuestaCruda = !mostrarRespuestaCruda">
+                <span [data-feather]="'code'" [size]="12" class="mr-25"></span>
+                {{ mostrarRespuestaCruda ? 'Ocultar respuesta' : 'Ver respuesta del servidor' }}
+              </button>
+            }
+          </div>
+        </div>
+        @if (mostrarRespuestaCruda && rawApiResponseJson) {
+          <pre class="mt-1 mb-0 p-1" style="background: #1e2230; color: #e6ebff; border-radius: 8px; font-size: 0.75rem; max-height: 220px; overflow: auto; white-space: pre-wrap;">{{ rawApiResponseJson }}</pre>
+        }
+      </div>
+    }
+
     <!-- Hero Banner con Vida, Espaciado Amplio, Icono Local BD y Autocomplete Lazy -->
     <div class="api-hero-card mb-2">
       <div class="api-hero-accent"></div>
@@ -176,7 +206,7 @@
 
           <div class="d-flex align-items-center flex-wrap gap-1">
             @if (xAPI.entorno != 'produccion') {
-              <a [routerLink]="['/tools/applications/update-api', xAPI.funcion, urlControl]"
+              <a [routerLink]="['/tools/applications/update-api', xAPI.funcion || rutaURL, urlControl]"
                 class="btn-hero-outline">
                 <span [data-feather]="'edit-3'" [size]="14" class="mr-50"></span>
                 Editar Configuración
@@ -454,7 +484,7 @@
                 <div class="vertical-btn-stack">
                   @if (xAPI.entorno == 'desarrollo') {
                     <button type="button" class="btn-control-lively btn-lively-violet"
-                      (click)="promover('calidad', xAPI.funcion, 'promover')">
+                      (click)="promover('calidad', xAPI.funcion || rutaURL, 'promover')">
                       <span class="btn-icon-box"><span [data-feather]="'chevrons-up'" [size]="16"></span></span>
                       <div class="btn-text-box">
                         <span class="btn-main-text">Promover a Calidad</span>
@@ -464,7 +494,7 @@
                   }
                   @if (xAPI.entorno == 'calidad') {
                     <button type="button" class="btn-control-lively btn-lively-emerald"
-                      (click)="promover('produccion', xAPI.funcion, 'instalar')">
+                      (click)="promover('produccion', xAPI.funcion || rutaURL, 'instalar')">
                       <span class="btn-icon-box"><span [data-feather]="'upload-cloud'" [size]="16"></span></span>
                       <div class="btn-text-box">
                         <span class="btn-main-text">Instalar en Producción</span>
@@ -474,7 +504,7 @@
                   }
                   @if (xAPI.entorno != 'desarrollo') {
                     <button type="button" class="btn-control-lively btn-lively-rose"
-                      (click)="promover('desarrollo', xAPI.funcion, 'reversar')">
+                      (click)="promover('desarrollo', xAPI.funcion || rutaURL, 'reversar')">
                       <span class="btn-icon-box"><span [data-feather]="'rotate-ccw'" [size]="16"></span></span>
                       <div class="btn-text-box">
                         <span class="btn-main-text">Reversar a Desarrollo</span>
@@ -512,7 +542,7 @@
                   </button>
 
                   @if (xAPI.entorno != 'produccion') {
-                    <a [routerLink]="['/tools/applications/update-api', xAPI.funcion, urlControl]"
+                    <a [routerLink]="['/tools/applications/update-api', xAPI.funcion || rutaURL, urlControl]"
                       class="btn-control-lively btn-lively-amber">
                       <span class="btn-icon-box"><span [data-feather]="'edit'" [size]="16"></span></span>
                       <div class="btn-text-box">

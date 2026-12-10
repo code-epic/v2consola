@@ -1,6 +1,6 @@
 import { Component, OnInit, signal } from '@angular/core';
 
-import { HttpClient, HttpClientModule } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { CoreCommonModule } from '@core/common.module';
 import { marked } from 'marked'; // Popular librería para parsear Markdown
@@ -18,7 +18,7 @@ interface VersionIndex {
     templateUrl: './upgrade.component.html',
     styleUrls: ['./upgrade.component.scss'],
     standalone: true,
-    imports: [HttpClientModule, CoreCommonModule]
+    imports: [CoreCommonModule]
 })
 export class UpgradeComponent implements OnInit {
 

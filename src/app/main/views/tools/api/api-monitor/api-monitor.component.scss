@@ -869,6 +869,46 @@ $sky-ink: #0369a1;
       }
     }
   }
+
+  .monitor-pagination-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 0.75rem 1.15rem;
+    background: #fcfbfe;
+    border-top: 1px solid #eeeaf7;
+
+    .pagination-summary {
+      font-size: 0.76rem;
+      color: #64748b;
+
+      strong {
+        color: #334155;
+      }
+    }
+
+    .monitor-ngb-pagination .pagination {
+      margin-bottom: 0;
+      gap: 3px;
+
+      .page-link {
+        border-radius: 7px;
+        border-color: #e2e8f0;
+        color: #475569;
+        font-size: 0.76rem;
+        font-weight: 600;
+        padding: 0.28rem 0.6rem;
+      }
+
+      .page-item.active .page-link {
+        background: $lavender-accent;
+        border-color: $lavender-accent;
+        color: #ffffff;
+      }
+    }
+  }
 }
 
 .spin-soft {

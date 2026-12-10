@@ -489,7 +489,7 @@
                 }
 
                 @if (isAppClonada(row)) {
-                  <button *sandraPriv="'pull'; route: 'applications/list'" type="button"
+                  <button *sandraPriv="'actualizar'; route: 'applications/list'" type="button"
                     class="git-icon-btn"
                     (click)="Pull(row)"
                     [disabled]="gitOp.active && (gitOp.phase === 'connecting' || gitOp.phase === 'running')"
@@ -499,7 +499,7 @@
                   </button>
 
                   @if (hasMultipleBranches(row)) {
-                    <button *sandraPriv="'merge'; route: 'applications/list'" type="button"
+                    <button *sandraPriv="'fusionar'; route: 'applications/list'" type="button"
                       class="git-icon-btn"
                       (click)="Modal(ModalMerge, row)"
                       [disabled]="gitOp.active && (gitOp.phase === 'connecting' || gitOp.phase === 'running')"
