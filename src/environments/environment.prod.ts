@@ -9,7 +9,7 @@ export const environment = {
   API: "/v1/api/",
   ID: "sandra.app.consola",
   Hash: "52f4e6e1f62cb2b0942b18d9222c7df9.sse",
-  buildDateTime: "Wed Dec 09 2026 20:41:23 GMT-0400 (Venezuela Time)",
+  buildDateTime: "Sat Dec 12 2026 12:14:30 GMT-0400 (Venezuela Time)",
   version: "Broglie 1.0.1-1b419f3",
   fecha: "2025-04-12 05:08:00",
   BD: "code-epic",

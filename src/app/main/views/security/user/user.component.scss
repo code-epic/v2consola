@@ -1682,3 +1682,129 @@ $info-text: #00bcd4;
     }
   }
 }
+
+/* ===== Dominio del usuario ===== */
+.dom-hint {
+  padding: 0.55rem 0.85rem;
+  border-radius: 10px;
+  background: rgba(110, 95, 168, 0.08);
+  border: 1px dashed rgba(110, 95, 168, 0.32);
+  font-size: 0.82rem;
+  margin-bottom: 1rem;
+  .dom-warn { color: #ea5455; font-weight: 600; margin-left: 0.5rem; }
+}
+.dom-panel {
+  border: 1px solid rgba(110, 95, 168, 0.22);
+  border-radius: 12px;
+  padding: 1rem 1rem 0.5rem;
+  background: rgba(110, 95, 168, 0.04);
+  margin-bottom: 1rem;
+}
+.dom-empty {
+  text-align: center;
+  color: #b9b9c3;
+  font-size: 0.85rem;
+  padding: 0.75rem 0 1rem;
+}
+.dom-list { display: flex; flex-direction: column; gap: 0.5rem; padding-bottom: 0.75rem; }
+.dom-form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1.45fr) minmax(0, 1.8fr) 128px;
+  gap: 0.75rem;
+  align-items: end;
+  margin-bottom: 0.5rem;
+}
+.dom-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.3fr) minmax(0, 2.4fr) 32px;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid rgba(110, 95, 168, 0.18);
+  .dom-app-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+  }
+  .dom-app-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, rgba(110, 95, 168, 0.18), rgba(115, 103, 240, 0.1));
+    color: #6e5fa8;
+    border: 1px solid rgba(110, 95, 168, 0.24);
+    box-shadow: 0 2px 6px rgba(110, 95, 168, 0.12);
+    svg { width: 16px; height: 16px; }
+  }
+  .dom-app { display: flex; flex-direction: column; line-height: 1.25; overflow: hidden; min-width: 0; }
+  .dom-del-wrap { display: flex; justify-content: flex-end; }
+  .dom-del { padding: 0.42rem 0.75rem; }
+}
+.dom-acceso-val {
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  color: #4b465c;
+}
+.dark-layout .dom-item { background: #283046; }
+.dark-layout .dom-acceso-val { color: #d0d2d6; }
+@media (max-width: 991px) {
+  .dom-form-grid { grid-template-columns: 1fr 1fr; }
+  .dom-item { grid-template-columns: 1fr; }
+  .dom-item .dom-del-wrap { justify-content: flex-start; }
+}
+@media (max-width: 575px) {
+  .dom-form-grid { grid-template-columns: 1fr; }
+}
+
+.dom-opt { display: flex; align-items: center; gap: 0.6rem; padding: 0.1rem 0; }
+.dom-opt-ico {
+  width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(110, 95, 168, 0.12); color: #6e5fa8;
+  svg { width: 14px; height: 14px; }
+}
+.dom-opt-txt { display: flex; flex-direction: column; line-height: 1.2; small { color: #8a8aa0; font-size: 0.72rem; } }
+.dom-opt-off { opacity: 0.55; cursor: not-allowed; .dom-opt-ico { background: rgba(40, 199, 111, 0.15); color: #28c76f; } }
+.dom-check { display: flex; align-items: center; gap: 0.5rem; input { accent-color: #6e5fa8; pointer-events: none; } }
+.dom-item .input-group-pastel { flex-wrap: nowrap; }
+
+/* Selector múltiple compacto: una sola fila, chip + contador "+N" */
+.dom-multi, .dom-item .input-group-pastel { min-width: 0; }
+.dom-multi .ng-select-container { flex-wrap: nowrap; overflow: hidden; }
+.dom-multi .ng-value-container { flex-wrap: nowrap !important; overflow: hidden; min-width: 0; }
+.dom-multi .ng-value-container .ng-input { position: static; padding: 0; }
+.dom-chip {
+  max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  background: rgba(110, 95, 168, 0.14) !important; color: #5f4f9c !important;
+  border-radius: 20px !important; font-size: 0.74rem; font-weight: 600;
+  display: inline-flex; align-items: center; margin-right: 4px;
+  .ng-value-label { overflow: hidden; text-overflow: ellipsis; }
+}
+.dom-more {
+  background: #6e5fa8 !important; color: #fff !important; border-radius: 20px !important;
+  font-size: 0.72rem; font-weight: 700; flex-shrink: 0; padding: 0 0.5rem;
+}
+.dom-app strong, .dom-app small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.dom-opt-chk { accent-color: #6e5fa8; pointer-events: none; flex-shrink: 0; }
+
+/* Botón quitar: círculo rojo mate con X */
+.dom-del-btn {
+  width: 30px; height: 30px; border-radius: 50%; border: none; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #b94a48; color: #fff; font-size: 1.15rem; font-weight: 700; line-height: 1;
+  cursor: pointer; transition: background 0.15s ease, transform 0.15s ease;
+  &:hover { background: #a03d3b; transform: scale(1.08); }
+  &:active { transform: scale(0.96); }
+}
+.dom-opt-all .dom-opt-ico { background: rgba(110, 95, 168, 0.9); color: #fff; }
+.dom-opt-all strong { letter-spacing: 0.02em; }

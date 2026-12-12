@@ -1221,3 +1221,6 @@
   background: #faf9fe;
   border-top: 1px solid #ece7f8;
 }
+
+/* Dropdowns con appendTo="body" deben quedar por encima de los modales */
+body > .ng-dropdown-panel { z-index: 2000 !important; }

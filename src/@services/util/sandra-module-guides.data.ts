@@ -356,6 +356,28 @@ export const SANDRA_MODULE_GUIDES: Record<string, SandraModuleGuide> = {
         ],
         actionTip: 'Para consultores o accesos temporales establece siempre una fecha de vigencia acotada.',
       },
+      {
+        id: 'dominio',
+        shortTitle: 'Dominio y Alcance del Token',
+        icon: 'globe',
+        badge: 'DOMINIO',
+        title: 'El Dominio limita el token a un conjunto de aplicaciones y contextos',
+        summary:
+          'El Dominio define a qué aplicaciones puede llegar el token del usuario, con qué alcance (lectura, escritura o delegado) y en qué contexto. Todo lo que quede fuera (menús, APIs, logs, bitácoras, sensores) se oculta o se rechaza.',
+        fields: [
+          { name: 'Modo', meaning: 'SIN DOMINIO (null: token sin restricción de dominio) o DOMINIO EXTENDIDO (token limitado a las aplicaciones listadas; se guarda como FEDERADO). Funciona con cualquier tipo de acceso.', example: 'DOMINIO EXTENDIDO' },
+          { name: 'Aplicación (id)', meaning: 'Sistema autorizado, tomado del catálogo de aplicaciones. El token solo ve menús y contenido de estas aplicaciones.', example: 'sandra.app.ibs' },
+          { name: 'Alcance (acceso)', meaning: 'SOLO_LECTURA consulta; LECTURA_ESCRITURA consulta y crea/modifica; DELEGADO actúa en nombre de otro dentro del contexto.', example: 'LECTURA_ESCRITURA' },
+          { name: 'Contexto', meaning: 'Etiquetas que acotan el uso dentro de la aplicación. Puede marcar varios (se guardan separados por coma) o crear uno propio.', example: 'AUDITORIA, GESTION_API, BITACORA' },
+        ],
+        points: [
+          { label: 'APIs acotadas', desc: 'Solo puede ver y crear las APIs asociadas a las aplicaciones de su dominio; las demás no aparecen ni responden.', tone: 'violet' },
+          { label: 'Logs, bitácoras y sensores', desc: 'La consulta de trazas, bitácoras y sensores se filtra a las aplicaciones y contexto autorizados (p. ej. AUDITORIA solo lee, no edita).', tone: 'green' },
+          { label: 'Menús y contenido', desc: 'Los menús del Perfil se intersectan con el dominio: un menú de una aplicación fuera del dominio no se muestra.', tone: 'info' },
+          { label: 'Sin dominio = null', desc: 'Si no se define dominio se guarda null (campo omitido) y el token no se restringe por este mecanismo.', tone: 'orange' },
+        ],
+        actionTip: 'Aplica mínimo privilegio: empieza con SOLO_LECTURA y eleva a LECTURA_ESCRITURA solo donde sea necesario. DOMINIO EXTENDIDO exige al menos una aplicación.',
+      },
     ],
   },
 

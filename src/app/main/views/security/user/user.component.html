@@ -443,6 +443,176 @@
               </div>
             }
 
+            <!-- Dominio del usuario: limita el alcance del token -->
+            <div class="ue-section-heading mt-1">
+              <span class="sec-num sec-mint">D</span>
+              <div class="d-flex align-items-center" style="gap:.5rem">
+                <div>
+                  <h5 class="sec-title mb-0">Dominio y Alcance del Token</h5>
+                  <small class="text-muted">Limita el token a un conjunto de aplicaciones, con su nivel de acceso y contexto</small>
+                </div>
+                <app-help-dot module="users-security" topic="dominio" tooltip="Guía interactiva: qué es el Dominio y cómo limita el token"></app-help-dot>
+              </div>
+            </div>
+
+            <div class="row mt-1">
+              <div class="form-group col-md-4">
+                <label class="form-label mb-50" for="dominioModo">Modo de dominio</label>
+                <div class="input-group input-group-pastel">
+                  <div class="input-group-prepend"><span class="input-group-text"><span [data-feather]="dominioModoInfo.icon"></span></span></div>
+                  <ng-select id="dominioModo" [items]="dominioModos" [formControl]="dominioModoCtrl" bindValue="id"
+                    bindLabel="name" [clearable]="false" [searchable]="false" (change)="onDominioModoChange()"
+                    appendTo="body" class="flex-grow-1"></ng-select>
+                </div>
+              </div>
+              <div class="col-md-8 d-flex align-items-end">
+                <div class="dom-hint w-100">
+                  <strong>{{ dominioModoInfo.name }}:</strong> {{ dominioModoInfo.desc }}
+                  @if (dominioActivo && !dominioValido) {
+                    <span class="dom-warn">Agregue al menos una aplicación autorizada.</span>
+                  }
+                </div>
+              </div>
+            </div>
+
+            @if (dominioActivo) {
+              <div class="dom-panel">
+                <div class="dom-form-grid">
+                  <div class="form-group mb-md-0">
+                    <label class="form-label mb-50">Aplicación</label>
+                    <div class="input-group input-group-pastel">
+                      <div class="input-group-prepend"><span class="input-group-text"><span [data-feather]="'box'"></span></span></div>
+                      <ng-select [items]="dominioAppsOpciones" [formControl]="dominioAppCtrl" bindValue="id"
+                        bindLabel="nombre" placeholder="Seleccione aplicación" appendTo="body" class="flex-grow-1 dom-app-select"
+                        notFoundText="Sin aplicaciones disponibles">
+                        <ng-template ng-option-tmp let-item="item">
+                          <div class="dom-opt" [class.dom-opt-all]="item.todas">
+                            <span class="dom-opt-ico"><span [data-feather]="item.todas ? 'grid' : item.yaAgregada ? 'check-circle' : 'box'"></span></span>
+                            <div class="dom-opt-txt">
+                              <strong>{{ item.nombre || item.id }}</strong>
+                              <small>{{ item.id }}@if (item.yaAgregada) { · en dominio, se actualizará }</small>
+                            </div>
+                          </div>
+                        </ng-template>
+                      </ng-select>
+                    </div>
+                  </div>
+                  <div class="form-group mb-md-0">
+                    <label class="form-label mb-50">Alcance (acceso)</label>
+                    <div class="input-group input-group-pastel">
+                      <div class="input-group-prepend"><span class="input-group-text"><span [data-feather]="'shield'"></span></span></div>
+                      <ng-select [items]="dominioAccesos" [formControl]="dominioAccesoCtrl" bindValue="id"
+                        bindLabel="name" [clearable]="false" [searchable]="false" appendTo="body" class="flex-grow-1 dom-acceso-select">
+                        <ng-template ng-label-tmp let-item="item">
+                          <span class="dom-acceso-val">{{ item.name }}</span>
+                        </ng-template>
+                        <ng-template ng-option-tmp let-item="item">
+                          <div class="dom-opt">
+                            <span class="dom-opt-ico"><span [data-feather]="item.icon"></span></span>
+                            <div class="dom-opt-txt"><strong class="text-uppercase">{{ item.name }}</strong><small>{{ item.desc }}</small></div>
+                          </div>
+                        </ng-template>
+                      </ng-select>
+                    </div>
+                  </div>
+                  <div class="form-group mb-md-0">
+                    <label class="form-label mb-50">Contexto (múltiple)</label>
+                    <div class="input-group input-group-pastel">
+                      <div class="input-group-prepend"><span class="input-group-text"><span [data-feather]="'layers'"></span></span></div>
+                      <ng-select [items]="dominioContextos" [formControl]="dominioContextoCtrl" bindValue="id"
+                        bindLabel="name" [multiple]="true" [closeOnSelect]="false" [hideSelected]="false"
+                        [addTag]="crearContexto" addTagText="Crear contexto" placeholder="Seleccionar contextos"
+                        appendTo="body" class="flex-grow-1 dom-multi">
+                        <ng-template ng-multi-label-tmp let-items="items" let-clear="clear">
+                          @for (item of items | slice: 0:1; track item) {
+                            <div class="ng-value dom-chip">
+                              <span class="ng-value-label">{{ item.name }}</span>
+                              <span class="ng-value-icon right" (click)="clear(item)" aria-hidden="true">×</span>
+                            </div>
+                          }
+                          @if (items.length > 1) {
+                            <div class="ng-value ng-value-more dom-more">
+                              <span class="ng-value-label">+{{ items.length - 1 }}</span>
+                            </div>
+                          }
+                        </ng-template>
+                        <ng-template ng-option-tmp let-item="item" let-item$="item$">
+                          <div class="dom-check"><input type="checkbox" [checked]="item$.selected" tabindex="-1" /><span>{{ item.name }}</span></div>
+                        </ng-template>
+                      </ng-select>
+                    </div>
+                  </div>
+                  <div class="form-group mb-md-0 d-flex align-items-end">
+                    <button type="button" class="btn-ue btn-ue-primary w-100 dom-add-btn" (mousedown)="$event.preventDefault(); agregarSistemaDominio()" (keydown.enter)="agregarSistemaDominio()">
+                      <i class="fa fa-plus"></i><span>Agregar</span>
+                    </button>
+                  </div>
+                </div>
+
+                @if (dominioSistemas.length === 0) {
+                  <div class="dom-empty">Sin aplicaciones autorizadas todavía.</div>
+                } @else {
+                  <div class="dom-list mt-1">
+                    @for (s of dominioSistemas; track s.id; let i = $index) {
+                      <div class="dom-item">
+                        <div class="dom-app-wrap">
+                          <span class="dom-app-ico"><span [data-feather]="'box'"></span></span>
+                          <div class="dom-app">
+                            <strong>{{ s.id }}</strong>
+                            <small class="text-muted">{{ nombreAplicacion(s.id) || 'Aplicación no registrada' }}</small>
+                          </div>
+                        </div>
+                        <div class="input-group input-group-pastel">
+                          <div class="input-group-prepend"><span class="input-group-text"><span [data-feather]="'shield'"></span></span></div>
+                          <ng-select class="dom-sel dom-acceso-select flex-grow-1" [items]="dominioAccesos" [ngModel]="s.acceso" bindValue="id"
+                            bindLabel="name" [clearable]="false" [searchable]="false" appendTo="body"
+                            (change)="cambiarAccesoDominio(i, $event?.id)">
+                            <ng-template ng-label-tmp let-item="item">
+                              <span class="dom-acceso-val">{{ item.name }}</span>
+                            </ng-template>
+                            <ng-template ng-option-tmp let-item="item">
+                              <div class="dom-opt">
+                                <span class="dom-opt-ico"><span [data-feather]="item.icon"></span></span>
+                                <div class="dom-opt-txt"><strong class="text-uppercase">{{ item.name }}</strong><small>{{ item.desc }}</small></div>
+                              </div>
+                            </ng-template>
+                          </ng-select>
+                        </div>
+                        <div class="input-group input-group-pastel">
+                          <div class="input-group-prepend"><span class="input-group-text"><span [data-feather]="'layers'"></span></span></div>
+                          <ng-select class="dom-sel dom-multi flex-grow-1" [items]="dominioContextos" [ngModel]="contextosSel(s.contexto)" bindValue="id"
+                            bindLabel="name" [multiple]="true" [closeOnSelect]="false" [addTag]="crearContexto"
+                            addTagText="Crear contexto" placeholder="Sin contexto" appendTo="body"
+                            (change)="cambiarContextoDominio(i, $event)">
+                            <ng-template ng-multi-label-tmp let-items="items" let-clear="clear">
+                              @for (item of items | slice: 0:2; track item) {
+                                <div class="ng-value dom-chip">
+                                  <span class="ng-value-label">{{ item.name }}</span>
+                                  <span class="ng-value-icon right" (click)="clear(item)" aria-hidden="true">×</span>
+                                </div>
+                              }
+                              @if (items.length > 2) {
+                                <div class="ng-value ng-value-more dom-more">
+                                  <span class="ng-value-label">+{{ items.length - 2 }}</span>
+                                </div>
+                              }
+                            </ng-template>
+                            <ng-template ng-option-tmp let-item="item" let-item$="item$">
+                              <div class="dom-check"><input type="checkbox" [checked]="item$.selected" tabindex="-1" /><span>{{ item.name }}</span></div>
+                            </ng-template>
+                          </ng-select>
+                        </div>
+                        <div class="dom-del-wrap">
+                          <button type="button" class="dom-del-btn" (click)="quitarSistemaDominio(i)"
+                            title="Quitar del dominio" aria-label="Quitar aplicación">&times;</button>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+
             <hr class="ue-divider">
               @if (!usuarioSave) {
                 <div class="ue-actions-footer">

@@ -631,11 +631,19 @@ export class ForensicExplorerComponent implements OnInit {
     });
   }
 
+  private presetsCache = new Map<string, ForensicPreset[]>();
+
+  // Referencia estable por categoría: un getter con filter() devolvía un array nuevo
+  // en cada ciclo y ng-select perdía la selección dentro del modal.
   get presetsParaArchivoActual(): ForensicPreset[] {
-    if (!this.selectedFile) return [];
-    return this.forensicPresets.filter(
-      (p) => p.categoria === this.selectedFile?.categoria,
-    );
+    const cat = this.selectedFile?.categoria;
+    if (!cat) return [];
+    let lista = this.presetsCache.get(cat);
+    if (!lista) {
+      lista = this.forensicPresets.filter((p) => p.categoria === cat);
+      this.presetsCache.set(cat, lista);
+    }
+    return lista;
   }
 
   aplicarPreset(presetId: string | null): void {

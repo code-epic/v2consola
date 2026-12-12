@@ -71,6 +71,17 @@ export interface Firmadigital {
   sesion: string;
 }
 
+export interface SistemaAutorizado {
+  id: string;
+  acceso: string;
+  contexto?: string;
+}
+
+export interface DominioUsuario {
+  modo: string;
+  sistemas_autorizados: SistemaAutorizado[];
+}
+
 export interface Usuario {
   cedula: string;
   nombre: string;
@@ -91,6 +102,8 @@ export interface Usuario {
   Aplicacion: SAplicacion[];
   firmadigital: Firmadigital;
   multiplesesion: boolean;
+  /** Dominio federado. null/undefined = sin dominio. */
+  Dominio?: DominioUsuario | null;
 }
 
 interface AplicacionAgrupada {
@@ -106,6 +119,7 @@ interface AplicacionAgrupada {
 
 export class UserService implements Usuario {
   multiplesesion: boolean = false;
+  Dominio?: DominioUsuario | null = null;
   cedula = '';
   nombre = '';
   descripcion = '';
@@ -164,6 +178,7 @@ export class UserService implements Usuario {
       sesion: ''
     };
     this.multiplesesion = false;
+    this.Dominio = null;
   }
 
   limpiarObjeto(): void {

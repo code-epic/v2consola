@@ -35,6 +35,8 @@ import {
   SMenu,
   SPrivilegios,
   SRol,
+  SistemaAutorizado,
+  DominioUsuario,
   UserService,
   Usuario,
 } from "@services/seguridad/user.service";
@@ -115,6 +117,7 @@ export class UserComponent implements OnInit, OnDestroy {
     firmadigital: undefined,
     endpoint: "",
     multiplesesion: false,
+    Dominio: null,
   };
 
   public iUser: IUser = {
@@ -149,6 +152,268 @@ export class UserComponent implements OnInit, OnDestroy {
     { id: 2, name: "PROTOCOLO LIGERO DE ACCESO A DIRECTORIOS (LDAP)" },
     { id: 3, name: "ACTIVE DIRECTORY (AD)" },
   ];
+
+  // ===== Dominio federado del usuario =====
+  public dominioModos = [
+    {
+      id: "SIN_DOMINIO",
+      name: "SIN DOMINIO",
+      desc: "El token no se restringe por dominio: hereda los perfiles de sus aplicaciones.",
+      icon: "unlock",
+    },
+    {
+      id: "FEDERADO",
+      name: "DOMINIO EXTENDIDO",
+      desc: "Acceso acotado a las aplicaciones listadas, con alcance y contexto por aplicación.",
+      icon: "globe",
+    },
+  ];
+
+  public dominioAccesos = [
+    { id: "SOLO_LECTURA", name: "SOLO LECTURA", icon: "eye", desc: "Consulta menús, APIs, logs y sensores; no crea ni modifica." },
+    { id: "LECTURA_ESCRITURA", name: "LECTURA Y ESCRITURA", icon: "edit-3", desc: "Consulta y crea/modifica elementos de la aplicación." },
+    { id: "DELEGADO", name: "DELEGADO", icon: "share-2", desc: "Actúa en nombre de otro usuario o servicio, dentro del contexto." },
+  ];
+
+  public readonly CTX_TODOS = "__TODOS__";
+  public readonly APP_TODAS = "__TODAS__";
+
+  public dominioContextos: { id: string; name: string }[] = [
+    { id: "__TODOS__", name: "TODOS LOS CONTEXTOS" },
+    { id: "MONITOREO_SOCKETS", name: "MONITOREO_SOCKETS" },
+    { id: "AUDITORIA", name: "AUDITORIA" },
+    { id: "CONSULTA_DIRECTA", name: "CONSULTA_DIRECTA" },
+    { id: "GESTION_API", name: "GESTION_API" },
+    { id: "BITACORAS", name: "BITACORAS" },
+    { id: "SENSORES", name: "SENSORES" },
+    { id: "GESTION_FUNCIONES", name: "GESTION_FUNCIONES" },
+  ];
+
+  public dominioModoCtrl = new FormControl<string>("SIN_DOMINIO");
+  public dominioAppCtrl = new FormControl<string | null>(null);
+  public dominioAccesoCtrl = new FormControl<string>("SOLO_LECTURA");
+  public dominioContextoCtrl = new FormControl<string[]>([]);
+  public dominioSistemas: SistemaAutorizado[] = [];
+
+  get dominioActivo(): boolean {
+    return (this.dominioModoCtrl.value || "SIN_DOMINIO") !== "SIN_DOMINIO";
+  }
+
+  get dominioModoInfo() {
+    return (
+      this.dominioModos.find((m) => m.id === this.dominioModoCtrl.value) ||
+      this.dominioModos[0]
+    );
+  }
+
+  /** Todas las aplicaciones; se pueden volver a elegir para actualizar alcance y sumar contextos. */
+  // Array estable (no getter): ng-select pierde los clics si los items cambian en cada ciclo.
+  public dominioAppsOpciones: any[] = [];
+
+  /** Independiente del paso 2 (xaplicacionCtrl): solo lee lstAplicacion. */
+  refrescarAppsDominio(): void {
+    const usados = new Set(this.dominioSistemas.map((s) => s.id));
+    this.dominioAppsOpciones = [
+      { id: this.APP_TODAS, nombre: "TODAS LAS APLICACIONES", todas: true },
+      ...(this.lstAplicacion || []).map((a) => ({
+        id: a.id,
+        nombre: a.nombre,
+        yaAgregada: usados.has(a.id),
+      })),
+    ];
+  }
+
+  /** addTag de ng-select: crea un contexto normalizado y lo registra en la lista. */
+  crearContexto = (term: string) => {
+    const id = this.normalizarContexto(term);
+    if (id && !this.dominioContextos.some((c) => c.id === id)) {
+      this.dominioContextos = [...this.dominioContextos, { id, name: id }];
+    }
+    return { id, name: id };
+  };
+
+  private ctxCache = new Map<string, string[]>();
+
+  /** Referencia estable por texto: evita que [ngModel] reciba un array nuevo en cada ciclo (NG0103). */
+  contextosSel(v: string | null | undefined): string[] {
+    const key = v || "";
+    let arr = this.ctxCache.get(key);
+    if (!arr) {
+      arr = this.splitContextos(key);
+      this.ctxCache.set(key, arr);
+    }
+    return arr;
+  }
+
+  splitContextos(v: string | null | undefined): string[] {
+    return (v || "")
+      .split(",")
+      .map((x) => this.normalizarContexto(x))
+      .filter(Boolean);
+  }
+
+  private joinContextos(v: any): string {
+    let arr: any[] = Array.isArray(v) ? v : v ? [v] : [];
+    if (arr.some((x) => this.normalizarContexto(x) === this.CTX_TODOS)) {
+      arr = this.dominioContextos
+        .filter((c) => c.id !== this.CTX_TODOS)
+        .map((c) => c.id);
+    }
+    return Array.from(
+      new Set(arr.map((x) => this.normalizarContexto(x)).filter(Boolean)),
+    ).join(", ");
+  }
+
+  get dominioValido(): boolean {
+    if (!this.dominioActivo) return true;
+    return this.dominioSistemas.length > 0;
+  }
+
+  nombreAplicacion(id: string): string {
+    return this.getAplication(id)?.nombre || "";
+  }
+
+  accesoInfo(id: string) {
+    return this.dominioAccesos.find((a) => a.id === id);
+  }
+
+  onDominioModoChange(): void {
+    this.hasUnsavedChanges = true;
+    if (!this.dominioActivo) {
+      this.dominioSistemas = [];
+    }
+    this.refrescarAppsDominio();
+  }
+
+  agregarSistemaDominio(): void {
+    const id0 = (this.dominioAppCtrl.value || "").toString().trim();
+    const ids = id0 === this.APP_TODAS
+      ? (this.lstAplicacion || []).map((a) => a.id).filter(Boolean)
+      : id0
+        ? [id0]
+        : [];
+    if (ids.length === 0) {
+      this.utilservice.AlertMini("top-end", "error", "Seleccione una aplicación", 3000);
+      return;
+    }
+    const acceso = this.dominioAccesoCtrl.value || "SOLO_LECTURA";
+    const nuevos = this.splitContextos(
+      this.joinContextos(this.dominioContextoCtrl.value),
+    );
+    let lista = [...this.dominioSistemas];
+    let actualizadas = 0;
+    for (const id of ids) {
+      const idx = lista.findIndex((s) => s.id === id);
+      if (idx >= 0) {
+        // Ya existe: se actualiza el alcance y se suman los contextos.
+        const { contexto, ...resto } = lista[idx];
+        const unidos = this.joinContextos([
+          ...this.splitContextos(contexto),
+          ...nuevos,
+        ]);
+        lista[idx] = { ...resto, acceso, ...(unidos ? { contexto: unidos } : {}) };
+        actualizadas++;
+      } else {
+        lista.push({
+          id,
+          acceso,
+          ...(nuevos.length ? { contexto: nuevos.join(", ") } : {}),
+        });
+      }
+    }
+    this.dominioSistemas = lista;
+    this.hasUnsavedChanges = true;
+    this.dominioAppCtrl.setValue(null);
+    this.dominioContextoCtrl.setValue([]);
+    this.refrescarAppsDominio();
+    if (actualizadas > 0) {
+      this.utilservice.AlertMini("top-end", "success", `${ids.length - actualizadas} agregada(s), ${actualizadas} actualizada(s)`, 2500);
+    }
+  }
+
+  quitarSistemaDominio(i: number): void {
+    const item = this.dominioSistemas[i];
+    if (!item) return;
+    Swal.fire({
+      title: "¿Está seguro?",
+      html: `Se quitará <b>${item.id}</b> del dominio del usuario.`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#b94a48",
+      cancelButtonColor: "#82868b",
+      confirmButtonText: "Sí, quitar",
+      cancelButtonText: "Cancelar",
+    }).then((r) => {
+      if (!r.isConfirmed) return;
+      this.dominioSistemas = this.dominioSistemas.filter((x) => x.id !== item.id);
+      this.hasUnsavedChanges = true;
+      this.refrescarAppsDominio();
+      this.cdr.detectChanges();
+    });
+  }
+
+  cambiarAccesoDominio(i: number, acceso: string): void {
+    this.dominioSistemas = this.dominioSistemas.map((s, idx) =>
+      idx === i ? { ...s, acceso } : s,
+    );
+    this.hasUnsavedChanges = true;
+  }
+
+  cambiarContextoDominio(i: number, valor: any): void {
+    const ctx = this.joinContextos(valor);
+    this.dominioSistemas = this.dominioSistemas.map((s, idx) => {
+      if (idx !== i) return s;
+      const { contexto, ...resto } = s;
+      return ctx ? { ...resto, contexto: ctx } : resto;
+    });
+    this.hasUnsavedChanges = true;
+  }
+
+  private normalizarContexto(v: any): string {
+    const raw = typeof v === "object" && v !== null ? v.id || v.name : v;
+    return (raw || "")
+      .toString()
+      .trim()
+      .toUpperCase()
+      .replace(/\s+/g, "_");
+  }
+
+  /** Equivale a Normalizar() del backend: null si no hay modo ni sistemas. */
+  construirDominio(): DominioUsuario | null {
+    const modo = (this.dominioModoCtrl.value || "SIN_DOMINIO") as string;
+    if (modo === "SIN_DOMINIO") return null;
+    const vistos = new Set<string>();
+    const sistemas: SistemaAutorizado[] = [];
+    for (const s of this.dominioSistemas) {
+      const id = (s.id || "").trim();
+      if (!id || vistos.has(id)) continue;
+      vistos.add(id);
+      const item: SistemaAutorizado = {
+        id,
+        acceso: (s.acceso || "SOLO_LECTURA").trim().toUpperCase(),
+      };
+      const ctx = this.joinContextos((s.contexto || "").split(","));
+      if (ctx) item.contexto = ctx;
+      sistemas.push(item);
+    }
+    return { modo: modo.toUpperCase(), sistemas_autorizados: sistemas };
+  }
+
+  cargarDominio(d: DominioUsuario | null | undefined): void {
+    const modo = (d?.modo || "").toString().trim().toUpperCase();
+    this.dominioSistemas = (d?.sistemas_autorizados || []).map((s) => ({
+      id: s.id,
+      acceso: (s.acceso || "SOLO_LECTURA").toUpperCase(),
+      ...(s.contexto ? { contexto: s.contexto.toUpperCase() } : {}),
+    }));
+    this.dominioSistemas.forEach((s) =>
+      this.splitContextos(s.contexto).forEach((c) => this.crearContexto(c)),
+    );
+    this.refrescarAppsDominio();
+    this.dominioModoCtrl.setValue(
+      d && (modo || this.dominioSistemas.length) ? "FEDERADO" : "SIN_DOMINIO",
+    );
+  }
 
   public lstmultiplesesion = [
     { id: false, name: "NO" },
@@ -731,6 +996,8 @@ export class UserComponent implements OnInit, OnDestroy {
       this.ntraza = 1;
     }
 
+    this.cargarDominio(usuario.Dominio);
+
     // No se mapea la clave para evitar mostrar el hash. Se debe ingresar una nueva si se desea cambiar.
     this.iUser.clave = "";
     // this.dataUsers = usuario.Aplicacion;
@@ -943,6 +1210,7 @@ export class UserComponent implements OnInit, OnDestroy {
           return e;
         });
         this.actualizarAppsParaReglas();
+        this.refrescarAppsDominio();
         this.precargarReglasEnMemoria();
 
         let usuario: any = window.sessionStorage.getItem("validator");
@@ -1112,6 +1380,8 @@ export class UserComponent implements OnInit, OnDestroy {
       this.multiplesesion.id != undefined
         ? this.multiplesesion.id
         : this.multiplesesion;
+
+    this.usuario.Dominio = this.construirDominio();
 
     let usuario = window.sessionStorage.getItem("validator");
 
@@ -1449,6 +1719,7 @@ export class UserComponent implements OnInit, OnDestroy {
     };
     this.xoficina = [{ id: "TODAS", name: "TODAS" }];
     this.xregional = "TODAS";
+    this.cargarDominio(null);
     this.descripcion = "";
     this.dataUsers = [];
     this.lstUsersApp = [];
@@ -1660,6 +1931,7 @@ export class UserComponent implements OnInit, OnDestroy {
   }
 
   validateUserForm(): boolean {
+    if (!this.dominioValido) return false;
     if (
       this.iUserLoginCtrl.value == "" ||
       this.iUserLoginCtrl.value == undefined

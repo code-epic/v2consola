@@ -53,11 +53,11 @@
           <span>{{ isReloading ? 'Recargando...' : 'Recargar en Caliente' }}</span>
         </button>
 
-        <button *sandraPriv="'editar_ini'; route: 'security/rules'; defaultAllow: true"
+        <button *sandraPriv="'configuracion_ini'; route: 'security/rules'; defaultAllow: true"
           type="button"
           class="btn-ini btn-ini-primary"
           (click)="abrirModalNuevaClave(true)"
-          ngbTooltip="Crear nueva clave o sección personalizada en sandra.ini"
+          ngbTooltip="Agregar nueva clave (endpoint, globals, hosts, federation_nodes…) en sandra.ini"
           container="body">
           <span [data-feather]="'plus'" [size]="13"></span>
           <span>Nueva Clave</span>
@@ -163,7 +163,7 @@
               <input type="text" [(ngModel)]="searchKey" placeholder="Filtrar claves..." />
             </div>
 
-            <button *sandraPriv="'editar_ini'; route: 'security/rules'; defaultAllow: true" type="button" class="btn-ini btn-ini-soft btn-sm" (click)="abrirModalNuevaClave(false)">
+            <button *sandraPriv="'configuracion_ini'; route: 'security/rules'; defaultAllow: true" type="button" class="btn-ini btn-ini-soft btn-sm" (click)="abrirModalNuevaClave(false)">
               <span [data-feather]="'plus'" [size]="13"></span>
               <span>Clave</span>
             </button>
@@ -172,7 +172,7 @@
               <button type="button" class="btn-ini btn-ini-soft btn-sm" (click)="descartarCambiosLote()">
                 Descartar
               </button>
-              <button *sandraPriv="'editar_ini'; route: 'security/rules'; defaultAllow: true"
+              <button *sandraPriv="'configuracion_ini'; route: 'security/rules'; defaultAllow: true"
                 type="button"
                 class="btn-ini btn-ini-primary btn-sm"
                 (click)="guardarCambiosLote()"
@@ -226,22 +226,13 @@
               </div>
 
               <div class="key-actions-col">
-                <button
+                <button *sandraPriv="'configuracion_ini'; route: 'security/rules'; defaultAllow: true"
                   type="button"
                   class="btn-key-ico"
                   (click)="abrirModalEditarClave(k)"
                   ngbTooltip="Editar clave y comentario"
                   container="body">
                   <span [data-feather]="'edit-3'" [size]="13"></span>
-                </button>
-                <button
-                  type="button"
-                  class="btn-key-ico btn-del"
-                  [disabled]="isProtectedSection(activeSection.seccion)"
-                  (click)="eliminarClave(k)"
-                  [ngbTooltip]="isProtectedSection(activeSection.seccion) ? 'Sección crítica protegida (no eliminable)' : 'Eliminar clave'"
-                  container="body">
-                  <span [data-feather]="'trash-2'" [size]="13"></span>
                 </button>
               </div>
             </div>
@@ -291,7 +282,16 @@
               class="ini-input font-monospace"
               [(ngModel)]="modalSeccion"
               [readonly]="modalIsEdit"
-              placeholder="Ej: globals, log, mi_seccion" />
+              list="ini-sections-sugeridas"
+              placeholder="Ej: endpoint, globals, hosts" />
+            <datalist id="ini-sections-sugeridas">
+              <option value="endpoint"></option>
+              <option value="globals"></option>
+              <option value="hosts"></option>
+              @for (s of secciones; track s.seccion) {
+                <option [value]="s.seccion"></option>
+              }
+            </datalist>
           </div>
           <div class="ini-field">
             <label>Clave <span>*</span></label>
@@ -300,7 +300,11 @@
               class="ini-input font-monospace"
               [(ngModel)]="modalClave"
               [readonly]="modalIsEdit"
-              placeholder="Ej: ibs_log_enabled" />
+              list="ini-claves-sugeridas"
+              placeholder="Ej: federation_nodes" />
+            <datalist id="ini-claves-sugeridas">
+              <option value="federation_nodes"></option>
+            </datalist>
           </div>
         </div>
 

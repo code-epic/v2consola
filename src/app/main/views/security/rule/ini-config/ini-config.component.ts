@@ -8,7 +8,6 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NgbModule } from '@ng-bootstrap/ng-bootstrap';
-import Swal from 'sweetalert2';
 import { CoreDirectivesModule } from '@core/directives/directives';
 import {
   ApiService,
@@ -376,47 +375,6 @@ export class IniConfigComponent implements OnInit {
           this.cdr.detectChanges();
         },
       });
-  }
-
-  public eliminarClave(k: INIKeyInfo): void {
-    if (!this.selectedSectionName) return;
-    if (this.isProtectedSection(this.selectedSectionName)) {
-      this.utilService.AlertMini(
-        'top-end',
-        'warning',
-        `La sección [${this.selectedSectionName}] está protegida; edite el valor en lugar de eliminar la clave.`,
-        3600,
-      );
-      return;
-    }
-
-    (document.activeElement as HTMLElement)?.blur();
-    Swal.fire({
-      title: `¿Eliminar clave "${k.clave}"?`,
-      text: `Se eliminará de la sección [${this.selectedSectionName}] en sandra.ini de forma atómica.`,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Sí, eliminar',
-      cancelButtonText: 'Cancelar',
-      customClass: {
-        confirmButton: 'btn btn-danger',
-        cancelButton: 'btn btn-outline-secondary ml-1',
-      },
-      buttonsStyling: false,
-    }).then((result) => {
-      if (!result.isConfirmed) return;
-      this.apiService.ConfigINIDeleteKey(this.selectedSectionName, k.clave).subscribe({
-        next: (res) => {
-          this.utilService.AlertMini('top-end', 'success', res?.message || 'Clave eliminada', 2600);
-          this.cargarClavesSeccion(this.selectedSectionName);
-          this.cargarSecciones(false);
-        },
-        error: (err) => {
-          const msg = err?.error?.error || 'No se pudo eliminar la clave';
-          this.utilService.AlertMini('top-end', 'error', msg, 3800);
-        },
-      });
-    });
   }
 
   public recargarTodoEnCaliente(): void {
