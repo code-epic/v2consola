@@ -98,8 +98,24 @@ export class BinnacleComponent implements OnInit {
   }
 
   irA(base: string, data: any) {
-    const datoCodificado = btoa(JSON.stringify(data));
-    this.ruta.navigate([base + '/' + datoCodificado]);
+    const cleanBase = (base || '').replace(/\/+$/, '');
+    const payload = {
+      id: data?.id,
+      nombre: data?.nombre,
+      comentario: data?.comentario,
+      version: data?.version,
+      autor: data?.autor,
+      url: data?.url,
+    };
+    const bytes = new TextEncoder().encode(JSON.stringify(payload));
+    let bin = '';
+    bytes.forEach((b) => (bin += String.fromCharCode(b)));
+    // Base64URL sin '/' ni '+' ni '=' para no romper segmentos de ruta en Angular Router
+    const datoCodificado = btoa(bin)
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    this.ruta.navigate([cleanBase, datoCodificado]);
   }
 
   getCardMeta(nombre: string): { icon: string; colorClass: string } {

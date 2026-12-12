@@ -346,7 +346,11 @@ export class SensoresComponent implements OnInit {
       const appIdEncoded = params["id"];
       if (appIdEncoded) {
         try {
-          this._appData.set(JSON.parse(atob(appIdEncoded)));
+          let b64 = appIdEncoded.replace(/-/g, "+").replace(/_/g, "/");
+          while (b64.length % 4) b64 += "=";
+          const bin = atob(b64);
+          const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+          this._appData.set(JSON.parse(new TextDecoder().decode(bytes)));
         } catch (e) {
           this._appData.set({ id: appIdEncoded, nombre: appIdEncoded });
         }
