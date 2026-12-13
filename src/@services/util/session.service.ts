@@ -78,12 +78,9 @@ export class SessionService implements OnDestroy {
     return this.http.post<string[]>(this.apiUrl, data);
   }
 
-  private getDomain(): string {
-    let hostname = window.location.hostname;
-    if (hostname.startsWith("consola.")) {
-      hostname = hostname.replace("consola.", "");
-    }
-    return hostname;
+  private getWsOrigin(): string {
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    return `${protocol}//${window.location.host}`;
   }
 
   public connect(userId: string, userName: string): void {
@@ -110,8 +107,8 @@ export class SessionService implements OnDestroy {
             : ConnectionStatus.RECONNECTING,
         );
 
-        const domain = this.getDomain();
-        const serverUrl = `wss://${domain}:8443/sandra_ws?userId=${this.userId}&userName=${this.userName}`;
+        const wsOrigin = this.getWsOrigin();
+        const serverUrl = `${wsOrigin}/sandra_ws?userId=${encodeURIComponent(this.userId)}&userName=${encodeURIComponent(this.userName)}`;
 
         this.ws = new WebSocket(serverUrl);
 

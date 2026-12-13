@@ -6,11 +6,15 @@ import {
   HostListener,
   ViewEncapsulation,
   ChangeDetectorRef,
+  ViewChildren,
+  ViewChild,
+  QueryList,
+  ElementRef,
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormControl, ReactiveFormsModule } from "@angular/forms";
 import { RouterModule, Router } from "@angular/router";
-import { NgbModule, NgbModal } from "@ng-bootstrap/ng-bootstrap";
+import { NgbModule, NgbModal, NgbModalRef } from "@ng-bootstrap/ng-bootstrap";
 import { CoreDirectivesModule } from "@core/directives/directives";
 import { BreakpointObserver } from "@angular/cdk/layout";
 import * as _ from "lodash";
@@ -42,6 +46,13 @@ interface Change {
   nueva: string;
   repite: string;
 }
+
+export type TotpFlowState =
+  | 'IDLE'
+  | 'QR_GENERATED_UNVERIFIED'
+  | 'VERIFYING'
+  | 'ACTIVE'
+  | 'DISABLING_CHALLENGE';
 
 @Component({
     selector: "app-navbar",
@@ -146,12 +157,29 @@ export class NavbarComponent implements OnInit, OnDestroy {
   // Estado y cuenta regresiva de inactividad de sesión (Navbar Glassmorphic)
   public idleState: IIdleState = null;
 
-  // Agrega estas propiedades a tu clase NavbarComponent
+  // Modal de Seguridad de Cuenta: Credenciales + 2FA / TOTP
+  public activeSecurityTab: 'credentials' | 'totp' = 'credentials';
+  public totpState: TotpFlowState = 'IDLE';
+  public pendingTotpVerification: boolean = false;
+  public showExitGuardModal: boolean = false;
+  public isRollingBackTotp: boolean = false;
+  public isGeneratingTotp: boolean = false;
+  public totpOtpDigits: string[] = ['', '', '', '', '', ''];
+  public otpStatus: 'idle' | 'verifying' | 'success' | 'error' = 'idle';
+  public otpErrorMessage: string = '';
+
   public showTotpSection: boolean = false;
   public totpQrCodeUrl: string = '';
   public totpSecret: string = '';
   public isTotpSecretCopied: boolean = false;
   public isTotpActive: boolean = false;
+
+  private securityModalRef: NgbModalRef | null = null;
+  private allowForcedDismiss: boolean = false;
+
+  @ViewChildren('otpInput') otpInputs!: QueryList<ElementRef<HTMLInputElement>>;
+  @ViewChild('claveActualInput') claveActualInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('totpSetupBtn') totpSetupBtn?: ElementRef<HTMLButtonElement>;
 
   public xAPI: IAPICore = {
     funcion: '',
@@ -353,9 +381,10 @@ export class NavbarComponent implements OnInit, OnDestroy {
 
   activarSinEvento() {
     this.isTotpActive = true;
+    this.totpState = 'ACTIVE';
+    this.pendingTotpVerification = false;
     this.apiService.GetImageQR(this.totpSecret).subscribe(
       (data) => {
-
         this.totpQrCodeUrl = data.contenido;
       },
       (error) => {
@@ -590,12 +619,182 @@ export class NavbarComponent implements OnInit, OnDestroy {
 
   ModalChangePassword(modal) {
     this.Change.usuario = this.usuario;
-    this.modalService.open(modal, {
+    this.changeClaveCtrl.setValue('');
+    this.changeNuevaCtrl.setValue('');
+    this.changeRepiteCtrl.setValue('');
+    this.passwordStrength = 0;
+    this.passwordStrengthWidth = 0;
+    this.passwordStrengthLabel = 'Sin seguridad';
+    this.passwordStrengthColor = '';
+
+    this.activeSecurityTab = 'credentials';
+    this.showExitGuardModal = false;
+    this.isRollingBackTotp = false;
+    this.allowForcedDismiss = false;
+    this.pendingTotpVerification = false;
+    this.otpStatus = 'idle';
+    this.otpErrorMessage = '';
+    this.resetOtpInputs();
+    this.totpState = this.isTotpActive ? 'ACTIVE' : 'IDLE';
+
+    this.securityModalRef = this.modalService.open(modal, {
       centered: true,
       size: "lg",
-      backdrop: false,
+      backdrop: true,
       keyboard: true,
-      windowClass: 'fondo-modal modal-change-pass-enhanced'
+      windowClass: 'fondo-modal modal-change-pass-enhanced modal-security-animated',
+      beforeDismiss: () => this.canCloseSecurityModal(),
+    });
+
+    this.securityModalRef.result.finally(() => {
+      this.securityModalRef = null;
+      this.allowForcedDismiss = false;
+      this.showExitGuardModal = false;
+    });
+
+    setTimeout(() => this.claveActualInput?.nativeElement?.focus(), 120);
+  }
+
+  public selectSecurityTab(tab: 'credentials' | 'totp'): void {
+    this.activeSecurityTab = tab;
+    this.cdr.detectChanges();
+    setTimeout(() => {
+      if (tab === 'credentials') {
+        this.claveActualInput?.nativeElement?.focus();
+      } else if (
+        this.totpState === 'QR_GENERATED_UNVERIFIED' ||
+        this.totpState === 'DISABLING_CHALLENGE'
+      ) {
+        this.focusOtpInput(0);
+      } else if (this.totpState === 'IDLE') {
+        this.totpSetupBtn?.nativeElement?.focus();
+      }
+    }, 60);
+  }
+
+  public canCloseSecurityModal(): boolean {
+    if (this.allowForcedDismiss || !this.pendingTotpVerification) {
+      return true;
+    }
+    this.activeSecurityTab = 'totp';
+    this.showExitGuardModal = true;
+    this.cdr.detectChanges();
+    return false;
+  }
+
+  public requestCloseModal(reason: string = 'cancel'): void {
+    if (!this.canCloseSecurityModal()) {
+      return;
+    }
+    this.securityModalRef?.close(reason);
+  }
+
+  public continueTotpVerificationFromGuard(): void {
+    this.showExitGuardModal = false;
+    this.activeSecurityTab = 'totp';
+    this.cdr.detectChanges();
+    setTimeout(() => this.focusOtpInput(0), 60);
+  }
+
+  /**
+   * Cancela u omite la vinculación en curso: revierte el token en backend (_SYS_UUserTOTP)
+   * y vuelve al estado IDLE sin cerrar el modal.
+   */
+  public cancelTotpSetup(): void {
+    if (!this.totpSecret) {
+      this.totpQrCodeUrl = '';
+      this.pendingTotpVerification = false;
+      this.totpState = 'IDLE';
+      this.resetOtpInputs();
+      this.cdr.detectChanges();
+      return;
+    }
+
+    this.isRollingBackTotp = true;
+    this.xAPI = {} as IAPICore;
+    this.xAPI.funcion = environment.functions.ACTUALIZAR_TOTP;
+    this.xAPI.parametros = String(this.totpSecret).trim();
+
+    this.apiService.Ejecutar(this.xAPI).subscribe({
+      next: () => {
+        this.isRollingBackTotp = false;
+        this.totpQrCodeUrl = '';
+        this.totpSecret = '';
+        this.isTotpActive = false;
+        this.showTotpSection = false;
+        this.pendingTotpVerification = false;
+        this.totpState = 'IDLE';
+        this.otpStatus = 'idle';
+        this.otpErrorMessage = '';
+        this.resetOtpInputs();
+        this.utilservice.AlertMini(
+          'top-end',
+          'info',
+          'Configuración 2FA cancelada y token temporal eliminado.',
+          2800
+        );
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.isRollingBackTotp = false;
+        console.error('Error al cancelar token TOTP:', err);
+        this.utilservice.AlertMini(
+          'top-end',
+          'error',
+          'No se pudo eliminar el token temporal en el servidor.',
+          3500
+        );
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  public discardTotpAndClose(): void {
+    if (!this.totpSecret) {
+      this.pendingTotpVerification = false;
+      this.totpState = 'IDLE';
+      this.showExitGuardModal = false;
+      this.allowForcedDismiss = true;
+      this.securityModalRef?.close('discarded');
+      return;
+    }
+
+    this.isRollingBackTotp = true;
+    this.xAPI = {} as IAPICore;
+    this.xAPI.funcion = environment.functions.ACTUALIZAR_TOTP;
+    this.xAPI.parametros = String(this.totpSecret).trim();
+
+    this.apiService.Ejecutar(this.xAPI).subscribe({
+      next: () => {
+        this.isRollingBackTotp = false;
+        this.totpQrCodeUrl = '';
+        this.totpSecret = '';
+        this.isTotpActive = false;
+        this.showTotpSection = false;
+        this.pendingTotpVerification = false;
+        this.totpState = 'IDLE';
+        this.showExitGuardModal = false;
+        this.resetOtpInputs();
+        this.allowForcedDismiss = true;
+        this.utilservice.AlertMini(
+          'top-end',
+          'info',
+          'Vinculación 2FA cancelada y token temporal eliminado.',
+          3000
+        );
+        this.securityModalRef?.close('discarded');
+      },
+      error: (err) => {
+        this.isRollingBackTotp = false;
+        console.error('Error al revertir token TOTP:', err);
+        this.utilservice.AlertMini(
+          'top-end',
+          'error',
+          'No se pudo eliminar el token temporal en el servidor. Intente nuevamente.',
+          4000
+        );
+        this.cdr.detectChanges();
+      },
     });
   }
 
@@ -686,65 +885,248 @@ export class NavbarComponent implements OnInit, OnDestroy {
   // ... (dentro de la clase NavbarComponent)
 
   /**
-   * Activa o desactiva la sección de configuración de TOTP.
-   * Si se activa, genera el código si no ha sido generado antes.
-   * @param event El evento del interruptor.
+   * Inicia la configuración 2FA generando el secreto y código QR (Escenario A).
    */
-  toggleTotp(event: any) {
-    const isChecked = event.target.checked;
-    this.showTotpSection = isChecked;
+  public startTotpSetup(): void {
+    this.isGeneratingTotp = true;
+    this.totpQrCodeUrl = '';
+    this.totpSecret = '';
+    this.otpStatus = 'idle';
+    this.otpErrorMessage = '';
+    this.resetOtpInputs();
 
-    if (isChecked && !this.totpSecret) {
-      this.generateTotp()
-    } else {
-      this.limpiarTotp()
-      console.log('Desactivado')
-    }
+    this.apiService.GenerarQR_TOTP('base64').subscribe({
+      next: (data) => {
+        this.isGeneratingTotp = false;
+        this.totpQrCodeUrl = data?.contenido || '';
+        this.totpSecret = data?.msj || '';
+        this.totpState = 'QR_GENERATED_UNVERIFIED';
+        this.pendingTotpVerification = true;
+        this.showTotpSection = true;
+        this.cdr.detectChanges();
+        setTimeout(() => this.focusOtpInput(0), 80);
+      },
+      error: (error) => {
+        this.isGeneratingTotp = false;
+        this.totpState = 'IDLE';
+        this.pendingTotpVerification = false;
+        console.error('Error al generar el código TOTP', error);
+        this.utilservice.AlertMini(
+          'top-end',
+          'error',
+          'No se pudo generar el código QR 2FA. Intente nuevamente.',
+          4000
+        );
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   /**
-   * Llama al backend para generar un nuevo secreto y código QR para TOTP.
+   * Inicia el reto de seguridad de 6 dígitos antes de desactivar 2FA (Escenario B).
    */
-  async generateTotp() {
-    // Muestra un spinner mientras se genera el código
-    this.totpQrCodeUrl = '';
-    this.totpSecret = '';
-
-    // NOTA: La siguiente sección es un EJEMPLO. Debes reemplazarla con la llamada real a tu API.
-    // Asumo que tienes una función en tu API para esto.
-
-    this.apiService.GenerarQR_TOTP('base64').subscribe(
-      (data) => {
-        // Asumiendo que tu API devuelve un objeto con 'qrCode' (sdata URL) y 'secret' (la clave)
-        this.totpQrCodeUrl = data.contenido;
-        this.totpSecret = data.msj;
-      },
-      (error) => {
-        console.error('Error al generar el código TOTP', error);
-        this.utilservice.AlertMini('top-end', 'error', 'No se pudo generar el código.', 4000);
-        this.showTotpSection = false; // Oculta la sección si hay un error
-      }
-    );
+  public startDisableTotpChallenge(): void {
+    this.resetOtpInputs();
+    this.otpStatus = 'idle';
+    this.otpErrorMessage = '';
+    this.totpState = 'DISABLING_CHALLENGE';
+    this.cdr.detectChanges();
+    setTimeout(() => this.focusOtpInput(0), 60);
   }
 
-  async limpiarTotp() {
+  public cancelDisableTotpChallenge(): void {
+    this.resetOtpInputs();
+    this.otpStatus = 'idle';
+    this.otpErrorMessage = '';
+    this.totpState = 'ACTIVE';
+    this.cdr.detectChanges();
+  }
 
-    this.showTotpSection = false;
-    this.xAPI = {} as IAPICore
-    this.xAPI.funcion = environment.functions.ACTUALIZAR_TOTP
-    this.xAPI.parametros = this.totpSecret
+  public focusOtpInput(index: number): void {
+    const el = this.otpInputs?.get(index)?.nativeElement;
+    if (el) {
+      el.focus();
+      el.select();
+    }
+  }
 
-    this.apiService.Ejecutar(this.xAPI).subscribe(
-      (data) => {
-        console.log(data)
-        this.totpQrCodeUrl = ''
-        this.totpSecret = ''
-      },
-      (error) => {
-        console.log(error)
+  public resetOtpInputs(): void {
+    this.totpOtpDigits = ['', '', '', '', '', ''];
+    this.otpInputs?.forEach((ref) => {
+      if (ref?.nativeElement) ref.nativeElement.value = '';
+    });
+  }
+
+  public onOtpInput(event: Event, index: number): void {
+    const input = event.target as HTMLInputElement;
+    const digits = (input.value || '').replace(/\D/g, '');
+    const digit = digits ? digits.slice(-1) : '';
+    input.value = digit;
+    this.totpOtpDigits[index] = digit;
+    if (this.otpStatus === 'error') {
+      this.otpStatus = 'idle';
+    }
+    this.otpErrorMessage = '';
+
+    if (digit && index < 5) {
+      this.focusOtpInput(index + 1);
+    }
+
+    const fullCode = this.totpOtpDigits.join('');
+    if (fullCode.length === 6) {
+      this.verifyTotpCode(fullCode);
+    }
+  }
+
+  public onOtpKeydown(event: KeyboardEvent, index: number): void {
+    const input = event.target as HTMLInputElement;
+    if (event.key === 'Backspace') {
+      if (input.value) {
+        input.value = '';
+        this.totpOtpDigits[index] = '';
+      } else if (index > 0) {
+        event.preventDefault();
+        this.totpOtpDigits[index - 1] = '';
+        const prev = this.otpInputs?.get(index - 1)?.nativeElement;
+        if (prev) {
+          prev.value = '';
+          prev.focus();
+        }
       }
-    )
+      this.otpStatus = 'idle';
+      this.otpErrorMessage = '';
+    } else if (event.key === 'ArrowLeft' && index > 0) {
+      event.preventDefault();
+      this.focusOtpInput(index - 1);
+    } else if (event.key === 'ArrowRight' && index < 5) {
+      event.preventDefault();
+      this.focusOtpInput(index + 1);
+    }
+  }
 
+  public onOtpPaste(event: ClipboardEvent): void {
+    event.preventDefault();
+    const raw = event.clipboardData?.getData('text') || '';
+    const digits = raw.replace(/\D/g, '').slice(0, 6).split('');
+    if (digits.length === 0) return;
+
+    this.resetOtpInputs();
+    digits.forEach((d, idx) => {
+      this.totpOtpDigits[idx] = d;
+      const el = this.otpInputs?.get(idx)?.nativeElement;
+      if (el) el.value = d;
+    });
+    this.otpStatus = 'idle';
+    this.otpErrorMessage = '';
+
+    const focusIdx = Math.min(digits.length, 5);
+    this.focusOtpInput(focusIdx);
+
+    if (digits.length === 6) {
+      this.verifyTotpCode(digits.join(''));
+    }
+  }
+
+  private verifyTotpCode(code: string): void {
+    if (code.length !== 6 || this.totpState === 'VERIFYING') return;
+
+    const originState =
+      this.totpState === 'DISABLING_CHALLENGE'
+        ? 'DISABLING_CHALLENGE'
+        : 'QR_GENERATED_UNVERIFIED';
+
+    this.totpState = 'VERIFYING';
+    this.otpStatus = 'verifying';
+    this.otpErrorMessage = '';
+    const authToken = sessionStorage.getItem('token') || '';
+
+    this.apiService.Validar_TOTP(code, authToken).subscribe({
+      next: (data) => {
+        if (data?.msj === 'Ok') {
+          this.otpStatus = 'success';
+          if (originState === 'QR_GENERATED_UNVERIFIED') {
+            this.pendingTotpVerification = false;
+            this.isTotpActive = true;
+            this.showTotpSection = true;
+            this.cdr.detectChanges();
+            setTimeout(() => {
+              this.totpState = 'ACTIVE';
+              this.otpStatus = 'idle';
+              this.resetOtpInputs();
+              this.utilservice.AlertMini(
+                'top-end',
+                'success',
+                'Autenticación en dos pasos (2FA) activada y verificada.',
+                3500
+              );
+              this.cdr.detectChanges();
+            }, 700);
+          } else {
+            this.executeDisableTotp();
+          }
+        } else {
+          this.handleTotpVerificationError(
+            originState,
+            data?.msj || 'Código de 6 dígitos incorrecto. Intente nuevamente.'
+          );
+        }
+      },
+      error: (err) => {
+        const msg =
+          err?.error?.msj ||
+          'No se pudo validar el código 2FA. Verifica tu app autenticadora o conexión.';
+        this.handleTotpVerificationError(originState, msg);
+      },
+    });
+  }
+
+  private handleTotpVerificationError(
+    restoreState: 'QR_GENERATED_UNVERIFIED' | 'DISABLING_CHALLENGE',
+    message: string
+  ): void {
+    this.totpState = restoreState;
+    this.otpStatus = 'error';
+    this.otpErrorMessage = message;
+    this.resetOtpInputs();
+    this.cdr.detectChanges();
+    setTimeout(() => this.focusOtpInput(0), 60);
+  }
+
+  private executeDisableTotp(): void {
+    this.xAPI = {} as IAPICore;
+    this.xAPI.funcion = environment.functions.ACTUALIZAR_TOTP;
+    this.xAPI.parametros = String(this.totpSecret || '').trim();
+
+    this.apiService.Ejecutar(this.xAPI).subscribe({
+      next: () => {
+        this.totpQrCodeUrl = '';
+        this.totpSecret = '';
+        this.isTotpActive = false;
+        this.showTotpSection = false;
+        this.pendingTotpVerification = false;
+        this.cdr.detectChanges();
+        setTimeout(() => {
+          this.totpState = 'IDLE';
+          this.otpStatus = 'idle';
+          this.resetOtpInputs();
+          this.utilservice.AlertMini(
+            'top-end',
+            'success',
+            'Autenticación en dos pasos (2FA) desactivada correctamente.',
+            3500
+          );
+          this.cdr.detectChanges();
+        }, 650);
+      },
+      error: (err) => {
+        console.error('Error al desactivar TOTP:', err);
+        this.totpState = 'ACTIVE';
+        this.otpStatus = 'error';
+        this.otpErrorMessage = 'Código verificado, pero ocurrió un error al desactivar 2FA en el servidor.';
+        this.utilservice.AlertMini('top-end', 'error', this.otpErrorMessage, 4000);
+        this.cdr.detectChanges();
+      },
+    });
   }
 
   /**
