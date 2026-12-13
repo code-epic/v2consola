@@ -19,36 +19,44 @@
           <span class="step-num">02</span>
           <span class="step-label">Drivers</span>
         </div>
-        <span class="flow-chevron"><span [data-feather]="'chevron-right'" [size]="14"></span></span>
-        <button type="button" class="flow-step-item clickable"
-          [class.active]="searchType === 'api'"
-          (click)="setSearchMode('api')"
-          ngbTooltip="Buscar y abrir una API directamente en el laboratorio">
-          <span class="step-num">03</span>
-          <span class="step-label">Catálogo de APIs</span>
-        </button>
-        <span class="flow-chevron"><span [data-feather]="'chevron-right'" [size]="14"></span></span>
-        <button type="button" class="flow-step-item clickable"
-          (click)="setSearchMode('api')"
-          ngbTooltip="Salto directo al laboratorio de ejecución">
-          <span class="step-num">04</span>
-          <span class="step-label">Laboratorio</span>
-        </button>
+        @if (canViewCatalogoApis) {
+          <span class="flow-chevron"><span [data-feather]="'chevron-right'" [size]="14"></span></span>
+          <button type="button" class="flow-step-item clickable"
+            [class.active]="searchType === 'api'"
+            (click)="setSearchMode('api')"
+            ngbTooltip="Buscar y abrir una API directamente en el laboratorio">
+            <span class="step-num">03</span>
+            <span class="step-label">Catálogo de APIs</span>
+          </button>
+          <span class="flow-chevron"><span [data-feather]="'chevron-right'" [size]="14"></span></span>
+          <button type="button" class="flow-step-item clickable"
+            (click)="setSearchMode('api')"
+            ngbTooltip="Salto directo al laboratorio de ejecución">
+            <span class="step-num">04</span>
+            <span class="step-label">Laboratorio</span>
+          </button>
+        }
       </div>
 
       <div class="flow-actions-group">
-        <a routerLink="/tools/applications/api-cache" class="btn-flow-link" ngbTooltip="Monitorear, graficar y liberar APIs en memoria caché RAM">
-          <span [data-feather]="'cpu'" [size]="13"></span>
-          <span>Caché RAM</span>
-        </a>
-        <a routerLink="/tools/applications/api-monitor" class="btn-flow-link btn-flow-accent" ngbTooltip="Monitor inmersivo de sensores y telemetría API en streaming">
-          <span [data-feather]="'activity'" [size]="13"></span>
-          <span>Monitor API</span>
-        </a>
-        <a routerLink="/applications/list" class="btn-flow-link" ngbTooltip="Ir al gestor de repositorios Git">
-          <span [data-feather]="'grid'" [size]="13"></span>
-          <span>Proyectos</span>
-        </a>
+        @if (canViewCacheRam) {
+          <a routerLink="/tools/applications/api-cache" class="btn-flow-link" ngbTooltip="Monitorear, graficar y liberar APIs en memoria caché RAM">
+            <span [data-feather]="'cpu'" [size]="13"></span>
+            <span>Caché RAM</span>
+          </a>
+        }
+        @if (canViewMonitorApi) {
+          <a routerLink="/tools/applications/api-monitor" class="btn-flow-link btn-flow-accent" ngbTooltip="Monitor inmersivo de sensores y telemetría API en streaming">
+            <span [data-feather]="'activity'" [size]="13"></span>
+            <span>Monitor API</span>
+          </a>
+        }
+        @if (canViewProjects) {
+          <a routerLink="/applications/list" class="btn-flow-link" ngbTooltip="Ir al gestor de repositorios Git">
+            <span [data-feather]="'grid'" [size]="13"></span>
+            <span>Proyectos</span>
+          </a>
+        }
         <button type="button" class="btn-flow-refresh" (click)="recargar()" [disabled]="isLoadingApps || isLoadingApis"
           ngbTooltip="Actualizar inventario">
           <span [data-feather]="'refresh-cw'" [size]="13" [class.spin-icon]="isLoadingApps || isLoadingApis"></span>
@@ -72,15 +80,17 @@
                 Aplicaciones
                 <span class="count-chip ml-50">{{ filteredAplicaciones.length }}</span>
               </button>
-              <button type="button" class="btn-mode-matte"
-                [class.active]="searchType === 'api'"
-                (click)="setSearchMode('api')">
-                <span [data-feather]="'zap'" [size]="13" class="mr-50"></span>
-                Buscar API
-                @if (apisLoaded) {
-                  <span class="count-chip ml-50">{{ rowData.length }}</span>
-                }
-              </button>
+              @if (canViewCatalogoApis) {
+                <button type="button" class="btn-mode-matte"
+                  [class.active]="searchType === 'api'"
+                  (click)="setSearchMode('api')">
+                  <span [data-feather]="'zap'" [size]="13" class="mr-50"></span>
+                  Buscar API
+                  @if (apisLoaded) {
+                    <span class="count-chip ml-50">{{ rowData.length }}</span>
+                  }
+                </button>
+              }
             </div>
 
             @if (searchType === 'conexiones') {
@@ -257,6 +267,9 @@
                         }
                       </div>
                       <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                        @if (isAppReadOnly(item.aplicacion)) {
+                          <span class="badge badge-light-warning font-small-1">Solo lectura</span>
+                        }
                         @if (item.aplicacion) {
                           <span class="api-app-chip">App: {{ item.aplicacion }}</span>
                         }
@@ -354,10 +367,17 @@
                   </div>
                 </div>
 
-                <span class="status-pill-matte" [ngClass]="isAppActive(product) ? 'status-active' : 'status-inactive'">
-                  <span class="status-dot"></span>
-                  {{ isAppActive(product) ? 'Activa' : 'Inactiva' }}
-                </span>
+                <div class="d-flex align-items-center" style="gap: 4px;">
+                  @if (isAppReadOnly(product)) {
+                    <span class="badge badge-light-warning font-small-1" ngbTooltip="Acceso de solo lectura por dominio">
+                      Solo lectura
+                    </span>
+                  }
+                  <span class="status-pill-matte" [ngClass]="isAppActive(product) ? 'status-active' : 'status-inactive'">
+                    <span class="status-dot"></span>
+                    {{ isAppActive(product) ? 'Activa' : 'Inactiva' }}
+                  </span>
+                </div>
               </div>
 
               <div class="card-body-matte">
@@ -401,7 +421,9 @@
               </div>
 
               <div class="card-footer-matte">
-                <span class="footer-action-text">Explorar Drivers y APIs</span>
+                <span class="footer-action-text">
+                  {{ isAppReadOnly(product) ? 'Consultar Drivers y APIs (Lectura)' : 'Explorar Drivers y APIs' }}
+                </span>
                 <div class="d-flex align-items-center" style="gap: 6px;">
                   <button type="button" class="footer-copy-btn"
                     (click)="copiarNombreApp($event, product.nombre)"

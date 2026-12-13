@@ -23,6 +23,7 @@ import { CodemirrorModule, CodemirrorComponent } from "@ctrl/ngx-codemirror";
 import { NgSelectModule } from "@ng-select/ng-select";
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
 import { SandraHelpDotComponent } from "app/layout/components/sandra-help-dot/sandra-help-dot.component";
+import { DominioService } from "@services/seguridad/dominio.service";
 
 export interface IApiDiagnosticoItem {
   nivel: "error" | "warning" | "info";
@@ -449,7 +450,15 @@ export class RegisterApiComponent implements OnInit {
     private utilservice: UtilService,
     private router: Router,
     private cdr: ChangeDetectorRef,
+    public dominioService: DominioService,
   ) {}
+
+  get canWriteDominio(): boolean {
+    return this.dominioService.canWriteApp(
+      this.url || this.xAPIDB?.aplicacion,
+      "GESTION_API",
+    );
+  }
 
   private horizontalWizardStepper: Stepper;
   public currentStepIndex: number = 0;
@@ -515,6 +524,20 @@ export class RegisterApiComponent implements OnInit {
     }
 
     this.getURL = this.rutaActiva.snapshot.url[2]?.path || "register-api";
+    if (this.url && !this.dominioService.canWriteApp(this.url, "GESTION_API")) {
+      this.utilservice.AlertMini(
+        "top-end",
+        "warning",
+        "Tu dominio solo permite lectura o no autoriza crear/editar APIs en esta aplicación.",
+        3500,
+      );
+      if (this.dominioService.canAccessApp(this.url, "GESTION_API") && this.urlControl) {
+        this.router.navigate(["/tools/applications/api-list", this.urlControl]);
+      } else {
+        this.router.navigate(["/tools/applications"]);
+      }
+      return;
+    }
     if (this.getURL === "update-api") {
       this.funcionCtrl.disable();
       this.isFuncionDisponible = true;
@@ -1855,8 +1878,11 @@ export class RegisterApiComponent implements OnInit {
     this.apiService.Ejecutar(req).subscribe({
       next: (data) => {
         const lista = this.extraerListaRespuesta(data);
-        if (lista.length > 0) {
-          this.ListaAplicaciones = lista.map((e: any) => {
+        const filtrada = lista.filter((e: any) =>
+          this.dominioService.canWriteApp(e, "GESTION_API"),
+        );
+        if (filtrada.length > 0) {
+          this.ListaAplicaciones = filtrada.map((e: any) => {
             const item = { ...e };
             const nombreApp = item.nombre || item.name || item.identificador || item.id || "";
             const versionApp = item.VERSION || item.version || "";

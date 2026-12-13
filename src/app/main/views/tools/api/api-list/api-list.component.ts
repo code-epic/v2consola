@@ -17,6 +17,8 @@ import { CoreDirectivesModule } from "@core/directives/directives";
 import { CorePipesModule } from "@core/pipes/pipes.module";
 import { NgSelectModule } from "@ng-select/ng-select";
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
+import { DominioService } from "@services/seguridad/dominio.service";
+import { UtilService } from "@services/util/util.service";
 
 @Component({
   selector: "app-api-list",
@@ -97,6 +99,8 @@ export class ApiListComponent implements OnInit, OnDestroy {
     private config: NgbModalConfig,
     private apiService: ApiService,
     private cdr: ChangeDetectorRef,
+    private utilService: UtilService,
+    public dominioService: DominioService,
   ) {
     config.backdrop = false;
     config.keyboard = false;
@@ -131,6 +135,10 @@ export class ApiListComponent implements OnInit, OnDestroy {
     this._unsubscribeAll.complete();
   }
 
+  get canWriteDominio(): boolean {
+    return this.dominioService.canWriteApp(this.id || this.url, "GESTION_API");
+  }
+
   private initView(): void {
     let url = "";
     if (this.urlControl != undefined) {
@@ -142,6 +150,18 @@ export class ApiListComponent implements OnInit, OnDestroy {
       } catch (e) {
         url = "";
       }
+    }
+
+    const targetApp = this.id || this.url;
+    if (targetApp && !this.dominioService.canAccessApp(targetApp, "GESTION_API")) {
+      this.utilService.AlertMini(
+        "top-end",
+        "warning",
+        "Tu dominio no autoriza acceso a la gestión de APIs de esta aplicación.",
+        3200,
+      );
+      this.ruta.navigate(["/tools/applications"]);
+      return;
     }
 
     this.CargarDrivers();

@@ -22,6 +22,7 @@ import { NgSelectModule } from "@ng-select/ng-select";
 import { CodemirrorModule } from "@ctrl/ngx-codemirror";
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
 import { environment } from "environments/environment";
+import { DominioService } from "@services/seguridad/dominio.service";
 
 export type CodeLangId = "ts" | "php" | "java" | "go" | "flutter";
 
@@ -232,7 +233,15 @@ export class ApiDetailsComponent implements OnInit, OnDestroy {
     private utilservice: UtilService,
     private cdr: ChangeDetectorRef,
     private sanitizer: DomSanitizer,
+    public dominioService: DominioService,
   ) {}
+
+  get canWriteDominio(): boolean {
+    return this.dominioService.canWriteApp(
+      this.url || this.xAPI?.aplicacion,
+      "GESTION_API",
+    );
+  }
 
   ngOnInit(): void {
     this.rutaActiva.params
@@ -260,6 +269,17 @@ export class ApiDetailsComponent implements OnInit, OnDestroy {
       } catch (e) {
         urlPath = "";
       }
+    }
+
+    if (this.url && !this.dominioService.canAccessApp(this.url, "GESTION_API")) {
+      this.utilservice.AlertMini(
+        "top-end",
+        "warning",
+        "Tu dominio no autoriza acceso a la gestión de APIs de esta aplicación.",
+        3200,
+      );
+      this.router.navigate(["/tools/applications"]);
+      return;
     }
 
     this.contentHeader = {

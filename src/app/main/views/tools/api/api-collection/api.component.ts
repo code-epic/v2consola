@@ -22,6 +22,7 @@ import { NgbModal, NgbModalConfig } from '@ng-bootstrap/ng-bootstrap';
 import { FormControl, FormsModule, ReactiveFormsModule, UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms';
 import { UtilService } from '@services/util/util.service';
 import { ActivatedRoute, Router } from '@angular/router';
+import { DominioService } from '@services/seguridad/dominio.service';
 import Swal from 'sweetalert2';
 import { environment } from 'environments/environment';
 import { WsocketsService } from '@services/websockets/wsockets.service';
@@ -289,6 +290,7 @@ export class ApiComponent implements OnInit, OnDestroy {
 
   constructor(
     private rutaActiva: ActivatedRoute,
+    private router: Router,
     private apiService: ApiService,
     private fileService: FileService,
     private mensajeService: MensajeService,
@@ -299,7 +301,12 @@ export class ApiComponent implements OnInit, OnDestroy {
     private taskService: TaskService,
     private msjService: WsocketsService,
     private cdr: ChangeDetectorRef,
+    public dominioService: DominioService,
   ) {
+  }
+
+  get canWriteDominio(): boolean {
+    return this.dominioService.canWriteApp(this.appName, 'GESTION_API');
   }
 
   // convenience getter for easy access to form fields
@@ -317,6 +324,11 @@ export class ApiComponent implements OnInit, OnDestroy {
     this.driversAPP = id[0]
     let url = id[1]
     this.appName = url || ''
+    if (this.appName && !this.dominioService.canAccessApp(this.appName, 'GESTION_API')) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Tu dominio no autoriza acceso a la gestión de APIs de esta aplicación.', 3200);
+      this.router.navigate(['/tools/applications']);
+      return;
+    }
     this.exportFileNameCtrl.setValue(`apicore_${this.driversAPP || 'coleccion'}`)
     await this.ListarApis(this.driversAPP)
     this.suscribirCanalMongoPipe()

@@ -269,12 +269,14 @@
               <div class="card-footer-matte">
                 <span class="footer-action-text">Ver Catálogo de APIs</span>
                 <div class="d-flex align-items-center gap-1">
-                  <a [routerLink]="['/tools/applications/register-api/Registrar', getUrl(product.id)]"
-                    (click)="$event.stopPropagation()"
-                    class="footer-btn-secondary"
-                    ngbTooltip="Registrar nueva API en este driver">
-                    + Nueva API
-                  </a>
+                  @if (canWriteDominio) {
+                    <a [routerLink]="['/tools/applications/register-api/Registrar', getUrl(product.id)]"
+                      (click)="$event.stopPropagation()"
+                      class="footer-btn-secondary"
+                      ngbTooltip="Registrar nueva API en este driver">
+                      + Nueva API
+                    </a>
+                  }
                   <span class="footer-arrow-box">
                     <span [data-feather]="'arrow-right'" [size]="15"></span>
                   </span>

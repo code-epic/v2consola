@@ -29,18 +29,22 @@
       </div>
 
       <div class="flow-actions-group">
-        <a *sandraPriv="'nuevaApi'; route: 'tools/applications'" [routerLink]="'/tools/applications/register-api/Registrar/' + urlControl" class="btn-flow-link btn-flow-accent" ngbTooltip="Registrar un nuevo endpoint">
-          <span [data-feather]="'plus'" [size]="13"></span>
-          <span>Nueva API</span>
-        </a>
+        @if (canWriteDominio) {
+          <a *sandraPriv="'nuevaApi'; route: 'tools/applications'" [routerLink]="'/tools/applications/register-api/Registrar/' + urlControl" class="btn-flow-link btn-flow-accent" ngbTooltip="Registrar un nuevo endpoint">
+            <span [data-feather]="'plus'" [size]="13"></span>
+            <span>Nueva API</span>
+          </a>
+        }
         <button *sandraPriv="'exportar'; route: 'tools/applications'" type="button" class="btn-flow-link" (click)="ModalExportarArchivo(ModalExportar)" ngbTooltip="Exportar colección apicore">
           <span [data-feather]="'download'" [size]="13"></span>
           <span>Exportar</span>
         </button>
-        <button *sandraPriv="'importar'; route: 'tools/applications'" type="button" class="btn-flow-link" (click)="ModalSubirArchivo(ModalSubir)" ngbTooltip="Importar paquete .zip, .json o .csv">
-          <span [data-feather]="'upload'" [size]="13"></span>
-          <span>Importar</span>
-        </button>
+        @if (canWriteDominio) {
+          <button *sandraPriv="'importar'; route: 'tools/applications'" type="button" class="btn-flow-link" (click)="ModalSubirArchivo(ModalSubir)" ngbTooltip="Importar paquete .zip, .json o .csv">
+            <span [data-feather]="'upload'" [size]="13"></span>
+            <span>Importar</span>
+          </button>
+        }
         <button *sandraPriv="'imprimir'; route: 'tools/applications'" type="button" class="btn-flow-link" (click)="ListadoApis()" ngbTooltip="Generar catálogo técnico en PDF">
           <span [data-feather]="'file-text'" [size]="13"></span>
           <span>PDF</span>
@@ -339,12 +343,14 @@
                   ngbTooltip="Abrir en Laboratorio API" placement="top" container="body">
                   <span [data-feather]="'play'" [size]="14"></span>
                 </button>
-                <button *sandraPriv="'editar'; route: 'tools/applications'" [routerLink]="'/tools/applications/update-api/' + row.funcion + '/' + urlControl"
-                  type="button"
-                  class="btn btn-formal-icon btn-action-edit"
-                  ngbTooltip="Editar configuración" placement="top" container="body">
-                  <span [data-feather]="'edit-3'" [size]="14"></span>
-                </button>
+                @if (canWriteDominio) {
+                  <button *sandraPriv="'editar'; route: 'tools/applications'" [routerLink]="'/tools/applications/update-api/' + row.funcion + '/' + urlControl"
+                    type="button"
+                    class="btn btn-formal-icon btn-action-edit"
+                    ngbTooltip="Editar configuración" placement="top" container="body">
+                    <span [data-feather]="'edit-3'" [size]="14"></span>
+                  </button>
+                }
                 <button type="button"
                   class="btn btn-formal-icon btn-action-copy"
                   (click)="copiarNombreApi(row.funcion)"
@@ -706,12 +712,14 @@
                   <button type="button" class="history-icon-btn" (click)="descargarExport(exp.nombre)" ngbTooltip="Descargar archivo">
                     <span [data-feather]="'download'" [size]="12"></span>
                   </button>
-                  <button type="button" class="history-icon-btn accent" (click)="reimportarDesdeBackup(exp.nombre)" ngbTooltip="Re-importar directo (merge)">
-                    <span [data-feather]="'upload-cloud'" [size]="12"></span>
-                  </button>
-                  <button type="button" class="history-icon-btn danger" (click)="eliminarExport(exp.nombre)" ngbTooltip="Eliminar archivo">
-                    <span [data-feather]="'trash-2'" [size]="12"></span>
-                  </button>
+                  @if (canWriteDominio) {
+                    <button type="button" class="history-icon-btn accent" (click)="reimportarDesdeBackup(exp.nombre)" ngbTooltip="Re-importar directo (merge)">
+                      <span [data-feather]="'upload-cloud'" [size]="12"></span>
+                    </button>
+                    <button type="button" class="history-icon-btn danger" (click)="eliminarExport(exp.nombre)" ngbTooltip="Eliminar archivo">
+                      <span [data-feather]="'trash-2'" [size]="12"></span>
+                    </button>
+                  }
                 </div>
               </div>
             }

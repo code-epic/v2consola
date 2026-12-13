@@ -17,6 +17,7 @@ import { CorePipesModule } from "@core/pipes/pipes.module";
 import { NgSelectModule } from "@ng-select/ng-select";
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
 import { UtilService } from "@services/util/util.service";
+import { DominioService } from "@services/seguridad/dominio.service";
 
 @Component({
   selector: "app-applications",
@@ -102,9 +103,33 @@ export class ApplicationsComponent implements OnInit, OnDestroy {
     private apiService: ApiService,
     private utilService: UtilService,
     private cdr: ChangeDetectorRef,
+    public dominioService: DominioService,
   ) {
     config.backdrop = false;
     config.keyboard = false;
+  }
+
+  get canViewCacheRam(): boolean {
+    return this.dominioService.hasAnyContext("GESTION_API");
+  }
+
+  get canViewMonitorApi(): boolean {
+    return (
+      this.dominioService.hasAnyContext("SENSORES") ||
+      this.dominioService.hasAnyContext("MONITOREO_SOCKETS")
+    );
+  }
+
+  get canViewProjects(): boolean {
+    return this.dominioService.hasAnyContext("GESTION_API");
+  }
+
+  get canViewCatalogoApis(): boolean {
+    return this.dominioService.hasAnyContext("GESTION_API");
+  }
+
+  isAppReadOnly(app: any): boolean {
+    return this.dominioService.isReadOnlyApp(app);
   }
 
   ngOnInit(): void {
@@ -351,7 +376,12 @@ export class ApplicationsComponent implements OnInit, OnDestroy {
           return;
         }
 
-        this.rowData = data.map((e) => ({
+        const visibles = this.dominioService.filterByDominio(
+          data,
+          (e) => e?.aplicacion,
+          "GESTION_API",
+        );
+        this.rowData = visibles.map((e) => ({
           ...e,
           descripcion: e.descripcion ?? "",
           searchKey: `${e.funcion || ""} ${e.descripcion || ""} ${e.aplicacion || ""} ${e.driver || ""} ${e.tipo || ""} ${e.coleccion || ""}`.toLowerCase(),
@@ -396,6 +426,16 @@ export class ApplicationsComponent implements OnInit, OnDestroy {
         : this.rowData.find((r) => r.id === e || r.funcion === e);
     if (!item || !item.funcion) return;
 
+    if (!this.dominioService.canAccessApp(item.aplicacion, "GESTION_API")) {
+      this.utilService.AlertMini(
+        "top-end",
+        "warning",
+        "Tu dominio no autoriza acceso a la gestión de APIs de esta aplicación.",
+        3200,
+      );
+      return;
+    }
+
     const url = btoa(`${item.driver || "MGDBA"}|${item.aplicacion || ""}`);
     const surl = `tools/applications/api-details/${item.funcion}/${url}`;
     this.ruta.navigate([surl]);
@@ -415,16 +455,11 @@ export class ApplicationsComponent implements OnInit, OnDestroy {
           : Array.isArray(data)
             ? [...data]
             : [];
-        this.ListaAplicaciones = raw.filter((a: any) => {
-          const nombre = (a?.nombre || "").toLowerCase().trim();
-          const proyecto = (a?.proyecto || "").toLowerCase().trim();
-          const aplicacion = (a?.aplicacion || "").toLowerCase().trim();
-          return (
-            nombre !== "consola" &&
-            proyecto !== "consola" &&
-            aplicacion !== "consola"
-          );
-        });
+        this.ListaAplicaciones = this.dominioService.filterByDominio(
+          raw,
+          (a) => a,
+          "GESTION_API",
+        );
 
         // Extraer lenguajes únicos dinámicamente
         const langs = Array.from(
