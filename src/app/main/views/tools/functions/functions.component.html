@@ -180,7 +180,7 @@
             <label class="form-label-matte d-flex align-items-center justify-content-between">
               <span><span [data-feather]="'tag'" [size]="12" class="mr-25"></span>Tipo</span>
               @if (hasActiveFilters()) {
-                <a href="javascript:void(0)" class="text-danger font-small-1 font-weight-bold" (click)="verTodos()">Limpiar todo</a>
+                <a role="button" class="text-danger font-small-1 font-weight-bold" (click)="verTodos()">Limpiar todo</a>
               }
             </label>
             <ng-select [items]="tipo"

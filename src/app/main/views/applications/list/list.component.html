@@ -88,7 +88,7 @@
                 <div class="orbital-ring" [class.paused]="gitOp.phase === 'completed' || gitOp.phase === 'error'"></div>
                 <div class="sandra-logo-emblem">
                   <img src="assets/images/logo/sandra.png" alt="Sandra Core"
-                    onerror="this.src='assets/images/logo/logo.svg'" />
+                    (error)="$any($event.target).src = 'assets/images/logo/logo.svg'" />
                 </div>
               </div>
               <span class="hub-caption">SANDRA CORE</span>

@@ -138,7 +138,7 @@
               <td class="py-2">
                 <div class="d-flex align-items-center">
                   <span class="font-family-monospace text-secondary small mr-2" style="max-width: 150px; overflow: hidden; text-overflow: ellipsis;">{{ log.hash }}</span>
-                  <a href="javascript:void(0)" class="text-muted" (click)="copyToClipboard(log.hash)">
+                  <a role="button" class="text-muted" (click)="copyToClipboard(log.hash)">
                     <span [data-feather]="'copy'" style="width: 12px; height: 12px;"></span>
                   </a>
                 </div>
@@ -205,7 +205,7 @@
             <small class="text-muted mr-2 font-weight-bold">ID:</small>
             <span class="font-family-monospace small text-dark">{{ ObjDetalle._id || 'N/A' }}</span>
             @if (ObjDetalle._id) {
-              <a href="javascript:void(0)" class="ml-2 text-muted" (click)="copyToClipboard(ObjDetalle._id)">
+              <a role="button" class="ml-2 text-muted" (click)="copyToClipboard(ObjDetalle._id)">
                 <span [data-feather]="'copy'" style="width: 12px;"></span>
               </a>
             }

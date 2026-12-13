@@ -23,7 +23,7 @@
       <ul class="search-list search-list-main" [class.show]="searchTextCtrl.value !== ''" #pageList>
         <!-- Pages -->
         <li class="d-flex align-items-center">
-          <a href="javascript:void(0)"><h6 class="section-label mt-75 mb-0">Pages</h6></a>
+          <a role="button"><h6 class="section-label mt-75 mb-0">Pages</h6></a>
         </li>
         @if ((pages | filter: searchTextCtrl.value:'title').length) {
           @for (page of pages | filter: searchTextCtrl.value:'title' | slice: 0:4; track page; let i = $index) {
@@ -61,7 +61,7 @@
 
         <!-- Files -->
         <li class="d-flex align-items-center">
-          <a href="javascript:void(0)"><h6 class="section-label mt-75 mb-0">Files</h6></a>
+          <a role="button"><h6 class="section-label mt-75 mb-0">Files</h6></a>
         </li>
         @if ((files | filter: searchTextCtrl.value:'title').length) {
           @for (file of files | filter: searchTextCtrl.value:'title' | slice: 0:4; track file) {
@@ -69,7 +69,7 @@
               class="auto-suggestion"
               [ngClass]="{ current_item: i === activeIndex }"
               >
-              <a class="d-flex align-items-center justify-content-between w-100" href="javascript:void(0)"
+              <a class="d-flex align-items-center justify-content-between w-100" role="button"
                 ><div class="d-flex">
                 <div class="mr-75"><img [src]="file.file" alt="png" height="32" /></div>
                 <div class="search-data">
@@ -96,12 +96,12 @@
 
           <!-- Members -->
           <li class="d-flex align-items-center">
-            <a href="javascript:void(0)"><h6 class="section-label mt-75 mb-0">Members</h6></a>
+            <a role="button"><h6 class="section-label mt-75 mb-0">Members</h6></a>
           </li>
         @if ((contacts | filter: searchTextCtrl.value:'title').length) {
           @for (contact of contacts | filter: searchTextCtrl.value:'title' | slice: 0:4; track contact) {
               <li class="auto-suggestion">
-                <a class="d-flex align-items-center justify-content-between py-50 w-100" href="javascript:void(0)"
+                <a class="d-flex align-items-center justify-content-between py-50 w-100" role="button"
                   ><div class="d-flex align-items-center">
                   <div class="avatar mr-75"><img [src]="contact.img" alt="png" height="32" /></div>
                   <div class="search-data">

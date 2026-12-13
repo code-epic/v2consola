@@ -79,7 +79,7 @@
               <div class="orbital-ring" [class.paused]="!sandraMonitor.scanning && !autoRefreshEnabled"></div>
               <div class="sandra-logo-emblem">
                 <img src="assets/images/logo/sandra.png" alt="Sandra Core"
-                  onerror="this.src='assets/images/logo/logo.svg'" />
+                  (error)="$any($event.target).src = 'assets/images/logo/logo.svg'" />
               </div>
             </div>
             <span class="hub-caption">SANDRA CORE</span>
@@ -568,7 +568,7 @@
             <div class="orbital-ring"></div>
             <div class="sandra-logo-emblem">
               <img src="assets/images/logo/sandra.png" alt="Sandra Core"
-                onerror="this.src='assets/images/logo/logo.svg'" />
+                (error)="$any($event.target).src = 'assets/images/logo/logo.svg'" />
             </div>
           </div>
           <h6 class="font-weight-bold text-slate mb-25">Sandra Digital inspeccionando motor...</h6>

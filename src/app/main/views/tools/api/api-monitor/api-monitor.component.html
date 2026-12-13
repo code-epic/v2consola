@@ -78,7 +78,7 @@
                 <div class="orb-ring" [class.paused]="!streamActive && !pulsing"></div>
                 <div class="orb-core">
                   <img src="assets/images/logo/sandra.png" alt="Sandra Core"
-                    onerror="this.src='assets/images/logo/logo.svg'" />
+                    (error)="$any($event.target).src = 'assets/images/logo/logo.svg'" />
                 </div>
               </div>
               <span class="node-label">SANDRA SENSORES</span>
