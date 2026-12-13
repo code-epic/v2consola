@@ -92,7 +92,22 @@
     <div class="ul-toolbar-card mb-2">
       <div class="toolbar-filters-grid">
         <div class="filter-col">
-          <label class="ul-field-label"><i class="fa fa-shield"></i> Filtrar por Perfil</label>
+          <label class="ul-field-label"><i class="fa fa-cubes"></i> 1. Aplicación</label>
+          <ng-select
+            class="ul-ng-select"
+            [items]="lstAppsDominio"
+            bindLabel="label"
+            bindValue="id"
+            [formControl]="selectedAppCtrl"
+            (change)="onAppFilterChange()"
+            [clearable]="true"
+            appendTo="body"
+            placeholder="Todas las aplicaciones">
+          </ng-select>
+        </div>
+
+        <div class="filter-col">
+          <label class="ul-field-label"><i class="fa fa-shield"></i> 2. Perfil</label>
           <ng-select
             class="ul-ng-select"
             [items]="lstPerfil"
@@ -107,7 +122,7 @@
         </div>
 
         <div class="filter-col filter-search-col">
-          <label class="ul-field-label"><i class="fa fa-search"></i> Buscar Usuario</label>
+          <label class="ul-field-label"><i class="fa fa-search"></i> 3. Usuario</label>
           <div class="ul-search-box">
             <i class="fa fa-search"></i>
             <input
@@ -238,16 +253,13 @@
             </ng-template>
           </ngx-datatable-column>
 
-          <!-- Acciones -->
-          <ngx-datatable-column name="ACCIONES" [width]="155" [sortable]="false" [canAutoResize]="false" cellClass="tbl-actions-col" headerClass="tbl-actions-header">
+          <!-- Acciones: solo Editar + 3 puntos según privilegios y alcance -->
+          <ngx-datatable-column name="ACCIONES" [width]="115" [sortable]="false" [canAutoResize]="false" cellClass="tbl-actions-col" headerClass="tbl-actions-header">
             <ng-template ngx-datatable-cell-template let-row="row">
               <div class="tbl-actions-group">
-                <button type="button" class="tbl-action-btn action-edit" (click)="EditarUser(row)" title="Editar Usuario">
-                  <i class="fa fa-pencil"></i>
-                </button>
-                @if (puede('CambiarClave')) {
-                  <button type="button" class="tbl-action-btn action-key" (click)="openChangePasswordModal(row, modalChangePass)" title="Cambiar Contraseña">
-                    <i class="fa fa-key"></i>
+                @if (canWriteUserDominio(row)) {
+                  <button type="button" class="tbl-action-btn action-edit" (click)="EditarUser(row)" title="Editar Usuario">
+                    <i class="fa fa-pencil"></i>
                   </button>
                 }
                 <div ngbDropdown container="body" class="d-inline-block">
@@ -256,10 +268,12 @@
                   </button>
                   <div ngbDropdownMenu class="dropdown-menu-right ul-context-menu py-1">
                     <div class="context-header px-2 py-50">&#64;{{ row.login }}</div>
-                    <a (click)="EditarUser(row)" ngbDropdownItem class="dropdown-item">
-                      <i class="fa fa-pencil mr-1"></i> Editar Perfil
-                    </a>
-                    @if (puede('CambiarClave')) {
+                    @if (canWriteUserDominio(row)) {
+                      <a (click)="EditarUser(row)" ngbDropdownItem class="dropdown-item">
+                        <i class="fa fa-pencil mr-1"></i> Editar Perfil
+                      </a>
+                    }
+                    @if (puede('CambiarClave') && canWriteUserDominio(row)) {
                       <a (click)="openChangePasswordModal(row, modalChangePass)" ngbDropdownItem class="dropdown-item">
                         <i class="fa fa-key mr-1"></i> Cambiar Clave
                       </a>
@@ -269,18 +283,18 @@
                         <i class="fa fa-print mr-1"></i> Imprimir Caución
                       </a>
                     }
-                    @if (puede('DesactivarTOTP') && tieneTotpActivo(row)) {
+                    @if (puede('DesactivarTOTP') && tieneTotpActivo(row) && canWriteUserDominio(row)) {
                       <a (click)="DesactivarTOTP(row)" ngbDropdownItem class="dropdown-item text-warning">
                         <i class="fa fa-shield mr-1"></i> Desactivar TOTP
                       </a>
                     }
-                    @if (row.bloqueo) {
+                    @if (row.bloqueo && canWriteUserDominio(row)) {
                       <div class="dropdown-divider"></div>
                       <a (click)="DesbloquearUser(row)" ngbDropdownItem class="dropdown-item text-warning">
                         <i class="fa fa-unlock mr-1"></i> Desbloquear Acceso
                       </a>
                     }
-                    @if (puede('EliminarUsuario')) {
+                    @if (puede('EliminarUsuario') && canWriteUserDominio(row)) {
                       <div class="dropdown-divider"></div>
                       <a (click)="EliminarUser(row)" ngbDropdownItem class="dropdown-item text-danger">
                         <i class="fa fa-trash-o mr-1"></i> Eliminar Usuario
@@ -327,29 +341,51 @@
             <div class="card-bottom">
               <span class="sub-muted">{{ (row.firmadigital?.tiempo | date: 'dd/MM/yyyy') || 'Sin accesos' }}</span>
               <div class="tbl-actions-group">
-                <button type="button" class="tbl-action-btn action-edit" (click)="EditarUser(row)" title="Editar">
-                  <i class="fa fa-pencil"></i>
-                </button>
-                @if (puede('CambiarClave')) {
-                  <button type="button" class="tbl-action-btn action-key" (click)="openChangePasswordModal(row, modalChangePass)" title="Cambiar Clave">
-                    <i class="fa fa-key"></i>
+                @if (canWriteUserDominio(row)) {
+                  <button type="button" class="tbl-action-btn action-edit" (click)="EditarUser(row)" title="Editar">
+                    <i class="fa fa-pencil"></i>
                   </button>
                 }
-                @if (puede('DesactivarTOTP') && tieneTotpActivo(row)) {
-                  <button type="button" class="tbl-action-btn action-unlock" (click)="DesactivarTOTP(row)" title="Desactivar TOTP (2FA)">
-                    <i class="fa fa-shield"></i>
+                <div ngbDropdown container="body" class="d-inline-block">
+                  <button ngbDropdownToggle type="button" class="tbl-action-btn action-more hide-arrow" title="Más Opciones">
+                    <i class="fa fa-ellipsis-v"></i>
                   </button>
-                }
-                @if (row.bloqueo) {
-                  <button type="button" class="tbl-action-btn action-unlock" (click)="DesbloquearUser(row)" title="Desbloquear">
-                    <i class="fa fa-unlock"></i>
-                  </button>
-                }
-                @if (puede('EliminarUsuario')) {
-                  <button type="button" class="tbl-action-btn action-delete" (click)="EliminarUser(row)" title="Eliminar">
-                    <i class="fa fa-trash-o"></i>
-                  </button>
-                }
+                  <div ngbDropdownMenu class="dropdown-menu-right ul-context-menu py-1">
+                    <div class="context-header px-2 py-50">&#64;{{ row.login }}</div>
+                    @if (canWriteUserDominio(row)) {
+                      <a (click)="EditarUser(row)" ngbDropdownItem class="dropdown-item">
+                        <i class="fa fa-pencil mr-1"></i> Editar Perfil
+                      </a>
+                    }
+                    @if (puede('CambiarClave') && canWriteUserDominio(row)) {
+                      <a (click)="openChangePasswordModal(row, modalChangePass)" ngbDropdownItem class="dropdown-item">
+                        <i class="fa fa-key mr-1"></i> Cambiar Clave
+                      </a>
+                    }
+                    @if (!isBDV && puede('GenerarCaucion')) {
+                      <a (click)="GeneraCaucion(row)" ngbDropdownItem class="dropdown-item">
+                        <i class="fa fa-print mr-1"></i> Imprimir Caución
+                      </a>
+                    }
+                    @if (puede('DesactivarTOTP') && tieneTotpActivo(row) && canWriteUserDominio(row)) {
+                      <a (click)="DesactivarTOTP(row)" ngbDropdownItem class="dropdown-item text-warning">
+                        <i class="fa fa-shield mr-1"></i> Desactivar TOTP
+                      </a>
+                    }
+                    @if (row.bloqueo && canWriteUserDominio(row)) {
+                      <div class="dropdown-divider"></div>
+                      <a (click)="DesbloquearUser(row)" ngbDropdownItem class="dropdown-item text-warning">
+                        <i class="fa fa-unlock mr-1"></i> Desbloquear Acceso
+                      </a>
+                    }
+                    @if (puede('EliminarUsuario') && canWriteUserDominio(row)) {
+                      <div class="dropdown-divider"></div>
+                      <a (click)="EliminarUser(row)" ngbDropdownItem class="dropdown-item text-danger">
+                        <i class="fa fa-trash-o mr-1"></i> Eliminar Usuario
+                      </a>
+                    }
+                  </div>
+                </div>
               </div>
             </div>
           </article>

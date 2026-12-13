@@ -12,6 +12,7 @@ import autoTable from 'jspdf-autotable';
 import { UtilService } from '@services/util/util.service';
 import { Sha256Service } from '@services/util/sha256';
 import { IPrivilegioMenu, LoginService } from '@services/seguridad/login.service';
+import { DominioService } from '@services/seguridad/dominio.service';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
 import { CoreDirectivesModule } from '@core/directives/directives';
@@ -97,12 +98,15 @@ export class UserListComponent implements OnInit, OnDestroy {
   public isPasswordInvalid: boolean = false;
   public isOtpInvalid: boolean = false;
 
+  selectedAppCtrl = new FormControl<string | null>(null);
   selectedProfileCtrl = new FormControl('');
   searchValueCtrl = new FormControl('');
   newPasswordCtrl = new FormControl('');
   confirmPasswordCtrl = new FormControl('');
 
   public lstPerfil = []; // Asegúrate de cargar esta lista, por ejemplo en ngOnInit
+  public lstPerfilAll: any[] = [];
+  public lstAppsDominio: { id: string; nombre: string; label?: string }[] = [];
   public selectedProfile: string = undefined; // Propiedad para el ngModel del nuevo select
   public selectedStatusFilter: string = 'all'; // 'all' | 'activos' | 'bloqueados'
   public displayMode: 'table' | 'cards' = 'table';
@@ -201,7 +205,75 @@ export class UserListComponent implements OnInit, OnDestroy {
     private utilService: UtilService,
     private sha256: Sha256Service,
     private loginService: LoginService,
+    public dominioService: DominioService,
   ) { }
+
+  private getUserAppIds(user: any): string[] {
+    const ids = new Set<string>();
+    if (user?.sistema) ids.add(String(user.sistema).trim());
+    if (Array.isArray(user?.Aplicacion)) {
+      for (const a of user.Aplicacion) {
+        if (a?.id) ids.add(String(a.id).trim());
+      }
+    }
+    return Array.from(ids).filter(Boolean);
+  }
+
+  private userMatchesConnectedDominio(user: any): boolean {
+    if (!this.dominioService.hasDominio()) return true;
+    const appIds = this.getUserAppIds(user);
+    return appIds.some((id) => this.dominioService.canAccessApp(id));
+  }
+
+  public canWriteUserDominio(user: any): boolean {
+    if (!this.dominioService.hasDominio()) return true;
+    const appIds = this.getUserAppIds(user);
+    if (appIds.length === 0) return this.dominioService.canWriteAny();
+    return appIds.some((id) => this.dominioService.canWriteApp(id));
+  }
+
+  private cargarAppsDominio(): void {
+    const req: IAPICore = {
+      funcion: environment.functions.CONSULTAR_APLICACIONES,
+      parametros: '',
+      valores: {},
+    };
+    this.apiService.Ejecutar(req).subscribe({
+      next: (data) => {
+        const raw = Array.isArray(data) ? data : [];
+        const filtradas = this.dominioService.filterByDominio(raw, (e) => e);
+        this.lstAppsDominio = filtradas.map((e: any) => ({
+          id: e.id,
+          nombre: e.nombre || e.id,
+          label: e.nombre ? `${e.nombre} (${e.id})` : e.id,
+        }));
+      },
+      error: () => {
+        const dom = this.dominioService.getDominio();
+        this.lstAppsDominio = (dom?.sistemas || []).map((s) => ({
+          id: s.id,
+          nombre: s.id,
+          label: s.id,
+        }));
+      },
+    });
+  }
+
+  onAppFilterChange(): void {
+    const appId = (this.selectedAppCtrl.value || '').toLowerCase().trim();
+    if (!appId) {
+      this.lstPerfil = [...this.lstPerfilAll];
+    } else {
+      this.lstPerfil = this.lstPerfilAll.filter(
+        (p: any) => String(p?.aplicacion || '').toLowerCase().trim() === appId,
+      );
+      const currentProf = this.selectedProfileCtrl.value;
+      if (currentProf && !this.lstPerfil.some((p: any) => p.nombre === currentProf)) {
+        this.selectedProfileCtrl.setValue(null);
+      }
+    }
+    this.applyCombinedFilters();
+  }
 
   async ngOnInit() {
     this.cargarPrivilegiosComponente();
@@ -210,6 +282,7 @@ export class UserListComponent implements OnInit, OnDestroy {
     );
 
     this.isBDV = this.apiService.ConsultaSistemaBDV()
+    this.cargarAppsDominio();
     this.ListarPerfiles();
     await this.listarUsuarios();
 
@@ -244,8 +317,12 @@ export class UserListComponent implements OnInit, OnDestroy {
     this.xAPI.parametros = '';
     this.apiService.Ejecutar(this.xAPI).subscribe(
       (data) => {
-        // console.log(data)
-        this.lstPerfil = data;
+        const filtrados = this.dominioService.filterByDominio(
+          Array.isArray(data) ? data : [],
+          (p: any) => p?.aplicacion,
+        );
+        this.lstPerfilAll = filtrados;
+        this.lstPerfil = [...filtrados];
       },
       (error) => {
         console.error('Error al cargar perfiles', error);
@@ -256,6 +333,7 @@ export class UserListComponent implements OnInit, OnDestroy {
   applyCombinedFilters() {
     const searchVal = (this.searchValueCtrl.value || '').toLowerCase().trim();
     const profileVal = this.selectedProfileCtrl.value;
+    const appVal = (this.selectedAppCtrl.value || '').toLowerCase().trim();
     const statusVal = this.selectedStatusFilter;
 
     this.rowData = this.tempData.filter(d => {
@@ -270,6 +348,12 @@ export class UserListComponent implements OnInit, OnDestroy {
         matchProfile = d.Perfil && (d.Perfil.descripcion === profileVal || d.Perfil.nombre === profileVal);
       }
 
+      let matchApp = true;
+      if (appVal) {
+        const appIds = this.getUserAppIds(d).map((x) => x.toLowerCase());
+        matchApp = appIds.includes(appVal);
+      }
+
       let matchStatus = true;
       if (statusVal === 'activos') {
         matchStatus = this.isUserActive(d);
@@ -277,7 +361,7 @@ export class UserListComponent implements OnInit, OnDestroy {
         matchStatus = !this.isUserActive(d);
       }
 
-      return matchSearch && matchProfile && matchStatus;
+      return matchSearch && matchProfile && matchApp && matchStatus;
     });
 
     this.count = this.rowData.length;
@@ -307,6 +391,8 @@ export class UserListComponent implements OnInit, OnDestroy {
 
   verTodos() {
     this.searchValueCtrl.setValue('');
+    this.selectedAppCtrl.setValue(null);
+    this.lstPerfil = [...this.lstPerfilAll];
     this.selectedProfileCtrl.setValue(null);
     this.selectedStatusFilter = 'all';
     this.rowData = [...this.tempData];
@@ -333,16 +419,19 @@ export class UserListComponent implements OnInit, OnDestroy {
         // Limpiar contadores anteriores para evitar fugas de memoria
         this.clearAllCountdowns();
 
-        data.sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+        const rawList = Array.isArray(data) ? data : [];
+        const domainUsers = rawList.filter((u) => this.userMatchesConnectedDominio(u));
+
+        domainUsers.sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
 
         // Iniciar contadores para usuarios bloqueados
-        data.forEach(user => {
+        domainUsers.forEach(user => {
           if (user.bloqueo) {
             this.startCountdown(user);
           }
         });
 
-        this.rowData = data;
+        this.rowData = domainUsers;
         this.tempData = [...this.rowData];
         this.count = this.rowData.length;
         this.applyCombinedFilters();

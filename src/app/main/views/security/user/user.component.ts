@@ -57,6 +57,7 @@ import { ContentHeaderComponent } from "app/layout/components/content-header/con
 import { CoreDirectivesModule } from "@core/directives/directives";
 import { CorePipesModule } from "@core/pipes/pipes.module";
 import { SandraHelpDotComponent } from "app/layout/components/sandra-help-dot/sandra-help-dot.component";
+import { DominioService } from "@services/seguridad/dominio.service";
 
 @Component({
   selector: "app-user",
@@ -214,11 +215,17 @@ export class UserComponent implements OnInit, OnDestroy {
   refrescarAppsDominio(): void {
     const usados = new Set(this.dominioSistemas.map((s) => s.id));
     this.dominioAppsOpciones = [
-      { id: this.APP_TODAS, nombre: "TODAS LAS APLICACIONES", todas: true },
+      {
+        id: this.APP_TODAS,
+        nombre: "TODAS LAS APLICACIONES",
+        todas: true,
+        disabled: !this.dominioService.canWriteAny(),
+      },
       ...(this.lstAplicacion || []).map((a) => ({
         id: a.id,
         nombre: a.nombre,
         yaAgregada: usados.has(a.id),
+        disabled: !this.dominioService.canWriteApp(a),
       })),
     ];
   }
@@ -288,7 +295,10 @@ export class UserComponent implements OnInit, OnDestroy {
   agregarSistemaDominio(): void {
     const id0 = (this.dominioAppCtrl.value || "").toString().trim();
     const ids = id0 === this.APP_TODAS
-      ? (this.lstAplicacion || []).map((a) => a.id).filter(Boolean)
+      ? (this.lstAplicacion || [])
+          .filter((a) => this.dominioService.canWriteApp(a))
+          .map((a) => a.id)
+          .filter(Boolean)
       : id0
         ? [id0]
         : [];
@@ -740,6 +750,7 @@ export class UserComponent implements OnInit, OnDestroy {
     private modalService: NgbModal,
     private cdr: ChangeDetectorRef,
     private ngZone: NgZone,
+    public dominioService: DominioService,
   ) {
     this.userService.iniciarObjeto();
     this.CargarListaEndPoint();
@@ -1205,8 +1216,13 @@ export class UserComponent implements OnInit, OnDestroy {
     this.xAPI.parametros = "";
     await this.apiService.Ejecutar(this.xAPI).subscribe(
       async (data) => {
-        this.lstAplicacion = (Array.isArray(data) ? data : []).map((e) => {
+        const filtradas = this.dominioService.filterByDominio(
+          Array.isArray(data) ? data : [],
+          (e) => e,
+        );
+        this.lstAplicacion = filtradas.map((e) => {
           e.name = `${e.id}  (${e.nombre})`;
+          e.disabled = !this.dominioService.canWriteApp(e);
           return e;
         });
         this.actualizarAppsParaReglas();
@@ -1640,6 +1656,19 @@ export class UserComponent implements OnInit, OnDestroy {
   }
 
   ok(tipo: number) {
+    const loginLimpio = (this.usuario?.login || this.iUserLoginCtrl.value || "")
+      .toString()
+      .trim();
+    if (!loginLimpio) {
+      this.utilservice.AlertMini(
+        "top-end",
+        "error",
+        "El campo usuario (login) no puede estar en blanco.",
+        3000,
+      );
+      return;
+    }
+    this.usuario.login = loginLimpio;
     let fnx = {
       coleccion: environment.colecciones.USUARIO,
       objeto: this.usuario,
@@ -1912,6 +1941,15 @@ export class UserComponent implements OnInit, OnDestroy {
   }
 
   async registrarUsuario() {
+    if (!this.validateUserForm()) {
+      this.utilservice.AlertMini(
+        "top-end",
+        "error",
+        "Debe completar los campos obligatorios (incluyendo un usuario/login válido).",
+        3000,
+      );
+      return;
+    }
     await this.getUserApp();
     let texto = "registrar";
     Swal.fire({
@@ -1932,36 +1970,12 @@ export class UserComponent implements OnInit, OnDestroy {
 
   validateUserForm(): boolean {
     if (!this.dominioValido) return false;
-    if (
-      this.iUserLoginCtrl.value == "" ||
-      this.iUserLoginCtrl.value == undefined
-    )
-      return false;
-    if (
-      this.iUserCedulaCtrl.value == "" ||
-      this.iUserCedulaCtrl.value == undefined
-    )
-      return false;
-    if (
-      this.iUserNombreCtrl.value == "" ||
-      this.iUserNombreCtrl.value == undefined
-    )
-      return false;
-    if (
-      this.iUserDescripcionCtrl.value == "" ||
-      this.iUserDescripcionCtrl.value == undefined
-    )
-      return false;
-    if (
-      this.iUserCorreoCtrl.value == "" ||
-      this.iUserCorreoCtrl.value == undefined
-    )
-      return false;
-    if (
-      this.descripcionCtrl.value == "" ||
-      this.descripcionCtrl.value == undefined
-    )
-      return false;
+    if (!(this.iUserLoginCtrl.value || "").toString().trim()) return false;
+    if (!(this.iUserCedulaCtrl.value || "").toString().trim()) return false;
+    if (!(this.iUserNombreCtrl.value || "").toString().trim()) return false;
+    if (!(this.iUserDescripcionCtrl.value || "").toString().trim()) return false;
+    if (!(this.iUserCorreoCtrl.value || "").toString().trim()) return false;
+    if (!(this.descripcionCtrl.value || "").toString().trim()) return false;
     return true;
   }
 
