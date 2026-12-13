@@ -601,17 +601,19 @@
                             </span>
                           </div>
                           <div class="d-flex align-items-center" style="gap: 6px;">
-                            <button *sandraPriv="'generar_token'; route: 'applications/install'"
-                              type="button"
-                              class="btn btn-sm btn-primary d-inline-flex align-items-center"
-                              (click)="confirmarGenerarJwt()"
-                              [disabled]="isGeneratingJwt"
-                              ngbTooltip="Emitir un nuevo token JWT para esta aplicación y copiarlo"
-                              placement="top"
-                              container="body">
-                              <span [data-feather]="'shield'" [size]="14" class="mr-50"></span>
-                              <span>{{ isGeneratingJwt ? 'Generando...' : 'Generar JWT' }}</span>
-                            </button>
+                            @if (canWriteAppDominio(iApp?.identificador || iApp?.id || iApp?.nombre)) {
+                              <button *sandraPriv="'generar_token'; route: 'applications/install'"
+                                type="button"
+                                class="btn btn-sm btn-primary d-inline-flex align-items-center"
+                                (click)="confirmarGenerarJwt()"
+                                [disabled]="isGeneratingJwt"
+                                ngbTooltip="Emitir un nuevo token JWT para esta aplicación y copiarlo"
+                                placement="top"
+                                container="body">
+                                <span [data-feather]="'shield'" [size]="14" class="mr-50"></span>
+                                <span>{{ isGeneratingJwt ? 'Generando...' : 'Generar JWT' }}</span>
+                              </button>
+                            }
                             <button
                               type="button"
                               class="backup-icon-action-btn backup-icon-primary"
@@ -679,15 +681,17 @@
                                             <span [data-feather]="'copy'" [size]="14"></span>
                                           </button>
                                         }
-                                        <button *sandraPriv="'eliminar_token'; route: 'applications/install'"
-                                          type="button"
-                                          class="backup-icon-action-btn backup-icon-danger"
-                                          (click)="confirmarRevocarJwt(tk)"
-                                          [ngbTooltip]="'Revocar y eliminar JWT de ' + tk.login + '@' + tk.sistema"
-                                          placement="top"
-                                          container="body">
-                                          <span [data-feather]="'trash-2'" [size]="14"></span>
-                                        </button>
+                                        @if (canWriteAppDominio(tk.aplicacion_id || tk.sistema)) {
+                                          <button *sandraPriv="'eliminar_token'; route: 'applications/install'"
+                                            type="button"
+                                            class="backup-icon-action-btn backup-icon-danger"
+                                            (click)="confirmarRevocarJwt(tk)"
+                                            [ngbTooltip]="'Revocar y eliminar JWT de ' + tk.login + '@' + tk.sistema"
+                                            placement="top"
+                                            container="body">
+                                            <span [data-feather]="'trash-2'" [size]="14"></span>
+                                          </button>
+                                        }
                                       </div>
                                     </td>
                                   </tr>

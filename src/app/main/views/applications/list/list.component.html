@@ -477,7 +477,7 @@
             </ng-template>
             <ng-template ngx-datatable-cell-template let-row="row">
               <div class="d-flex align-items-center justify-content-center" style="gap: 6px;">
-                @if (!isAppClonada(row)) {
+                @if (!isAppClonada(row) && canWriteAppDominio(row)) {
                   <button *sandraPriv="'clonar'; route: 'applications/list'" type="button"
                     class="git-icon-btn"
                     (click)="Clonar(row)"
@@ -489,24 +489,26 @@
                 }
 
                 @if (isAppClonada(row)) {
-                  <button *sandraPriv="'actualizar'; route: 'applications/list'" type="button"
-                    class="git-icon-btn"
-                    (click)="Pull(row)"
-                    [disabled]="gitOp.active && (gitOp.phase === 'connecting' || gitOp.phase === 'running')"
-                    [ngbTooltip]="'Actualizar repositorio ' + row.proyecto"
-                    placement="top" container="body">
-                    <span [data-feather]="'git-pull-request'" [size]="14"></span>
-                  </button>
-
-                  @if (hasMultipleBranches(row)) {
-                    <button *sandraPriv="'fusionar'; route: 'applications/list'" type="button"
+                  @if (canWriteAppDominio(row)) {
+                    <button *sandraPriv="'actualizar'; route: 'applications/list'" type="button"
                       class="git-icon-btn"
-                      (click)="Modal(ModalMerge, row)"
+                      (click)="Pull(row)"
                       [disabled]="gitOp.active && (gitOp.phase === 'connecting' || gitOp.phase === 'running')"
-                      [ngbTooltip]="'Fusionar ramas en ' + row.proyecto"
+                      [ngbTooltip]="'Actualizar repositorio ' + row.proyecto"
                       placement="top" container="body">
-                      <span [data-feather]="'git-merge'" [size]="14"></span>
+                      <span [data-feather]="'git-pull-request'" [size]="14"></span>
                     </button>
+
+                    @if (hasMultipleBranches(row)) {
+                      <button *sandraPriv="'fusionar'; route: 'applications/list'" type="button"
+                        class="git-icon-btn"
+                        (click)="Modal(ModalMerge, row)"
+                        [disabled]="gitOp.active && (gitOp.phase === 'connecting' || gitOp.phase === 'running')"
+                        [ngbTooltip]="'Fusionar ramas en ' + row.proyecto"
+                        placement="top" container="body">
+                        <span [data-feather]="'git-merge'" [size]="14"></span>
+                      </button>
+                    }
                   }
 
                   <button *sandraPriv="'ver_logs'; route: 'applications/list'" type="button"

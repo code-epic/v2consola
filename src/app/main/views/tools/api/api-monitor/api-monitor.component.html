@@ -17,10 +17,12 @@
                 <span>Aplicaciones</span>
               </a>
 
-              <a routerLink="/tools/applications/api-cache" class="btn-pastel-back" ngbTooltip="Ir al Monitor de Caché RAM">
-                <span [data-feather]="'cpu'" [size]="13"></span>
-                <span>Caché RAM</span>
-              </a>
+              @if (canViewCacheRam) {
+                <a routerLink="/tools/applications/api-cache" class="btn-pastel-back" ngbTooltip="Ir al Monitor de Caché RAM">
+                  <span [data-feather]="'cpu'" [size]="13"></span>
+                  <span>Caché RAM</span>
+                </a>
+              }
 
               <span class="stream-status-pill" [class.live]="streamActive">
                 <span class="stream-dot" [class.pulsing]="streamActive"></span>

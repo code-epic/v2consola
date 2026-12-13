@@ -22,6 +22,7 @@ import { CorePipesModule } from '@core/pipes/pipes.module';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
 import { ApiService, IAPICore } from '@services/apicore/api.service';
 import { UtilService } from '@services/util/util.service';
+import { DominioService } from '@services/seguridad/dominio.service';
 
 export interface ApiVersionMetrica {
   version: string;
@@ -430,7 +431,12 @@ export class ApiMonitorComponent implements OnInit, OnDestroy {
     private apiService: ApiService,
     private utilservice: UtilService,
     private cdr: ChangeDetectorRef,
+    public dominioService: DominioService,
   ) {}
+
+  get canViewCacheRam(): boolean {
+    return this.dominioService.hasAnyContext('GESTION_API');
+  }
 
   ngOnInit(): void {
     this.contentHeader = {
@@ -494,13 +500,19 @@ export class ApiMonitorComponent implements OnInit, OnDestroy {
           this.lastPulseAt = new Date();
           this.nextPulseInSec = this.streamIntervalSec;
 
-          const rawList: ApiAppTelemetria[] = Array.isArray(data)
+          const rawListAll: ApiAppTelemetria[] = Array.isArray(data)
             ? data
             : Array.isArray(data?.Cuerpo)
               ? data.Cuerpo
               : data && typeof data === 'object' && data.estadisticas_funciones
                 ? [data]
                 : [];
+          const rawList = rawListAll.filter((app) =>
+            this.dominioService.canAccessAnyContext(
+              { id: app?.codigo_app, nombre: app?.aplicacion },
+              ['SENSORES', 'MONITOREO_SOCKETS'],
+            ),
+          );
 
           // Preservar estado expandido y calcular deltas en vivo por función
           const expandedSet = new Set<string>();

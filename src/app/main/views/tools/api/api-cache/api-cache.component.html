@@ -35,17 +35,19 @@
           <span>{{ autoRefreshEnabled ? 'Auto 15s' : 'Pausado' }}</span>
         </button>
 
-        <button
-          type="button"
-          class="cache-btn-danger"
-          (click)="confirmarPurgarTodo()"
-          [disabled]="isPurging || cachedApis.length === 0"
-          ngbTooltip="Purgar todas las definiciones de API almacenadas en memoria RAM"
-          placement="bottom"
-          container="body">
-          <span [data-feather]="'trash-2'" [size]="15"></span>
-          <span>Purgar Memoria ({{ cachedApis.length }})</span>
-        </button>
+        @if (canPurgeAllDominio) {
+          <button
+            type="button"
+            class="cache-btn-danger"
+            (click)="confirmarPurgarTodo()"
+            [disabled]="isPurging || cachedApis.length === 0"
+            ngbTooltip="Purgar todas las definiciones de API almacenadas en memoria RAM"
+            placement="bottom"
+            container="body">
+            <span [data-feather]="'trash-2'" [size]="15"></span>
+            <span>Purgar Memoria ({{ cachedApis.length }})</span>
+          </button>
+        }
 
         <button
           type="button"
@@ -262,16 +264,20 @@
                   {{ entry.expira_en | date:'HH:mm:ss' }}
                 </td>
                 <td class="text-right">
-                  <button
-                    type="button"
-                    class="cache-icon-btn-sm danger"
-                    (click)="confirmarInvalidarApi(entry)"
-                    [disabled]="isPurging"
-                    [ngbTooltip]="'Invalidar de memoria RAM: ' + getInvalidateTarget(entry)"
-                    placement="top"
-                    container="body">
-                    <span [data-feather]="'trash-2'" [size]="14"></span>
-                  </button>
+                  @if (canWriteApiDominio(entry)) {
+                    <button
+                      type="button"
+                      class="cache-icon-btn-sm danger"
+                      (click)="confirmarInvalidarApi(entry)"
+                      [disabled]="isPurging"
+                      [ngbTooltip]="'Invalidar de memoria RAM: ' + getInvalidateTarget(entry)"
+                      placement="top"
+                      container="body">
+                      <span [data-feather]="'trash-2'" [size]="14"></span>
+                    </button>
+                  } @else {
+                    <span class="badge badge-light-warning font-small-1">Modo lectura</span>
+                  }
                 </td>
               </tr>
             }

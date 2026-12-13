@@ -4,6 +4,7 @@ import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { NgbModal, NgbModalConfig, NgbModule, NgbNav } from '@ng-bootstrap/ng-bootstrap';
 import { ApiService, IAPICore } from '@services/apicore/api.service';
+import { DominioService } from '@services/seguridad/dominio.service';
 import { UtilService } from '@services/util/util.service';
 import { ColumnMode, DatatableComponent, NgxDatatableModule } from '@swimlane/ngx-datatable';
 import { environment } from 'environments/environment';
@@ -227,8 +228,14 @@ export class MenuComponent implements OnInit {
     public utilservice: UtilService,
     private modalService: NgbModal,
     private cdr: ChangeDetectorRef,
-    private ngZone: NgZone
+    private ngZone: NgZone,
+    public dominioService: DominioService
   ) {}
+
+  get canWriteCurrentAppDominio(): boolean {
+    if (!this.aplicacion?.id) return this.dominioService.canWriteAny();
+    return this.dominioService.canWriteApp(this.aplicacion);
+  }
 
   ngOnInit(): void {
     this.contentHeader = {
@@ -281,7 +288,8 @@ export class MenuComponent implements OnInit {
             ? [cuerpo]
             : [];
 
-          this.aplicacione = rawItems.map((e: any) => {
+          const filtrados = this.dominioService.filterByDominio(rawItems, (e: any) => e);
+          this.aplicacione = filtrados.map((e: any) => {
             if (!e || typeof e !== 'object') return { id: '', nombre: '' };
             e.name = e.nomb || e.nombre || e.id;
             return e;
@@ -471,6 +479,10 @@ export class MenuComponent implements OnInit {
   // ============================================================================
 
   ok(tipo: number): void {
+    if (!this.canWriteCurrentAppDominio) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Tu dominio es de solo lectura para esta aplicación.', 3200);
+      return;
+    }
     if (!this.aplicacion.id || !this.aplicacion.id.trim()) {
       this.utilservice.AlertMini(
         'top-end',

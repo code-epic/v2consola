@@ -11,6 +11,7 @@ import { ForensicExplorerComponent } from './forensic-explorer/forensic-explorer
 import { IniConfigComponent } from './ini-config/ini-config.component';
 import { ApiService, IAPICore, IConfiguracion } from '@services/apicore/api.service';
 import { UtilService } from '@services/util/util.service';
+import { DominioService } from '@services/seguridad/dominio.service';
 import { environment } from 'environments/environment';
 import Swal from 'sweetalert2';
 import jwt_decode from "jwt-decode";
@@ -108,8 +109,19 @@ export class RuleComponent implements OnInit {
   constructor(
     private apiService: ApiService,
     private utilService: UtilService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    public dominioService: DominioService
   ) { }
+
+  get canWriteAppSeleccionada(): boolean {
+    if (!this.aplicacionSeleccionada) return false;
+    return this.dominioService.canWriteApp(this.aplicacionSeleccionada);
+  }
+
+  get isAppSeleccionadaSoloLectura(): boolean {
+    if (!this.aplicacionSeleccionada) return false;
+    return this.dominioService.isReadOnlyApp(this.aplicacionSeleccionada);
+  }
 
   ngOnInit(): void {
     this.token = jwt_decode(sessionStorage.getItem("token"));
@@ -140,10 +152,15 @@ export class RuleComponent implements OnInit {
     this.xAPI.parametros = '';
     this.apiService.Ejecutar(this.xAPI).subscribe(
       (data) => {
-        this.lstAplicaciones = data.map((e) => {
-          e.name = `${e.id}  (${e.nombre})`
-          return e
-        })
+        const filtradas = this.dominioService.filterByDominio(
+          Array.isArray(data) ? data : [],
+          (e) => e,
+        );
+        this.lstAplicaciones = filtradas.map((e) => {
+          e.name = `${e.id}  (${e.nombre})`;
+          e.soloLectura = this.dominioService.isReadOnlyApp(e);
+          return e;
+        });
         this.isLoadingApp = false;
         this.cdr.detectChanges();
       },
@@ -322,6 +339,10 @@ export class RuleComponent implements OnInit {
    * Guarda la configuración actual en la base de datos.
    */
   guardarConfiguracion() {
+    if (!this.canWriteAppSeleccionada) {
+      this.utilService.AlertMini('top-end', 'warning', 'Tu dominio es de solo lectura para esta aplicación.', 3200);
+      return;
+    }
     if (this.isSaving) return;
     this.isSaving = true;
     this.syncConfigFromFormControls();

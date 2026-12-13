@@ -88,6 +88,25 @@ export class DominioService {
     }
   }
 
+  /** Indica si el usuario conectado es root (gobernanza total). */
+  public isRoot(): boolean {
+    const tokenRaw = sessionStorage.getItem('token');
+    if (!tokenRaw || tokenRaw === 'undefined' || tokenRaw === 'null') {
+      return false;
+    }
+    try {
+      const decoded: any = jwt_decode(tokenRaw);
+      const u = String(
+        decoded?.Usuario?.usuario ?? decoded?.Usuario?.login ?? '',
+      )
+        .trim()
+        .toLowerCase();
+      return u === 'root';
+    } catch {
+      return false;
+    }
+  }
+
   /** Indica si el usuario conectado tiene restricciones de Dominio activas. */
   public hasDominio(): boolean {
     return this.getDominio() !== null;

@@ -17,6 +17,7 @@ import { UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
 import { FileService } from '@services/apicore/file.service';
 import { MensajeService } from '@services/util/mensaje.service';
 import { LoginService } from '@services/seguridad/login.service';
+import { DominioService } from '@services/seguridad/dominio.service';
 import Swal from 'sweetalert2';
 import { CoreCommonModule } from '@core/common.module';
 import { CoreDirectivesModule } from '@core/directives/directives';
@@ -257,8 +258,14 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
     private mensajeService: MensajeService,
     private cdr: ChangeDetectorRef,
     private sanitizer: DomSanitizer,
-    private loginService: LoginService
+    private loginService: LoginService,
+    public dominioService: DominioService
   ) { }
+
+  public canWriteAppDominio(appOrId: any): boolean {
+    if (!appOrId) return this.dominioService.canWriteAny();
+    return this.dominioService.canWriteApp(appOrId);
+  }
 
   ngOnInit(): void {
     this.contentHeader = {
@@ -1258,14 +1265,19 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
       next: (data) => {
         this.isLoadingApp = false;
         if (data && data.Cuerpo) {
-          this.dataApp = data.Cuerpo.map((e: any) => {
+          const filtradas = this.dominioService.filterByDominio(
+            Array.isArray(data.Cuerpo) ? data.Cuerpo : [],
+            (e: any) => e,
+          );
+          this.dataApp = filtradas.map((e: any) => {
             const versionStr = e.VERSION || e.version || '';
             e.identificador = e.identificador ?? e.id;
             e.name = versionStr ? `${e.nombre} | ${versionStr}` : e.nombre;
+            e.disabled = !this.dominioService.canWriteApp(e);
             return e;
           });
 
-          if (this.puedeCrearNuevaAplicacion) {
+          if (this.puedeCrearNuevaAplicacion && this.dominioService.canWriteAny()) {
             this.dataApp.push({
               identificador: 'NEW',
               nombre: '+ Registrar Nueva Aplicación',
@@ -1274,8 +1286,9 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
             });
           }
 
-          this.ListaAplicaciones = data.Cuerpo.map((e: any) => {
+          this.ListaAplicaciones = filtradas.map((e: any) => {
             e.name = e.nombre + ' : ' + (e.VERSION || e.version || '');
+            e.disabled = !this.dominioService.canWriteApp(e);
             return e;
           });
         }
@@ -1816,7 +1829,10 @@ export class InstallComponent implements OnInit, AfterViewInit, OnDestroy {
     this.apiService.ListarTokensAplicacion().subscribe({
       next: (list) => {
         this.isLoadingAppTokens = false;
-        this.appTokens = Array.isArray(list) ? list : [];
+        const rawTokens = Array.isArray(list) ? list : [];
+        this.appTokens = rawTokens.filter((t: any) =>
+          this.dominioService.canAccessApp(t?.aplicacion_id || t?.sistema),
+        );
         this.cdr.detectChanges();
       },
       error: () => {

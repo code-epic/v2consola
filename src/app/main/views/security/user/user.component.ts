@@ -213,21 +213,25 @@ export class UserComponent implements OnInit, OnDestroy {
 
   /** Independiente del paso 2 (xaplicacionCtrl): solo lee lstAplicacion. */
   refrescarAppsDominio(): void {
+    const esRoot = this.dominioService.isRoot();
     const usados = new Set(this.dominioSistemas.map((s) => s.id));
-    this.dominioAppsOpciones = [
-      {
-        id: this.APP_TODAS,
-        nombre: "TODAS LAS APLICACIONES",
-        todas: true,
-        disabled: !this.dominioService.canWriteAny(),
-      },
-      ...(this.lstAplicacion || []).map((a) => ({
-        id: a.id,
-        nombre: a.nombre,
-        yaAgregada: usados.has(a.id),
-        disabled: !this.dominioService.canWriteApp(a),
-      })),
-    ];
+    const appsMapped = (this.lstAplicacion || []).map((a) => ({
+      id: a.id,
+      nombre: a.nombre,
+      yaAgregada: usados.has(a.id),
+      disabled: esRoot ? false : !this.dominioService.canWriteApp(a),
+    }));
+    this.dominioAppsOpciones = esRoot
+      ? [
+          {
+            id: this.APP_TODAS,
+            nombre: "TODAS LAS APLICACIONES",
+            todas: true,
+            disabled: false,
+          },
+          ...appsMapped,
+        ]
+      : appsMapped;
   }
 
   /** addTag de ng-select: crea un contexto normalizado y lo registra en la lista. */
@@ -293,10 +297,11 @@ export class UserComponent implements OnInit, OnDestroy {
   }
 
   agregarSistemaDominio(): void {
+    const esRoot = this.dominioService.isRoot();
     const id0 = (this.dominioAppCtrl.value || "").toString().trim();
     const ids = id0 === this.APP_TODAS
       ? (this.lstAplicacion || [])
-          .filter((a) => this.dominioService.canWriteApp(a))
+          .filter((a) => esRoot || this.dominioService.canWriteApp(a))
           .map((a) => a.id)
           .filter(Boolean)
       : id0
@@ -1216,13 +1221,14 @@ export class UserComponent implements OnInit, OnDestroy {
     this.xAPI.parametros = "";
     await this.apiService.Ejecutar(this.xAPI).subscribe(
       async (data) => {
-        const filtradas = this.dominioService.filterByDominio(
-          Array.isArray(data) ? data : [],
-          (e) => e,
-        );
+        const esRoot = this.dominioService.isRoot();
+        const raw = Array.isArray(data) ? data : [];
+        const filtradas = esRoot
+          ? raw
+          : this.dominioService.filterByDominio(raw, (e) => e);
         this.lstAplicacion = filtradas.map((e) => {
           e.name = `${e.id}  (${e.nombre})`;
-          e.disabled = !this.dominioService.canWriteApp(e);
+          e.disabled = esRoot ? false : !this.dominioService.canWriteApp(e);
           return e;
         });
         this.actualizarAppsParaReglas();

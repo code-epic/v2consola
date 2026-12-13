@@ -21,6 +21,7 @@ import {
   ApiService,
 } from '@services/apicore/api.service';
 import { UtilService } from '@services/util/util.service';
+import { DominioService } from '@services/seguridad/dominio.service';
 import Swal from 'sweetalert2';
 
 @Component({
@@ -146,7 +147,18 @@ export class ApiCacheComponent implements OnInit, OnDestroy {
     private apiService: ApiService,
     private utilservice: UtilService,
     private cdr: ChangeDetectorRef,
+    public dominioService: DominioService,
   ) {}
+
+  public canWriteApiDominio(entry: APICacheEntry): boolean {
+    return this.dominioService.canWriteApp(entry?.aplicacion, 'GESTION_API');
+  }
+
+  public get canPurgeAllDominio(): boolean {
+    if (!this.dominioService.hasDominio()) return true;
+    if (!this.dominioService.canWriteAny('GESTION_API')) return false;
+    return this.cachedApis.every((e) => this.canWriteApiDominio(e));
+  }
 
   ngOnInit(): void {
     this.contentHeader = {
@@ -185,13 +197,20 @@ export class ApiCacheComponent implements OnInit, OnDestroy {
         this.isLoading = false;
         this.ttlMin = Number(res?.ttl_min ?? 0);
         this.cacheStats = res?.stats && typeof res.stats === 'object' ? res.stats : {};
-        this.cachedApis = Array.isArray(res?.apis)
+        const rawApis = Array.isArray(res?.apis)
           ? res.apis.map((item) => ({
               ...item,
               segundos_restantes: Math.max(0, Number(item?.segundos_restantes ?? 0)),
             }))
           : [];
-        this.totalCached = Number(res?.total ?? this.cachedApis.length);
+        this.cachedApis = this.dominioService.filterByDominio(
+          rawApis,
+          (item) => item?.aplicacion,
+          'GESTION_API',
+        );
+        this.totalCached = this.dominioService.hasDominio()
+          ? this.cachedApis.length
+          : Number(res?.total ?? this.cachedApis.length);
         this.lastRefreshAt = new Date();
         this.actualizarGraficos();
         this.cdr.detectChanges();
@@ -468,6 +487,10 @@ export class ApiCacheComponent implements OnInit, OnDestroy {
   // =========================================================================
 
   public confirmarInvalidarApi(entry: APICacheEntry): void {
+    if (!this.canWriteApiDominio(entry)) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Tu dominio es de solo lectura para esta aplicación.', 3200);
+      return;
+    }
     const target = this.getInvalidateTarget(entry);
     Swal.fire({
       title: '¿Liberar API de la caché RAM?',
@@ -508,6 +531,10 @@ export class ApiCacheComponent implements OnInit, OnDestroy {
   }
 
   public confirmarPurgarTodo(): void {
+    if (!this.canPurgeAllDominio) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Tu dominio no autoriza purgar toda la memoria caché.', 3200);
+      return;
+    }
     if (this.cachedApis.length === 0) return;
 
     Swal.fire({

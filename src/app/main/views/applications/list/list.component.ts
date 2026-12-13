@@ -27,6 +27,7 @@ import { NgSelectModule } from '@ng-select/ng-select';
 import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration, ChartData } from 'chart.js';
 import Swal from 'sweetalert2';
+import { DominioService } from '@services/seguridad/dominio.service';
 
 import {
   ApiService,
@@ -228,7 +229,12 @@ export class ListComponent implements OnInit, OnDestroy {
     private utilservice: UtilService,
     private mensajeService: MensajeService,
     private cdr: ChangeDetectorRef,
+    public dominioService: DominioService,
   ) {}
+
+  public canWriteAppDominio(app: any): boolean {
+    return this.dominioService.canWriteApp(app);
+  }
 
   get totalApps(): number {
     return this.ListaAplicaciones ? this.ListaAplicaciones.length : 0;
@@ -916,8 +922,8 @@ export class ListComponent implements OnInit, OnDestroy {
         }
 
         const raw = Array.isArray(dbApps?.Cuerpo) ? dbApps.Cuerpo : [];
-        this.ListaAplicaciones = raw
-          .filter((a: any) => !this.isConsola(a))
+        const filtradas = this.dominioService.filterByDominio(raw, (a: any) => a);
+        this.ListaAplicaciones = filtradas
           .map((app: any) => ({
             ...app,
             diskInfo: this.vincularDiskInfoPorProyecto(app, diskList),

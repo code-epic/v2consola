@@ -118,14 +118,20 @@
               </button>
 
               @if (aplicacionSeleccionada && configuracion && !isLoadingConfig) {
-                <button *sandraPriv="'guardar_reglas'; route: 'security/rules'; defaultAllow: true"
-                  type="button"
-                  class="btn-sandra btn-sandra-primary"
-                  (click)="guardarConfiguracion()"
-                  [disabled]="isSaving">
-                  <i class="fa" [ngClass]="isSaving ? 'fa-spinner fa-spin' : 'fa-save'"></i>
-                  <span>{{ isSaving ? 'Guardando...' : 'Guardar Reglas' }}</span>
-                </button>
+                @if (canWriteAppSeleccionada) {
+                  <button *sandraPriv="'guardar_reglas'; route: 'security/rules'; defaultAllow: true"
+                    type="button"
+                    class="btn-sandra btn-sandra-primary"
+                    (click)="guardarConfiguracion()"
+                    [disabled]="isSaving">
+                    <i class="fa" [ngClass]="isSaving ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                    <span>{{ isSaving ? 'Guardando...' : 'Guardar Reglas' }}</span>
+                  </button>
+                } @else {
+                  <span class="badge badge-light-warning px-1 py-50">
+                    <i class="fa fa-eye mr-25"></i> Modo lectura
+                  </span>
+                }
               }
             </div>
           </div>
@@ -892,14 +898,20 @@
                     </button>
                   }
 
-                  <button
-                    type="button"
-                    class="btn-sandra btn-sandra-primary"
-                    (click)="guardarConfiguracion()"
-                    [disabled]="isSaving">
-                    <i class="fa" [ngClass]="isSaving ? 'fa-spinner fa-spin' : 'fa-save'"></i>
-                    <span>{{ isSaving ? 'Guardando...' : 'Guardar Reglas' }}</span>
-                  </button>
+                  @if (canWriteAppSeleccionada) {
+                    <button *sandraPriv="'guardar_reglas'; route: 'security/rules'; defaultAllow: true"
+                      type="button"
+                      class="btn-sandra btn-sandra-primary"
+                      (click)="guardarConfiguracion()"
+                      [disabled]="isSaving">
+                      <i class="fa" [ngClass]="isSaving ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                      <span>{{ isSaving ? 'Guardando...' : 'Guardar Reglas' }}</span>
+                    </button>
+                  } @else {
+                    <span class="badge badge-light-warning px-1 py-50">
+                      <i class="fa fa-eye mr-25"></i> Modo lectura
+                    </span>
+                  }
                 </div>
               </div>
             </main>

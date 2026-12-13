@@ -425,14 +425,16 @@
                 <i class="fa fa-eraser"></i>
                 <span>Limpiar</span>
               </button>
-              <button *sandraPriv="'registrar_menu'; route: 'applications/menu'; defaultAllow: true"
-                type="button"
-                class="btn-studio btn-studio-primary"
-                (click)="ok(2)"
-                [disabled]="isLoading">
-                <i class="fa" [ngClass]="isLoading ? 'fa-spinner fa-spin' : 'fa-save'"></i>
-                <span>Guardar Esquema</span>
-              </button>
+              @if (canWriteCurrentAppDominio) {
+                <button *sandraPriv="'registrar_menu'; route: 'applications/menu'; defaultAllow: true"
+                  type="button"
+                  class="btn-studio btn-studio-primary"
+                  (click)="ok(2)"
+                  [disabled]="isLoading">
+                  <i class="fa" [ngClass]="isLoading ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                  <span>Guardar Esquema</span>
+                </button>
+              }
             </div>
           </div>
 
