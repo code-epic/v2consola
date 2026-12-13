@@ -20,6 +20,7 @@ import { NgSelectModule } from "@ng-select/ng-select"
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component"
 import { CoreDirectivesModule } from "@core/directives/directives"
 import { CorePipesModule } from "@core/pipes/pipes.module"
+import { DominioService } from "@services/seguridad/dominio.service"
 
 
 
@@ -250,6 +251,10 @@ export class ProfileComponent implements OnInit {
     if (event) {
       event.stopPropagation();
     }
+    if (!this.canWriteAppDominio(group)) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Tu dominio no autoriza crear perfiles para esta aplicación (solo lectura).', 3200);
+      return;
+    }
     this.nuevoPerfil();
     if (group?.id !== undefined && group?.id !== null && group?.id !== '') {
       this.perfilAplicacionCtrl.setValue(group.id);
@@ -326,7 +331,10 @@ export class ProfileComponent implements OnInit {
       return a.nombre.localeCompare(b.nombre);
     });
 
-    this.appGroups = groups;
+    this.appGroups = this.dominioService.filterByDominio(
+      groups,
+      (g) => (g.id ? { id: g.id, nombre: g.nombre } : g.nombre),
+    );
 
     // Re-sincronizar aplicación seleccionada si ya estaba abierta
     if (this.selectedAppGroup) {
@@ -494,7 +502,26 @@ export class ProfileComponent implements OnInit {
     private cdr: ChangeDetectorRef,
     private ngZone: NgZone,
     private modalService: NgbModal,
+    public dominioService: DominioService,
   ) { }
+
+  get canWriteAnyDominio(): boolean {
+    return this.dominioService.canWriteAny();
+  }
+
+  canWriteAppDominio(appOrGroup: any): boolean {
+    if (!appOrGroup) return this.canWriteAnyDominio;
+    return this.dominioService.canWriteApp(appOrGroup);
+  }
+
+  isAppReadOnlyDominio(appOrGroup: any): boolean {
+    return this.dominioService.isReadOnlyApp(appOrGroup);
+  }
+
+  get canWriteCurrentAppDominio(): boolean {
+    const appTarget = this.aplicacion || this.Perfil?.aplicacion || this.selectedAppGroup;
+    return this.canWriteAppDominio(appTarget);
+  }
 
   ngOnInit(): void {
     this.dataRolDetalles = []
@@ -559,9 +586,14 @@ export class ProfileComponent implements OnInit {
     this.xAPI.parametros = ''
     this.apiService.Ejecutar(this.xAPI).subscribe(
       (data) => {
-        this.lstAplicaciones = data.map((e) => {
-          e.name = `${e.id}  (${e.nombre})`
-          return e
+        const filtradas = this.dominioService.filterByDominio(
+          Array.isArray(data) ? data : [],
+          (e) => e,
+        );
+        this.lstAplicaciones = filtradas.map((e) => {
+          e.name = `${e.id}  (${e.nombre})`;
+          e.disabled = !this.dominioService.canWriteApp(e);
+          return e;
         })
         this.buildAppGroups();
         this.cdr.detectChanges();
@@ -587,14 +619,18 @@ export class ProfileComponent implements OnInit {
     this.apiService.Ejecutar(this.xAPI).subscribe(
       (data) => {
         if (data != null) {
-          data.sort((a, b) => {
+          const visibles = this.dominioService.filterByDominio(
+            Array.isArray(data) ? data : [],
+            (p) => p?.aplicacion,
+          );
+          visibles.sort((a, b) => {
             if ((a.aplicacion || '').localeCompare(b.aplicacion || '') === 0) {
               return (a.nombre || '').localeCompare(b.nombre || '');
             }
             return (a.aplicacion || '').localeCompare(b.aplicacion || '');
           });
-          this.lstPerfil = data
-          this.tempPerfil = data
+          this.lstPerfil = visibles
+          this.tempPerfil = visibles
           this.buildAppGroups();
         }
         this._isLoading.set(false);
@@ -1216,6 +1252,10 @@ export class ProfileComponent implements OnInit {
   }
 
   editarRol(row: any) {
+    if (!this.canWriteAppDominio(row?.aplicacion || this.selectedAppGroup)) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Tu dominio es de solo lectura para esta aplicación.', 3200);
+      return;
+    }
     Swal.fire({
       title: "Modificar Perfil",
       text: `¿Está seguro que desea editar el perfil "${row.nombre}"?`,
@@ -1266,6 +1306,10 @@ export class ProfileComponent implements OnInit {
 
 
   eliminarRol(row) {
+    if (!this.canWriteAppDominio(row?.aplicacion || this.selectedAppGroup)) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Tu dominio es de solo lectura para esta aplicación.', 3200);
+      return;
+    }
     Swal.fire({
       title: "Eliminar Perfil",
       text: `¿Está seguro que desea eliminar el perfil "${row.nombre}"?`,
@@ -1351,6 +1395,33 @@ export class ProfileComponent implements OnInit {
       privilegios,
       totalModulos: (this.dataRolDetalles || []).length,
     };
+  }
+
+  public previewPerfilRow: any = null;
+  public previewPerfilMenu: any[] = [];
+
+  verArbolPerfil(row: any, tpl: TemplateRef<any>): void {
+    this.previewPerfilRow = row;
+    const rawMenu = Array.isArray(row?.Rol?.Menu)
+      ? row.Rol.Menu
+      : Array.isArray(row?.Menu)
+        ? row.Menu
+        : [];
+    this.previewPerfilMenu = rawMenu.map((m: any) => ({
+      nombre: m?.nombre || m?.descripcion || 'Módulo',
+      descripcion: m?.descripcion || '',
+      privilegios: Array.isArray(m?.Privilegios) ? m.Privilegios : [],
+      submenus: (Array.isArray(m?.SubMenu) ? m.SubMenu : []).map((sm: any) => ({
+        nombre: sm?.nombre || sm?.descripcion || 'Submenú',
+        descripcion: sm?.descripcion || '',
+        privilegios: Array.isArray(sm?.Privilegios) ? sm.Privilegios : [],
+      })),
+    }));
+    this.modalService.open(tpl, {
+      centered: true,
+      size: 'lg',
+      windowClass: 'profile-modal-window',
+    });
   }
 
   abrirModalResumenPerfil(tpl: TemplateRef<any>): void {
@@ -1489,6 +1560,10 @@ export class ProfileComponent implements OnInit {
 
 
   guardarPerfiles() {
+    if (!this.canWriteCurrentAppDominio) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Tu dominio no autoriza guardar cambios en esta aplicación.', 3200);
+      return;
+    }
 
     if (
       this.perfilNombreCtrl.value == "" ||

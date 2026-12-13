@@ -28,22 +28,24 @@
         <span class="tab-pill-badge">{{ totalPerfiles }} perfiles</span>
       </button>
 
-      <button
-        type="button"
-        class="profile-menu-tab"
-        [class.active]="active === 2"
-        (click)="active === 2 ? null : nuevoPerfilParaApp(selectedAppGroup)">
-        <div class="tab-icon-orb orb-editor">
-          <i class="fa fa-user-plus"></i>
-        </div>
-        <div class="tab-copy">
-          <span class="tab-title">{{ active === 2 ? registrar : 'Registrar Nuevo Perfil' }}</span>
-          <span class="tab-subtitle">Selección de aplicación, rol y matriz granular de 3 niveles</span>
-        </div>
-        <span class="tab-pill-badge pill-mint">
-          {{ isEditing ? 'Editando' : 'Nuevo' }}
-        </span>
-      </button>
+      @if (canWriteAnyDominio) {
+        <button
+          type="button"
+          class="profile-menu-tab"
+          [class.active]="active === 2"
+          (click)="active === 2 ? null : nuevoPerfilParaApp(selectedAppGroup)">
+          <div class="tab-icon-orb orb-editor">
+            <i class="fa fa-user-plus"></i>
+          </div>
+          <div class="tab-copy">
+            <span class="tab-title">{{ active === 2 ? registrar : 'Registrar Nuevo Perfil' }}</span>
+            <span class="tab-subtitle">Selección de aplicación, rol y matriz granular de 3 niveles</span>
+          </div>
+          <span class="tab-pill-badge pill-mint">
+            {{ isEditing ? 'Editando' : 'Nuevo' }}
+          </span>
+        </button>
+      }
     </nav>
 
     <!-- ===================================================================== -->
@@ -101,13 +103,15 @@
                 <i class="fa fa-refresh" [class.fa-spin]="isLoading"></i>
                 <span>Recargar</span>
               </button>
-              <button *sandraPriv="'nuevo_perfil'; route: 'security/profile'"
-                type="button"
-                class="btn-prof btn-prof-primary"
-                (click)="nuevoPerfilParaApp(selectedAppGroup)">
-                <i class="fa fa-plus"></i>
-                <span>Nuevo Perfil</span>
-              </button>
+              @if (canWriteAppDominio(selectedAppGroup)) {
+                <button *sandraPriv="'nuevo_perfil'; route: 'security/profile'"
+                  type="button"
+                  class="btn-prof btn-prof-primary"
+                  (click)="nuevoPerfilParaApp(selectedAppGroup)">
+                  <i class="fa fa-plus"></i>
+                  <span>Nuevo Perfil</span>
+                </button>
+              }
             </div>
           </div>
 
@@ -236,6 +240,9 @@
 
                   <div class="card-bottom">
                     <div class="status-badges">
+                      @if (isAppReadOnlyDominio(group)) {
+                        <span class="st-pill st-amber">Modo lectura</span>
+                      }
                       @if (group.activos > 0) {
                         <span class="st-pill st-mint">{{ group.activos }} {{ group.activos === 1 ? 'Activo' : 'Activos' }}</span>
                       }
@@ -244,13 +251,15 @@
                       }
                     </div>
                     <div class="card-quick-actions">
-                      <button *sandraPriv="'nuevo_perfil'; route: 'security/profile'"
-                        type="button"
-                        class="card-add-btn"
-                        (click)="nuevoPerfilParaApp(group, $event)"
-                        title="Crear perfil en {{ group.nombre }}">
-                        <i class="fa fa-plus"></i>
-                      </button>
+                      @if (canWriteAppDominio(group)) {
+                        <button *sandraPriv="'nuevo_perfil'; route: 'security/profile'"
+                          type="button"
+                          class="card-add-btn"
+                          (click)="nuevoPerfilParaApp(group, $event)"
+                          title="Crear perfil en {{ group.nombre }}">
+                          <i class="fa fa-plus"></i>
+                        </button>
+                      }
                       <span class="enter-link">
                         Explorar <i class="fa fa-arrow-right"></i>
                       </span>
@@ -312,9 +321,11 @@
               <div class="empty-orb mb-2"><i class="fa fa-user-plus"></i></div>
               <h5 class="font-weight-bold mb-50">Sin perfiles en {{ selectedAppGroup.nombre }}</h5>
               <p class="text-muted small mb-2">Crea el primer perfil de autorización para esta aplicación.</p>
-              <button *sandraPriv="'nuevo_perfil'; route: 'security/profile'" type="button" class="btn-prof btn-prof-primary" (click)="nuevoPerfilParaApp(selectedAppGroup)">
-                <i class="fa fa-plus"></i> Crear Perfil
-              </button>
+              @if (canWriteAppDominio(selectedAppGroup)) {
+                <button *sandraPriv="'nuevo_perfil'; route: 'security/profile'" type="button" class="btn-prof btn-prof-primary" (click)="nuevoPerfilParaApp(selectedAppGroup)">
+                  <i class="fa fa-plus"></i> Crear Perfil
+                </button>
+              }
             </div>
           } @else if (casesDisplayMode === 'table') {
             <div class="prof-table-card">
@@ -361,12 +372,19 @@
                 <ngx-datatable-column name="ACCIONES" [width]="140" [sortable]="false" [canAutoResize]="false" cellClass="tbl-actions-col" headerClass="tbl-actions-header">
                   <ng-template ngx-datatable-cell-template let-row="row">
                     <div class="tbl-actions-group">
-                      <button *sandraPriv="'modificar_perfil'; route: 'security/profile'" type="button" class="tbl-action-btn action-edit" (click)="editarRol(row)" title="Editar Perfil">
-                        <i class="fa fa-pencil"></i>
-                      </button>
-                      <button *sandraPriv="'eliminar_perfil'; route: 'security/profile'" type="button" class="tbl-action-btn action-delete" (click)="eliminarRol(row)" title="Eliminar Perfil">
-                        <i class="fa fa-trash-o"></i>
-                      </button>
+                      @if (canWriteAppDominio(row?.aplicacion || selectedAppGroup)) {
+                        <button *sandraPriv="'modificar_perfil'; route: 'security/profile'" type="button" class="tbl-action-btn action-edit" (click)="editarRol(row)" title="Editar Perfil">
+                          <i class="fa fa-pencil"></i>
+                        </button>
+                        <button *sandraPriv="'eliminar_perfil'; route: 'security/profile'" type="button" class="tbl-action-btn action-delete" (click)="eliminarRol(row)" title="Eliminar Perfil">
+                          <i class="fa fa-trash-o"></i>
+                        </button>
+                      } @else {
+                        <span class="st-pill st-amber">Modo lectura</span>
+                        <button type="button" class="tbl-action-btn" (click)="verArbolPerfil(row, modalVerArbolPerfil)" title="Ver árbol del perfil">
+                          <i class="fa fa-eye"></i>
+                        </button>
+                      }
                     </div>
                   </ng-template>
                 </ngx-datatable-column>
@@ -396,13 +414,20 @@
                   <div class="card-bottom">
                     <span class="version-pill">{{ row.version ? ('v' + row.version) : 'ROL' }}</span>
                     <div class="card-quick-actions">
-                      <button *sandraPriv="'modificar_perfil'; route: 'security/profile'" type="button" class="btn-prof btn-prof-primary btn-sm-pill" (click)="editarRol(row)">
-                        <i class="fa fa-pencil"></i>
-                        <span>Editar</span>
-                      </button>
-                      <button *sandraPriv="'eliminar_perfil'; route: 'security/profile'" type="button" class="tbl-action-btn action-delete" (click)="eliminarRol(row)" title="Eliminar Perfil">
-                        <i class="fa fa-trash-o"></i>
-                      </button>
+                      @if (canWriteAppDominio(row?.aplicacion || selectedAppGroup)) {
+                        <button *sandraPriv="'modificar_perfil'; route: 'security/profile'" type="button" class="btn-prof btn-prof-primary btn-sm-pill" (click)="editarRol(row)">
+                          <i class="fa fa-pencil"></i>
+                          <span>Editar</span>
+                        </button>
+                        <button *sandraPriv="'eliminar_perfil'; route: 'security/profile'" type="button" class="tbl-action-btn action-delete" (click)="eliminarRol(row)" title="Eliminar Perfil">
+                          <i class="fa fa-trash-o"></i>
+                        </button>
+                      } @else {
+                        <span class="st-pill st-amber">Modo lectura</span>
+                        <button type="button" class="tbl-action-btn" (click)="verArbolPerfil(row, modalVerArbolPerfil)" title="Ver árbol del perfil">
+                          <i class="fa fa-eye"></i>
+                        </button>
+                      }
                     </div>
                   </div>
                 </article>
@@ -456,13 +481,13 @@
                 <span>Cancelar</span>
               </button>
 
-              @if (Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && blApp) {
+              @if (canWriteCurrentAppDominio && Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && blApp) {
                 <button *sandraPriv="'nuevo_perfil'; route: 'security/profile'" type="button" class="btn-prof btn-prof-primary" (click)="guardarPerfiles()">
                   <i class="fa fa-save"></i>
                   <span>Guardar Perfil</span>
                 </button>
               }
-              @if (Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && !blApp) {
+              @if (canWriteCurrentAppDominio && Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && !blApp) {
                 <button *sandraPriv="'modificar_perfil'; route: 'security/profile'" type="button" class="btn-prof btn-prof-primary" (click)="guardarPerfiles()" [disabled]="!hasProfileChanged()">
                   <i class="fa fa-save"></i>
                   <span>Modificar Perfil</span>
@@ -512,11 +537,16 @@
                   appendTo="body"
                   placeholder="Elige la aplicación destino...">
                   <ng-template ng-option-tmp let-item="item">
-                    <div class="d-flex justify-content-between align-items-center">
+                    <div class="d-flex justify-content-between align-items-center" [class.text-muted]="item.disabled">
                       <span class="font-weight-600">{{ item.nombre }}</span>
-                      @if (item.version) {
-                        <span class="badge-mini-count">v{{ item.version }}</span>
-                      }
+                      <div class="d-flex align-items-center" style="gap: 4px;">
+                        @if (item.disabled) {
+                          <span class="st-pill st-amber">Modo lectura</span>
+                        }
+                        @if (item.version) {
+                          <span class="badge-mini-count">v{{ item.version }}</span>
+                        }
+                      </div>
                     </div>
                   </ng-template>
                 </ng-select>
@@ -752,13 +782,13 @@
                     <span>Generar PDF</span>
                   </button>
                 }
-                @if (Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && blApp) {
+                @if (canWriteCurrentAppDominio && Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && blApp) {
                   <button *sandraPriv="'nuevo_perfil'; route: 'security/profile'" type="button" class="btn-prof btn-prof-primary" (click)="guardarPerfiles()">
                     <i class="fa fa-save"></i>
                     <span>Guardar Perfil</span>
                   </button>
                 }
-                @if (Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && !blApp) {
+                @if (canWriteCurrentAppDominio && Perfil.nombre && Perfil.nombre.trim() !== '' && Perfil.descripcion && Perfil.descripcion.trim() !== '' && !blApp) {
                   <button *sandraPriv="'modificar_perfil'; route: 'security/profile'" type="button" class="btn-prof btn-prof-primary" (click)="guardarPerfiles()" [disabled]="!hasProfileChanged()">
                     <i class="fa fa-save"></i>
                     <span>Modificar Perfil</span>
@@ -843,6 +873,82 @@
     }
     <button type="button" class="btn-prof btn-prof-primary" (click)="modal.close()">
       Entendido
+    </button>
+  </div>
+</ng-template>
+
+<!-- ========================================================================= -->
+<!-- MODAL SOLO LECTURA: VISUALIZACIÓN DEL ÁRBOL DE PERMISOS DEL PERFIL        -->
+<!-- ========================================================================= -->
+<ng-template #modalVerArbolPerfil let-modal>
+  <div class="prof-modal-header">
+    <div class="modal-title-group">
+      <div class="modal-orb">
+        <i class="fa fa-sitemap"></i>
+      </div>
+      <div>
+        <h5 class="modal-title mb-0">
+          Árbol del Perfil · {{ previewPerfilRow?.nombre || 'Perfil' }}
+        </h5>
+        <small class="text-muted">
+          {{ previewPerfilRow?.aplicacion || selectedAppGroup?.nombre }} · Modo lectura ({{ previewPerfilMenu.length }} módulos)
+        </small>
+      </div>
+    </div>
+    <button type="button" class="close-modal-btn" (click)="modal.dismiss()" aria-label="Cerrar">
+      <i class="fa fa-times"></i>
+    </button>
+  </div>
+
+  <div class="prof-modal-body">
+    @if (previewPerfilRow?.descripcion) {
+      <p class="text-muted small mb-150">{{ previewPerfilRow.descripcion }}</p>
+    }
+
+    @if (previewPerfilMenu.length === 0) {
+      <div class="text-center text-muted py-3">
+        Este perfil no posee módulos ni privilegios registrados en su árbol.
+      </div>
+    } @else {
+      <div class="summary-scroll-list">
+        @for (mod of previewPerfilMenu; track mod.nombre + '-' + $index) {
+          <div class="summary-module-item">
+            <div class="sum-mod-title">
+              <i class="fa fa-folder-open text-primary"></i>
+              <strong>{{ mod.nombre }}</strong>
+            </div>
+
+            @if (mod.privilegios.length > 0) {
+              <div class="sum-priv-chips mt-50 mb-50">
+                @for (p of mod.privilegios; track p.metodo + '-' + $index) {
+                  <span class="sum-priv-chip">{{ p.descripcion || p.metodo || p.accion }}</span>
+                }
+              </div>
+            }
+
+            @if (mod.submenus.length > 0) {
+              <div class="sum-subs-wrap">
+                @for (sm of mod.submenus; track sm.nombre + '-' + $index) {
+                  <div class="sum-sub-row">
+                    <span class="sum-sub-name">{{ sm.nombre }}</span>
+                    <div class="sum-priv-chips">
+                      @for (p of sm.privilegios; track p.metodo + '-' + $index) {
+                        <span class="sum-priv-chip">{{ p.descripcion || p.metodo || p.accion }}</span>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+
+  <div class="prof-modal-footer">
+    <button type="button" class="btn-prof btn-prof-primary" (click)="modal.close()">
+      Cerrar
     </button>
   </div>
 </ng-template>
