@@ -308,13 +308,7 @@ export class WsSandraService {
 
     ShowCertErrorModal(): void {
         this.zone.run(() => {
-            let hostname = window.location.hostname;
-            // Para ajustar subdominios
-            if (hostname.startsWith('consola.')) {
-                hostname = hostname.replace('consola.', '');
-            }
-
-            const targetUrl = `https://${hostname}:8443`;
+            const targetUrl = window.location.origin;
 
             Swal.fire({
                 title: '⚠️ Excepción de Seguridad Requerida',
