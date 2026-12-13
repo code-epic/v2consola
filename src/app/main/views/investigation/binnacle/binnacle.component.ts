@@ -9,6 +9,8 @@ import { CorePipesModule } from "@core/pipes/pipes.module";
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
 import { ApiService, IAPICore } from "@services/apicore/api.service";
 import { environment } from "environments/environment";
+import { DominioService } from "@services/seguridad/dominio.service";
+import { UtilService } from "@services/util/util.service";
 
 @Component({
   selector: 'app-binnacle',
@@ -55,6 +57,8 @@ export class BinnacleComponent implements OnInit {
     private ruta: Router,
     private apiService: ApiService,
     private zone: NgZone,
+    private utilService: UtilService,
+    public dominioService: DominioService,
   ) { }
 
   async ngOnInit() {
@@ -97,8 +101,33 @@ export class BinnacleComponent implements OnInit {
     this.searchTextCtrl.setValue('');
   }
 
+  canViewTrazaOrEvents(app: any): boolean {
+    return this.dominioService.canAccessAnyContext(app, ['AUDITORIA', 'BITACORAS']);
+  }
+
+  canViewSensores(app: any): boolean {
+    return this.dominioService.canAccessApp(app, 'SENSORES');
+  }
+
+  isAppReadOnly(app: any): boolean {
+    return this.dominioService.isReadOnlyApp(app);
+  }
+
   irA(base: string, data: any) {
     const cleanBase = (base || '').replace(/\/+$/, '');
+    const isSensores = cleanBase.endsWith('/sensores');
+    const permitido = isSensores
+      ? this.canViewSensores(data)
+      : this.canViewTrazaOrEvents(data);
+    if (!permitido) {
+      this.utilService.AlertMini(
+        'top-end',
+        'warning',
+        'Tu dominio no autoriza acceso a este módulo para la aplicación seleccionada.',
+        3200,
+      );
+      return;
+    }
     const payload = {
       id: data?.id,
       nombre: data?.nombre,
@@ -155,6 +184,9 @@ export class BinnacleComponent implements OnInit {
 
     try {
       await this.apiService.postStream<any>('crudstream', this.xAPI, (row) => {
+        if (!this.dominioService.canAccessAnyContext(row, ['AUDITORIA', 'BITACORAS', 'SENSORES'])) {
+          return;
+        }
         const meta = this.getCardMeta(row?.nombre);
         const enrichedRow = { ...row, _icon: meta.icon, _colorClass: meta.colorClass };
         this.zone.run(() => {

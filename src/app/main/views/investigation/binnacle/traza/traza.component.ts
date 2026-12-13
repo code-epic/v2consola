@@ -11,7 +11,9 @@ import {
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormControl, ReactiveFormsModule } from "@angular/forms";
-import { RouterModule, ActivatedRoute } from "@angular/router";
+import { RouterModule, Router, ActivatedRoute } from "@angular/router";
+import { DominioService } from "@services/seguridad/dominio.service";
+import { UtilService } from "@services/util/util.service";
 import { NgbModule } from "@ng-bootstrap/ng-bootstrap";
 import { CoreCommonModule } from "@core/common.module";
 import { CoreDirectivesModule } from "@core/directives/directives";
@@ -255,8 +257,11 @@ export class TrazaComponent implements OnInit, OnDestroy {
 
   constructor(
     private route: ActivatedRoute,
+    private router: Router,
     private apiService: ApiService,
     private zone: NgZone,
+    private utilService: UtilService,
+    private dominioService: DominioService,
   ) {}
 
   ngOnInit(): void {
@@ -292,6 +297,11 @@ export class TrazaComponent implements OnInit, OnDestroy {
           this._appData.set(JSON.parse(new TextDecoder().decode(bytes)));
         } catch (e) {
           this._appData.set({ id: appIdEncoded, nombre: appIdEncoded });
+        }
+        if (!this.dominioService.canAccessAnyContext(this.appData, ["AUDITORIA", "BITACORAS"])) {
+          this.utilService.AlertMini("top-end", "warning", "Tu dominio no autoriza acceso a Traza para esta aplicación.", 3200);
+          this.router.navigate(["/investigation/binnacle"]);
+          return;
         }
         this.cargarUsuarios();
       }

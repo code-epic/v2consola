@@ -144,6 +144,16 @@ export class DominioService {
     return sys.contextos.size === 0 ? false : sys.contextos.has(ctx);
   }
 
+  /** Verifica si la aplicación está autorizada y posee al menos uno de los contextos requeridos. */
+  public canAccessAnyContext(appOrId: any, requiredContexts: string[]): boolean {
+    const dom = this.getDominio();
+    if (!dom) return true;
+    const sys = this.getSistema(appOrId);
+    if (!sys) return false;
+    if (!requiredContexts || requiredContexts.length === 0) return true;
+    return requiredContexts.some((c) => sys.contextos.has(c.trim().toUpperCase()));
+  }
+
   /** Verifica si el acceso sobre la aplicación permite escritura (LECTURA_ESCRITURA o DELEGADO). */
   public canWriteApp(appOrId: any, requiredContext?: string): boolean {
     const dom = this.getDominio();

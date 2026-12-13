@@ -80,10 +80,15 @@
               <div class="card-icon-badge" [ngClass]="product._colorClass || 'primary'">
                 <i [data-feather]="product._icon || 'grid'" [size]="'18'"></i>
               </div>
-              <span class="version-pill">
-                <i data-feather="tag" [size]="'11'"></i>
-                {{ product.version || 'v1.0.0' }}
-              </span>
+              <div class="d-flex align-items-center" style="gap: 4px;">
+                @if (isAppReadOnly(product)) {
+                  <span class="badge badge-light-warning font-small-1" ngbTooltip="Acceso de solo lectura por dominio">Solo lectura</span>
+                }
+                <span class="version-pill">
+                  <i data-feather="tag" [size]="'11'"></i>
+                  {{ product.version || 'v1.0.0' }}
+                </span>
+              </div>
             </div>
 
             <div class="card-content">
@@ -95,21 +100,25 @@
             </div>
 
             <div class="card-actions">
-              <button type="button" class="btn-card-action primary"
-                (click)="irA('/investigation/binnacle/traza', product)" title="Auditar traza por usuario">
-                <i data-feather="activity" [size]="'14'"></i>
-                <span>Traza</span>
-              </button>
-              <button type="button" class="btn-card-action secondary"
-                (click)="irA('/investigation/binnacle/events', product)" title="Analizar patrones de eventos">
-                <i data-feather="file-text" [size]="'14'"></i>
-                <span>Eventos</span>
-              </button>
-              <button type="button" class="btn-card-action info"
-                (click)="irA('/investigation/binnacle/sensores', product)" title="Ver telemetría y latencias APM">
-                <i data-feather="cpu" [size]="'14'"></i>
-                <span>Sensores</span>
-              </button>
+              @if (canViewTrazaOrEvents(product)) {
+                <button type="button" class="btn-card-action primary"
+                  (click)="irA('/investigation/binnacle/traza', product)" title="Auditar traza por usuario">
+                  <i data-feather="activity" [size]="'14'"></i>
+                  <span>Traza</span>
+                </button>
+                <button type="button" class="btn-card-action secondary"
+                  (click)="irA('/investigation/binnacle/events', product)" title="Analizar patrones de eventos">
+                  <i data-feather="file-text" [size]="'14'"></i>
+                  <span>Eventos</span>
+                </button>
+              }
+              @if (canViewSensores(product)) {
+                <button type="button" class="btn-card-action info"
+                  (click)="irA('/investigation/binnacle/sensores', product)" title="Ver telemetría y latencias APM">
+                  <i data-feather="cpu" [size]="'14'"></i>
+                  <span>Sensores</span>
+                </button>
+              }
             </div>
           </div>
         }

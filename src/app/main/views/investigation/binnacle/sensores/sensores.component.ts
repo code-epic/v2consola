@@ -8,7 +8,9 @@ import {
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormControl, ReactiveFormsModule } from "@angular/forms";
-import { RouterModule, ActivatedRoute } from "@angular/router";
+import { RouterModule, Router, ActivatedRoute } from "@angular/router";
+import { DominioService } from "@services/seguridad/dominio.service";
+import { UtilService } from "@services/util/util.service";
 import { NgbModule } from "@ng-bootstrap/ng-bootstrap";
 import { CoreCommonModule } from "@core/common.module";
 import { CoreDirectivesModule } from "@core/directives/directives";
@@ -332,8 +334,11 @@ export class SensoresComponent implements OnInit {
 
   constructor(
     private route: ActivatedRoute,
+    private router: Router,
     private apiService: ApiService,
     private cdr: ChangeDetectorRef,
+    private utilService: UtilService,
+    private dominioService: DominioService,
   ) {}
 
   ngOnInit(): void {
@@ -353,6 +358,11 @@ export class SensoresComponent implements OnInit {
           this._appData.set(JSON.parse(new TextDecoder().decode(bytes)));
         } catch (e) {
           this._appData.set({ id: appIdEncoded, nombre: appIdEncoded });
+        }
+        if (!this.dominioService.canAccessApp(this.appData, "SENSORES")) {
+          this.utilService.AlertMini("top-end", "warning", "Tu dominio no autoriza acceso a Sensores para esta aplicación.", 3200);
+          this.router.navigate(["/investigation/binnacle"]);
+          return;
         }
         this.cargarSensores();
       }
