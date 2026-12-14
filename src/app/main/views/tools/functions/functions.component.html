@@ -40,10 +40,12 @@
       </div>
 
       <div class="flow-actions-group">
-        <button *sandraPriv="'nuevaFuncion'; route: 'tools/functions'" type="button" class="btn-flow-link btn-flow-accent" (click)="ModalAdd(ModalAddFunction)" ngbTooltip="Registrar nueva función">
-          <span [data-feather]="'plus'" [size]="13"></span>
-          <span>Nueva Función</span>
-        </button>
+        @if (canWriteFuncion()) {
+          <button *sandraPriv="'nuevaFuncion'; route: 'tools/functions'" type="button" class="btn-flow-link btn-flow-accent" (click)="ModalAdd(ModalAddFunction)" ngbTooltip="Registrar nueva función">
+            <span [data-feather]="'plus'" [size]="13"></span>
+            <span>Nueva Función</span>
+          </button>
+        }
         <button *sandraPriv="'exportar'; route: 'tools/functions'" type="button" class="btn-flow-link" (click)="ModalExportarArchivo(ModalExportar)" ngbTooltip="Exportar colección de funciones">
           <span [data-feather]="'download'" [size]="13"></span>
           <span>Exportar</span>
@@ -265,7 +267,7 @@
 
             <!-- Cabecera -->
             <div class="card-header-matte">
-              <div class="d-flex align-items-center min-w-0 flex-1">
+              <div class="card-header-left">
                 <div class="fnx-lang-badge mr-75" [ngClass]="getLangMatteClass(row.lenguaje)">
                   <span>{{ (row.nombre || 'FN') | initials }}</span>
                 </div>
@@ -309,8 +311,23 @@
                     <span class="meta-value-mono">{{ row.tipo || 'N/D' }}</span>
                     @if (row.categoria === 'PROGRAM' || (row.tiempo && row.tiempo !== '')) {
                       <span class="cron-mini-pill" [ngbTooltip]="'Cron: ' + (row.tiempo || 'Programada')">Cron</span>
+                      @if (row.tiempo) {
+                        <span class="cron-countdown-pill" [ngbTooltip]="describeCronHuman(row.tiempo)">
+                          {{ getCronCountdownLabel(row.tiempo, row) }}
+                        </span>
+                      }
                     }
                   </div>
+                </div>
+
+                <div class="meta-row">
+                  <span class="meta-label">
+                    <span [data-feather]="'box'" [size]="13" class="mr-50"></span>
+                    Aplicación
+                  </span>
+                  <span class="fnx-app-pill text-truncate" [ngbTooltip]="row.aplicacion || 'Sin aplicación asignada'" placement="top" container="body">
+                    {{ row.aplicacion || 'Global' }}
+                  </span>
                 </div>
 
                 <div class="meta-row">
@@ -325,10 +342,17 @@
 
             <!-- Pie con Acciones Interactivas -->
             <div class="card-footer-matte">
-              <button *sandraPriv="'editar'; route: 'tools/functions'" type="button" class="footer-edit-trigger" (click)="ModalEdit(ModalEditFunction, row)">
-                <span [data-feather]="'edit'" [size]="13"></span>
-                <span>Editar Código</span>
-              </button>
+              @if (canWriteFuncion(row)) {
+                <button *sandraPriv="'editar'; route: 'tools/functions'" type="button" class="footer-edit-trigger" (click)="ModalEdit(ModalEditFunction, row)">
+                  <span [data-feather]="'edit'" [size]="13"></span>
+                  <span>Editar Código</span>
+                </button>
+              } @else {
+                <span class="fnx-readonly-pill" ngbTooltip="Tu dominio solo permite lectura">
+                  <span [data-feather]="'lock'" [size]="12"></span>
+                  <span>Solo Lectura</span>
+                </span>
+              }
 
               <div class="d-flex align-items-center" style="gap: 5px;">
                 <button type="button" class="footer-icon-btn btn-preview-eye"
@@ -336,7 +360,7 @@
                   ngbTooltip="Visualizar contenido" placement="top" container="body">
                   <span [data-feather]="'eye'" [size]="13"></span>
                 </button>
-                @if (row.tiempo && row.tiempo !== '') {
+                @if (row.tiempo && row.tiempo !== '' && canWriteFuncion(row)) {
                   <button type="button" class="footer-icon-btn btn-cron"
                     (click)="ModalConfig(ModalConfigFunction, row)"
                     ngbTooltip="Configurar tarea programada" placement="top" container="body">
@@ -362,7 +386,7 @@
       <section class="fnx-list-view">
         @for (row of pagedFunciones; track row.id || row.nombre) {
           <div class="fnx-list-row" [ngClass]="isRowActive(row) ? 'row-is-active' : 'row-is-inactive'">
-            <div class="list-col-main" (click)="ModalEdit(ModalEditFunction, row)">
+            <div class="list-col-main" (click)="canWriteFuncion(row) ? ModalEdit(ModalEditFunction, row) : ModalPreview(ModalPreviewFunction, row)">
               <div class="fnx-lang-badge" [ngClass]="getLangMatteClass(row.lenguaje)">
                 <span>{{ (row.nombre || 'FN') | initials }}</span>
               </div>
@@ -370,6 +394,9 @@
                 <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
                   <strong class="list-fnx-name text-truncate">{{ row.nombre }}</strong>
                   <span class="list-ver-pill">V {{ row.version || '0.0.1' }}</span>
+                  @if (row.aplicacion) {
+                    <span class="fnx-app-pill">{{ row.aplicacion }}</span>
+                  }
                   @if (row.categoria === 'PROGRAM' || (row.tiempo && row.tiempo !== '')) {
                     <span class="cron-mini-pill">Cron</span>
                   }
@@ -394,13 +421,15 @@
                 <span [data-feather]="'eye'" [size]="13"></span>
               </button>
 
-              <button *sandraPriv="'editar'; route: 'tools/functions'" type="button" class="footer-icon-btn"
-                (click)="ModalEdit(ModalEditFunction, row)"
-                ngbTooltip="Editar código" placement="top" container="body">
-                <span [data-feather]="'edit'" [size]="13"></span>
-              </button>
+              @if (canWriteFuncion(row)) {
+                <button *sandraPriv="'editar'; route: 'tools/functions'" type="button" class="footer-icon-btn"
+                  (click)="ModalEdit(ModalEditFunction, row)"
+                  ngbTooltip="Editar código" placement="top" container="body">
+                  <span [data-feather]="'edit'" [size]="13"></span>
+                </button>
+              }
 
-              @if (row.tiempo && row.tiempo !== '') {
+              @if (row.tiempo && row.tiempo !== '' && canWriteFuncion(row)) {
                 <button type="button" class="footer-icon-btn btn-cron"
                   (click)="ModalConfig(ModalConfigFunction, row)"
                   ngbTooltip="Configurar tarea programada" placement="top" container="body">
@@ -497,7 +526,10 @@
           <span [data-feather]="'plus-circle'" [size]="16"></span>
         </div>
         <div>
-          <h6 class="modal-title font-weight-bold mb-0 text-slate-900">Nueva Función</h6>
+          <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
+            <h6 class="modal-title font-weight-bold mb-0 text-slate-900">Nueva Función</h6>
+            <span class="fnx-id-pill">ID: <code>{{ loginForm.getRawValue().id }}</code></span>
+          </div>
           <span class="text-muted font-small-1">Configure y registre una nueva función lógica en el sistema</span>
         </div>
       </div>
@@ -522,7 +554,7 @@
                   <span class="fnx-val-pill dup"><span [data-feather]="'alert-circle'" [size]="11"></span> Ya existe</span>
                 }
               </label>
-              <div class="input-group input-group-merge input-group-pastel"
+              <div class="input-group-pastel"
                 [class.input-ok]="funcionValidationState === 'ok'"
                 [class.input-dup]="funcionValidationState === 'duplicate' || (submitted && f.nombre.errors)">
                 <div class="input-group-prepend">
@@ -624,20 +656,45 @@
               </div>
             </div>
 
-            <!-- Fila 3: ID Bloqueado, Versión, Aplicación y Cron -->
-            <div class="col-md-3 col-12 mb-1">
+            <!-- Fila 3: Aplicación, Versión y Cron (ID en cabecera) -->
+            <div [class]="divTiempo ? 'col-md-5 col-12 mb-1' : 'col-md-9 col-12 mb-1'">
               <label class="form-label-formal">
-                <span [data-feather]="'lock'" [size]="12" class="mr-1 text-slate"></span>ID Proceso (Solo lectura)
+                <span [data-feather]="'box'" [size]="12" class="mr-1 text-slate"></span>Aplicación (API)
               </label>
-              <div class="input-group-pastel is-readonly">
+              <div class="ng-select-group-pastel app-select-accent">
                 <div class="input-group-prepend">
-                  <span class="input-group-text"><span [data-feather]="'lock'" [size]="13"></span></span>
+                  <span class="input-group-text"><span [data-feather]="'box'" [size]="14"></span></span>
                 </div>
-                <input type="text" formControlName="id" [readonly]="true" class="form-control" placeholder="ID único" />
+                <ng-select [items]="ListaAplicaciones" formControlName="aplicacion"
+                  placeholder="Seleccione Aplicación" bindLabel="name" bindValue="nombre" [clearable]="true">
+                  <ng-template ng-option-tmp let-item="item">
+                    @let appOpt = getAppBadgeMeta(item);
+                    <div class="d-flex align-items-center" style="gap: 8px;">
+                      <span class="app-mini-icon" [style.background]="appOpt.bg" [style.color]="appOpt.color">
+                        {{ appOpt.short }}
+                      </span>
+                      <div class="min-w-0">
+                        <span class="font-small-2 font-weight-bold text-slate d-block text-truncate">{{ item.nombre }}</span>
+                        @if (item.id) {
+                          <small class="text-muted font-small-1">{{ item.id }}</small>
+                        }
+                      </div>
+                    </div>
+                  </ng-template>
+                  <ng-template ng-label-tmp let-item="item">
+                    @let appLbl = getAppBadgeMeta(item);
+                    <div class="d-inline-flex align-items-center" style="gap: 7px;">
+                      <span class="app-mini-icon sm" [style.background]="appLbl.bg" [style.color]="appLbl.color">
+                        {{ appLbl.short }}
+                      </span>
+                      <span class="font-small-2 font-weight-bold text-slate text-truncate">{{ item.nombre || item.name }}</span>
+                    </div>
+                  </ng-template>
+                </ng-select>
               </div>
             </div>
 
-            <div class="col-md-2 col-12 mb-1">
+            <div class="col-md-3 col-12 mb-1">
               <label class="form-label-formal">
                 <span [data-feather]="'git-branch'" [size]="12" class="mr-1 text-slate"></span>Versión
               </label>
@@ -649,36 +706,28 @@
               </div>
             </div>
 
-            <div [class]="divTiempo ? 'col-md-4 col-12 mb-1' : 'col-md-7 col-12 mb-1'">
-              <label class="form-label-formal">
-                <span [data-feather]="'box'" [size]="12" class="mr-1 text-slate"></span>Aplicación
-              </label>
-              <div class="ng-select-group-pastel">
-                <div class="input-group-prepend">
-                  <span class="input-group-text"><span [data-feather]="'box'" [size]="14"></span></span>
-                </div>
-                <ng-select [items]="ListaAplicaciones" [formControl]="prefijoCtrl"
-                  placeholder="Seleccione Aplicación" bindLabel="name" bindValue="id" [clearable]="false">
-                </ng-select>
-              </div>
-            </div>
-
             @if (divTiempo) {
-              <div class="col-md-3 col-12 mb-1">
+              <div class="col-md-4 col-12 mb-1">
                 <label class="form-label-formal">
                   <span [data-feather]="'clock'" [size]="12" class="mr-1 text-slate"></span>Tiempo (Cron)
                 </label>
-                <div class="input-group input-group-merge input-group-pastel">
+                <div class="input-group-pastel">
                   <div class="input-group-prepend">
                     <span class="input-group-text"><span [data-feather]="'clock'" [size]="14"></span></span>
                   </div>
                   <input type="text" formControlName="tiempo" class="form-control" placeholder="*/5 * * * *" tabindex="1" />
                   <div class="input-group-append">
-                    <button class="btn btn-link btn-sm text-muted p-1" type="button" (click)="openHelp(ModalHelp)" ngbTooltip="Ayuda Cron">
-                      <span [data-feather]="'help-circle'" [size]="14"></span>
+                    <button class="btn-inline-validate" type="button" (click)="openHelp(ModalHelp)" ngbTooltip="Abrir Asistente Visual Cron">
+                      <span [data-feather]="'sliders'" [size]="13"></span>
+                      <span>Asistente</span>
                     </button>
                   </div>
                 </div>
+                @if (loginForm.get('tiempo')?.value) {
+                  <small class="cron-live-hint text-truncate" [ngbTooltip]="describeCronHuman(loginForm.get('tiempo')?.value)">
+                    <strong>{{ getCronCountdownLabel(loginForm.get('tiempo')?.value) }}</strong> · {{ describeCronHuman(loginForm.get('tiempo')?.value) }}
+                  </small>
+                }
               </div>
             }
 
@@ -708,11 +757,11 @@
                       {{ codigoCharCount | number }} caracteres · {{ codigoLineCount }} líneas
                     </span>
                     <button type="button" class="editor-tool-btn" (click)="seleccionarTodoCodigo(addEditorHost)" ngbTooltip="Seleccionar todo el código">
-                      <span [data-feather]="'maximize-2'" [size]="12"></span>
+                      <span [data-feather]="'maximize-2'" [size]="13"></span>
                       <span>Seleccionar</span>
                     </button>
-                    <button type="button" class="editor-tool-btn" (click)="limpiarCaracteresInvisiblesCodigo()" ngbTooltip="Limpiar caracteres invisibles o tipográficos">
-                      <span [data-feather]="'sliders'" [size]="12"></span>
+                    <button type="button" class="editor-tool-btn" (click)="limpiarCaracteresInvisiblesCodigo(addEditorHost)" ngbTooltip="Limpiar espacios e invisibles">
+                      <span [data-feather]="'sliders'" [size]="13"></span>
                       <span>Limpiar</span>
                     </button>
                     <button type="button" class="editor-tool-btn primary" (click)="copiarCodigoFuente()" ngbTooltip="Copiar código fuente">
@@ -730,12 +779,12 @@
         </div>
       </div>
 
-      <!-- Footer (Botones Uniformes, 44px, Curvas 14px, Sin Iconos) -->
+      <!-- Footer compacto estándar security/user -->
       <div class="modal-footer formal-modal-footer d-flex justify-content-end">
-        <button type="button" class="btn btn-swal-neutral" (click)="modal.close('Accept click')">
+        <button type="button" class="btn-ue-modal" (click)="modal.close('Accept click')">
           Cancelar
         </button>
-        <button type="submit" class="btn btn-swal-purple" [disabled]="!loginForm.valid">
+        <button type="submit" class="btn-ue-modal primary" [disabled]="!loginForm.valid">
           Guardar Función
         </button>
       </div>
@@ -744,7 +793,7 @@
 </ng-template>
 
 <!-- ========================================================================= -->
-<!-- MODAL: GUÍA DE EXPRESIONES CRON                                           -->
+<!-- MODAL: ASISTENTE INTERACTIVO DE EXPRESIÓN CRON                            -->
 <!-- ========================================================================= -->
 <ng-template #ModalHelp let-modal>
   <div class="modal-formal-dialog">
@@ -754,8 +803,8 @@
           <span [data-feather]="'clock'" [size]="16"></span>
         </div>
         <div>
-          <h6 class="modal-title font-weight-bold mb-0 text-slate-900">Guía de Expresiones Cron</h6>
-          <span class="text-muted font-small-1">Formato estándar para ejecución periódica en segundo plano</span>
+          <h6 class="modal-title font-weight-bold mb-0 text-slate-900">Asistente Visual de Expresión Cron</h6>
+          <span class="text-muted font-small-1">Configure visualmente la programación manteniendo el formato estándar de 5 campos</span>
         </div>
       </div>
       <button type="button" class="btn-swal-close-round" (click)="modal.dismiss('Cross click')" aria-label="Close">
@@ -764,32 +813,115 @@
     </div>
 
     <div class="modal-body p-3" tabindex="0" ngbAutofocus>
-      <div class="formal-alert mb-3" role="alert">
-        <div class="d-flex align-items-center">
-          <span [data-feather]="'info'" [size]="16" class="text-slate mr-2 flex-shrink-0"></span>
-          <span class="font-small-2 text-slate-700">
-            Especifique <b>minuto, hora, día del mes, mes y día de la semana</b> separados por espacio para coordinar la ejecución del proceso.
-          </span>
+      <!-- Presets Rápidos -->
+      <div class="cron-panel-box">
+        <div class="cron-builder-section">
+          <label class="form-label-formal">Frecuencias Rápidas</label>
+          <div class="cron-presets-bar">
+            @for (p of cronPresets; track p.expr) {
+              <button type="button" class="cron-preset-pill"
+                [class.active]="cronBuilderExpression === p.expr"
+                (click)="applyCronPreset(p.expr)">
+                <span>{{ p.label }}</span>
+                <code>{{ p.expr }}</code>
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- 5 Campos Interactivos Simétricos -->
+        <div class="cron-fields-grid">
+          <div>
+            <label class="form-label-formal">Minuto <span class="text-muted">(0–59)</span></label>
+            <div class="input-group-pastel">
+              <input type="text" class="form-control mono text-center" [value]="cronBuilder.min"
+                (input)="cronBuilder.min = $any($event.target).value" placeholder="*/5" />
+            </div>
+          </div>
+          <div>
+            <label class="form-label-formal">Hora <span class="text-muted">(0–23)</span></label>
+            <div class="input-group-pastel">
+              <input type="text" class="form-control mono text-center" [value]="cronBuilder.hour"
+                (input)="cronBuilder.hour = $any($event.target).value" placeholder="*" />
+            </div>
+          </div>
+          <div>
+            <label class="form-label-formal">Día Mes <span class="text-muted">(1–31)</span></label>
+            <div class="input-group-pastel">
+              <input type="text" class="form-control mono text-center" [value]="cronBuilder.dom"
+                (input)="cronBuilder.dom = $any($event.target).value" placeholder="*" />
+            </div>
+          </div>
+          <div>
+            <label class="form-label-formal">Mes <span class="text-muted">(1–12)</span></label>
+            <div class="input-group-pastel">
+              <input type="text" class="form-control mono text-center" [value]="cronBuilder.month"
+                (input)="cronBuilder.month = $any($event.target).value" placeholder="*" />
+            </div>
+          </div>
+          <div>
+            <label class="form-label-formal">Día Sem. <span class="text-muted">(0–6)</span></label>
+            <div class="input-group-pastel">
+              <input type="text" class="form-control mono text-center" [value]="cronBuilder.dow"
+                (input)="cronBuilder.dow = $any($event.target).value" placeholder="*" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Chips de Días de la Semana -->
+        <div class="cron-builder-section">
+          <label class="form-label-formal">Días de Ejecución</label>
+          <div class="cron-days-bar">
+            @for (d of cronWeekDays; track d.id) {
+              <button type="button" class="cron-day-chip"
+                [class.active]="isCronDaySelected(d.id)"
+                (click)="toggleCronDay(d.id)">
+                {{ d.label }}
+              </button>
+            }
+            <button type="button" class="cron-day-chip"
+              [class.active]="cronBuilder.dow === '*'"
+              (click)="cronBuilder.dow = '*'">
+              Todos
+            </button>
+          </div>
         </div>
       </div>
-      <div class="p-2 rounded bg-light border" style="border-radius: 14px !important; border-color: #ede9fe !important;">
-        <pre class="mb-0 font-small-2 p-2 bg-white rounded border" style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.6; color: #334155; border-radius: 10px !important;">
-.--------------- Minuto (0 - 59)
-| .------------ Hora (0 - 23)
-| | .--------- Día del Mes (1 - 31)
-| | | .------ Mes (1 - 12 o jan, feb, mar, apr...)
-| | | | .--- Día de la Semana (0 - 6) (Domingo = 0 o 7)
-| | | | |
-* * * * *    Comando o proceso a ejecutar
-*/5 * * * *  Se ejecuta cada 5 minutos
-0 */2 * * *  Se ejecuta cada 2 horas
-0 0 * * *    Se ejecuta todos los días a medianoche</pre>
+
+      <!-- Resumen en Vivo y Próximas Ejecuciones -->
+      <div class="cron-summary-card">
+        <div class="cron-summary-top">
+          <div>
+            <span class="cron-summary-label">Expresión Cron Resultante</span>
+            <div class="cron-raw-expr">{{ cronBuilderExpression }}</div>
+          </div>
+          <span class="cron-countdown-pill">
+            {{ getCronCountdownLabel(cronBuilderExpression) }}
+          </span>
+        </div>
+
+        <p class="cron-human-text mb-1">{{ describeCronHuman(cronBuilderExpression) }}</p>
+
+        @let nextDates = getNextCronDates(cronBuilderExpression, 3);
+        @if (nextDates.length > 0) {
+          <div class="cron-next-list">
+            <span class="cron-summary-label">Próximas ejecuciones:</span>
+            <div class="cron-next-chips">
+              @for (dt of nextDates; track dt.getTime()) {
+                <span class="cron-next-chip">{{ dt | date:'dd/MM/yyyy HH:mm' }}</span>
+              }
+            </div>
+          </div>
+        }
       </div>
     </div>
 
-    <div class="modal-footer formal-modal-footer d-flex justify-content-end">
-      <button type="button" class="btn btn-swal-neutral" (click)="modal.close('Accept click')">
-        Entendido
+    <div class="modal-footer formal-modal-footer d-flex justify-content-end" style="gap: 8px;">
+      <button type="button" class="btn-ue-modal" (click)="modal.dismiss('Cancel')">
+        Cancelar
+      </button>
+      <button type="button" class="btn-ue-modal primary" (click)="applyCronBuilder(modal)">
+        Aplicar Expresión
       </button>
     </div>
   </div>
@@ -959,7 +1091,7 @@
                   <span class="fnx-val-pill dup"><span [data-feather]="'alert-circle'" [size]="11"></span> Ya existe</span>
                 }
               </label>
-              <div class="input-group input-group-merge input-group-pastel"
+              <div class="input-group-pastel"
                 [class.input-ok]="funcionValidationState === 'ok'"
                 [class.input-dup]="funcionValidationState === 'duplicate' || (submitted && f.nombre.errors)">
                 <div class="input-group-prepend">
@@ -1042,44 +1174,77 @@
               </div>
             </div>
 
-            <!-- ID No Editable + Versión SemVer Dinámica + Tiempo Cron -->
-            <div class="col-md-4 col-12 mb-1">
+            <!-- Fila 3: Aplicación (API), Versión y Tiempo Cron (ID en título) -->
+            <div class="col-md-5 col-12 mb-1">
               <label class="form-label-formal">
-                <span [data-feather]="'lock'" [size]="12" class="mr-1 text-slate"></span>ID Proceso (No editable)
+                <span [data-feather]="'box'" [size]="12" class="mr-1 text-slate"></span>Aplicación (API)
               </label>
-              <div class="input-group-pastel is-readonly">
+              <div class="ng-select-group-pastel app-select-accent">
                 <div class="input-group-prepend">
-                  <span class="input-group-text"><span [data-feather]="'lock'" [size]="13"></span></span>
+                  <span class="input-group-text"><span [data-feather]="'box'" [size]="14"></span></span>
                 </div>
-                <input type="text" formControlName="id" [readonly]="true" class="form-control" />
+                <ng-select [items]="ListaAplicaciones" formControlName="aplicacion"
+                  placeholder="Seleccione Aplicación" bindLabel="name" bindValue="nombre" [clearable]="true">
+                  <ng-template ng-option-tmp let-item="item">
+                    @let appOpt = getAppBadgeMeta(item);
+                    <div class="d-flex align-items-center" style="gap: 8px;">
+                      <span class="app-mini-icon" [style.background]="appOpt.bg" [style.color]="appOpt.color">
+                        {{ appOpt.short }}
+                      </span>
+                      <div class="min-w-0">
+                        <span class="font-small-2 font-weight-bold text-slate d-block text-truncate">{{ item.nombre }}</span>
+                        @if (item.id) {
+                          <small class="text-muted font-small-1">{{ item.id }}</small>
+                        }
+                      </div>
+                    </div>
+                  </ng-template>
+                  <ng-template ng-label-tmp let-item="item">
+                    @let appLbl = getAppBadgeMeta(item);
+                    <div class="d-inline-flex align-items-center" style="gap: 7px;">
+                      <span class="app-mini-icon sm" [style.background]="appLbl.bg" [style.color]="appLbl.color">
+                        {{ appLbl.short }}
+                      </span>
+                      <span class="font-small-2 font-weight-bold text-slate text-truncate">{{ item.nombre || item.name }}</span>
+                    </div>
+                  </ng-template>
+                </ng-select>
               </div>
             </div>
 
             <div class="col-md-3 col-12 mb-1">
               <label class="form-label-formal">
-                <span [data-feather]="'git-branch'" [size]="12" class="mr-1 text-slate"></span>Versión (SemVer)
+                <span [data-feather]="'git-branch'" [size]="12" class="mr-1 text-slate"></span>Versión
               </label>
-              <div class="input-group-pastel is-readonly justify-content-between px-1">
-                <span class="font-weight-bold text-slate font-small-3">v{{ versionChangeInfo.next }}</span>
-                <span class="ver-mini-tag" [ngClass]="'ver-' + versionChangeInfo.level">
-                  {{ versionChangeInfo.label }}
-                </span>
+              <div class="input-group-pastel is-readonly">
+                <div class="input-group-prepend">
+                  <span class="input-group-text"><span [data-feather]="'git-branch'" [size]="13"></span></span>
+                </div>
+                <input type="text" [value]="'v' + versionChangeInfo.next + ' (' + versionChangeInfo.label + ')'" [readonly]="true" class="form-control" />
               </div>
             </div>
 
-            <div class="col-md-5 col-12 mb-1">
-              <label class="form-label-formal">Tiempo (Cron)</label>
-              <div class="input-group input-group-merge input-group-pastel">
+            <div class="col-md-4 col-12 mb-1">
+              <label class="form-label-formal">
+                <span [data-feather]="'clock'" [size]="12" class="mr-1 text-slate"></span>Tiempo (Cron)
+              </label>
+              <div class="input-group-pastel">
                 <div class="input-group-prepend">
                   <span class="input-group-text"><span [data-feather]="'clock'" [size]="14"></span></span>
                 </div>
                 <input type="text" formControlName="tiempo" class="form-control" placeholder="*/5 * * * *" />
                 <div class="input-group-append">
-                  <button class="btn btn-link btn-sm text-muted p-1" type="button" (click)="openHelp(ModalHelp)" ngbTooltip="Ayuda Cron">
-                    <span [data-feather]="'help-circle'" [size]="14"></span>
+                  <button class="btn-inline-validate" type="button" (click)="openHelp(ModalHelp)" ngbTooltip="Abrir Asistente Visual Cron">
+                    <span [data-feather]="'sliders'" [size]="13"></span>
+                    <span>Asistente</span>
                   </button>
                 </div>
               </div>
+              @if (loginForm.get('tiempo')?.value) {
+                <small class="cron-live-hint text-truncate" [ngbTooltip]="describeCronHuman(loginForm.get('tiempo')?.value)">
+                  <strong>{{ getCronCountdownLabel(loginForm.get('tiempo')?.value) }}</strong> · {{ describeCronHuman(loginForm.get('tiempo')?.value) }}
+                </small>
+              }
             </div>
 
             <!-- Descripción con conteo -->
@@ -1107,11 +1272,11 @@
                       {{ codigoCharCount | number }} caracteres · {{ codigoLineCount }} líneas
                     </span>
                     <button type="button" class="editor-tool-btn" (click)="seleccionarTodoCodigo(editEditorHost)" ngbTooltip="Seleccionar todo el código">
-                      <span [data-feather]="'maximize-2'" [size]="12"></span>
+                      <span [data-feather]="'maximize-2'" [size]="13"></span>
                       <span>Seleccionar todo</span>
                     </button>
-                    <button type="button" class="editor-tool-btn" (click)="limpiarCaracteresInvisiblesCodigo()" ngbTooltip="Limpiar caracteres invisibles o tipográficos">
-                      <span [data-feather]="'sliders'" [size]="12"></span>
+                    <button type="button" class="editor-tool-btn" (click)="limpiarCaracteresInvisiblesCodigo(editEditorHost)" ngbTooltip="Limpiar espacios e invisibles">
+                      <span [data-feather]="'sliders'" [size]="13"></span>
                       <span>Limpiar</span>
                     </button>
                     <button type="button" class="editor-tool-btn primary" (click)="copiarCodigoFuente()" ngbTooltip="Copiar código fuente al portapapeles">
@@ -1138,10 +1303,10 @@
           }
         </span>
         <div class="d-flex align-items-center" style="gap: 8px;">
-          <button type="button" class="btn btn-swal-neutral" (click)="modal.dismiss('Cross click')">
+          <button type="button" class="btn-ue-modal" (click)="modal.dismiss('Cross click')">
             Cancelar
           </button>
-          <button class="btn btn-swal-purple" type="submit" [disabled]="!loginForm.valid || funcionValidationState === 'duplicate'">
+          <button class="btn-ue-modal primary" type="submit" [disabled]="!loginForm.valid || funcionValidationState === 'duplicate'">
             Actualizar Función
           </button>
         </div>
@@ -1563,6 +1728,14 @@
               <span>Cron</span>
               <strong>{{ previewFunction.tiempo }}</strong>
             </div>
+            <div class="pm-item">
+              <span>Próxima ejecución</span>
+              <strong>{{ getCronCountdownLabel(previewFunction.tiempo, previewFunction) }}</strong>
+            </div>
+            <div class="pm-item pm-wide">
+              <span>Programación</span>
+              <strong>{{ describeCronHuman(previewFunction.tiempo) }}</strong>
+            </div>
           }
           @if (previewFunction.parametros) {
             <div class="pm-item pm-wide">
@@ -1593,10 +1766,12 @@
         <button type="button" class="btn btn-swal-neutral" (click)="modal.dismiss('Close')">
           Cerrar
         </button>
-        <button type="button" class="btn btn-swal-purple" (click)="modal.dismiss('Edit'); ModalEdit(ModalEditFunction, previewFunction)">
-          <span [data-feather]="'edit'" [size]="14" class="mr-50"></span>
-          Editar Código
-        </button>
+        @if (canWriteFuncion(previewFunction)) {
+          <button type="button" class="btn btn-swal-purple" (click)="modal.dismiss('Edit'); ModalEdit(ModalEditFunction, previewFunction)">
+            <span [data-feather]="'edit'" [size]="14" class="mr-50"></span>
+            Editar Código
+          </button>
+        }
       </div>
     </div>
   }

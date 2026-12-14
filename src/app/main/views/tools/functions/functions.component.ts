@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, ViewChild, ViewEncapsulation, signal } from "@angular/core"
-import { Subject } from "rxjs"
+import { Subject, timer } from "rxjs"
 import { takeUntil } from "rxjs/operators"
 import {
   ColumnMode,
@@ -33,6 +33,7 @@ import {
   Validators,
 } from "@angular/forms"
 import { UtilService } from "@services/util/util.service"
+import { DominioService } from "@services/seguridad/dominio.service"
 import { IFunciones } from "@services/tools/functions.service"
 import Swal from "sweetalert2"
 import { environment } from "environments/environment"
@@ -408,6 +409,7 @@ export class FunctionsComponent implements OnInit, OnDestroy {
     private utilservice: UtilService,
     private msjService: WsocketsService,
     private taskService: TaskService,
+    private dominioService: DominioService,
     private cdr: ChangeDetectorRef,
   ) { }
 
@@ -425,6 +427,13 @@ export class FunctionsComponent implements OnInit, OnDestroy {
     this.cargarPluginsResumen()
     this.suscribirCanalMongoPipe()
 
+    timer(0, 1000)
+      .pipe(takeUntil(this._unsubscribeAll))
+      .subscribe(() => {
+        this.nowMs = Date.now();
+        this.cdr.markForCheck();
+      });
+
     this.loginForm = this._formBuilder.group({
       id: [this.utilservice.GenerarUnicId(), [Validators.required]],
       tipo: [undefined, [Validators.required]],
@@ -436,6 +445,7 @@ export class FunctionsComponent implements OnInit, OnDestroy {
       retorno: [undefined, [Validators.required]],
       descripcion: ["", [Validators.required]],
       codigo: ["", [Validators.required]],
+      aplicacion: [null],
       tiempo: [""],
       fecha: [this.Fnx.fecha],
     })
@@ -620,19 +630,30 @@ export class FunctionsComponent implements OnInit, OnDestroy {
     this.copiarCodigoFuente();
   }
 
-  limpiarCaracteresInvisiblesCodigo(): void {
+  limpiarCaracteresInvisiblesCodigo(cmHost?: HTMLElement): void {
     const ctrl = this.loginForm?.get('codigo');
     const raw = String(ctrl?.value || '');
-    if (!raw) return;
+    if (!raw) {
+      this.utilservice.AlertMini('top-end', 'info', 'No hay código fuente para limpiar.', 1600);
+      return;
+    }
     const cleaned = raw
+      .replace(/\r\n/g, '\n')
       .replace(/^\uFEFF/, '')
       .replace(/\u00A0/g, ' ')
       .replace(/[\u2018\u2019]/g, "'")
       .replace(/[\u201C\u201D]/g, '"')
-      .replace(/[\u200B-\u200D\uFEFF]/g, '');
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .replace(/[ \t]+$/gm, '')
+      .replace(/\n{3,}/g, '\n\n');
+
     if (cleaned !== raw) {
       ctrl?.setValue(cleaned);
-      this.utilservice.AlertMini('top-end', 'success', 'Se limpiaron caracteres invisibles o tipográficos.', 2000);
+      const cmEl: any = cmHost?.querySelector('.CodeMirror');
+      if (cmEl && cmEl.CodeMirror) {
+        cmEl.CodeMirror.setValue(cleaned);
+      }
+      this.utilservice.AlertMini('top-end', 'success', 'Código limpiado (espacios e invisibles removidos).', 2000);
     } else {
       this.utilservice.AlertMini('top-end', 'info', 'El código fuente ya está limpio.', 1600);
     }
@@ -675,9 +696,13 @@ export class FunctionsComponent implements OnInit, OnDestroy {
     const statusVal = this.selectedStatusFilter;
 
     this.rowData = this.tempData.filter(d => {
+      if (!this.canAccessFuncion(d)) {
+        return false;
+      }
+
       let matchSearch = true;
       if (searchVal) {
-        const cadena = `${d.nombre || ''} ${d.descripcion || ''} ${d.lenguaje || ''} ${d.categoria || ''} ${d.tipo || ''} ${d.id || ''}`.toLowerCase();
+        const cadena = `${d.nombre || ''} ${d.descripcion || ''} ${d.aplicacion || ''} ${d.lenguaje || ''} ${d.categoria || ''} ${d.tipo || ''} ${d.id || ''}`.toLowerCase();
         matchSearch = cadena.includes(searchVal);
       }
 
@@ -812,6 +837,7 @@ export class FunctionsComponent implements OnInit, OnDestroy {
       retorno: [undefined, [Validators.required]],
       descripcion: ["", [Validators.required]],
       codigo: ["", [Validators.required]],
+      aplicacion: [null],
       tiempo: [""],
       fecha: [this.Fnx?.fecha || this.utilservice.FechaActual(0)],
     });
@@ -866,7 +892,32 @@ export class FunctionsComponent implements OnInit, OnDestroy {
     });
   }
 
+  canAccessFuncion(row: any): boolean {
+    if (!this.dominioService.hasDominio()) return true;
+    const appRef = row?.aplicacion || row?.app || '';
+    if (!appRef) {
+      return this.dominioService.hasAnyContext('GESTION_FUNCIONES');
+    }
+    return this.dominioService.canAccessApp(appRef, 'GESTION_FUNCIONES');
+  }
+
+  canWriteFuncion(row?: any): boolean {
+    if (!this.dominioService.hasDominio()) return true;
+    if (!row) {
+      return this.dominioService.canWriteAny('GESTION_FUNCIONES');
+    }
+    const appRef = row?.aplicacion || row?.app || '';
+    if (!appRef) {
+      return this.dominioService.canWriteAny('GESTION_FUNCIONES');
+    }
+    return this.dominioService.canWriteApp(appRef, 'GESTION_FUNCIONES');
+  }
+
   ModalEdit(modal, data) {
+    if (!this.canWriteFuncion(data)) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Tu dominio es de solo lectura para esta función.', 2500);
+      return;
+    }
     this.existe = true;
     this.isEditModalMode = true;
     this.submitted = false;
@@ -898,6 +949,7 @@ export class FunctionsComponent implements OnInit, OnDestroy {
       retorno: [data.retorno, [Validators.required]],
       descripcion: [data.descripcion, [Validators.required]],
       codigo: [data.codigo, [Validators.required]],
+      aplicacion: [data.aplicacion || data.app || null],
       tiempo: [data.tiempo || ''],
       fecha: [data.fecha || this.utilservice.FechaActual(0)],
     });
@@ -920,6 +972,10 @@ export class FunctionsComponent implements OnInit, OnDestroy {
   }
 
   ModalAdd(modal) {
+    if (!this.canWriteFuncion()) {
+      this.utilservice.AlertMini('top-end', 'warning', 'No tienes alcance de escritura en GESTION_FUNCIONES.', 2500);
+      return;
+    }
     this.LimpiarForm()
     const modalRef = this.modalService.open(modal, {
       centered: true,
@@ -934,16 +990,49 @@ export class FunctionsComponent implements OnInit, OnDestroy {
     )
   }
 
+  getAppBadgeMeta(app: any): { bg: string; color: string; short: string } {
+    const palette = [
+      { bg: '#ede9fe', color: '#63549c' },
+      { bg: '#e0f2fe', color: '#0369a1' },
+      { bg: '#dcfce7', color: '#15803d' },
+      { bg: '#fef3c7', color: '#b45309' },
+      { bg: '#fce7f3', color: '#be185d' },
+    ];
+    const name = String(app?.nombre || app?.name || app?.id || 'AP').trim();
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) {
+      hash = (hash * 31 + name.charCodeAt(i)) | 0;
+    }
+    const tone = palette[Math.abs(hash) % palette.length];
+    const words = name.split(/[\s._-]+/).filter(Boolean);
+    const short = words.length >= 2
+      ? (words[0][0] + words[1][0]).toUpperCase()
+      : name.slice(0, 2).toUpperCase();
+    return { ...tone, short };
+  }
+
   async CargarListaAplicaciones() {
      this.xAPI = {} as IAPICore;
     this.xAPI.funcion = environment.functions.LISTAR_APLICACIONES
     this.xAPI.parametros = ""
     await this.apiService.Ejecutar(this.xAPI).subscribe(
       (data) => {
-        this.ListaAplicaciones = data.Cuerpo.map((e) => {
-          e.name = e.nombre + " : " + e.VERSION
-          return e
-        })
+        const cuerpo = Array.isArray(data?.Cuerpo) ? data.Cuerpo : [];
+        const mapeadas = cuerpo.map((e: any) => {
+          const id = e.id || e.identificador || e._id || e.nombre || '';
+          const nombre = e.nombre || e.name || id;
+          const ver = e.VERSION || e.version || '';
+          return {
+            ...e,
+            id,
+            nombre,
+            name: ver ? `${nombre} : ${ver}` : nombre,
+          };
+        });
+        this.ListaAplicaciones = this.dominioService.hasDominio()
+          ? mapeadas.filter((e: any) => this.dominioService.canWriteApp(e, 'GESTION_FUNCIONES'))
+          : mapeadas;
+        this.cdr.markForCheck();
       },
       (error) => {
         console.log(error)
@@ -966,6 +1055,7 @@ export class FunctionsComponent implements OnInit, OnDestroy {
 
     const payload = this.loginForm.getRawValue();
     payload.version = this.existe ? this.validarVersion() : (payload.version || "0.0.1");
+    payload.aplicacion = payload.aplicacion || "";
 
     const obj = {
       coleccion: "sys-function",
@@ -1014,14 +1104,245 @@ export class FunctionsComponent implements OnInit, OnDestroy {
     }
   }
 
+  public nowMs: number = Date.now();
+
+  public readonly cronPresets = [
+    { label: 'Cada 1 min', expr: '* * * * *' },
+    { label: 'Cada 5 min', expr: '*/5 * * * *' },
+    { label: 'Cada 15 min', expr: '*/15 * * * *' },
+    { label: 'Cada hora', expr: '0 * * * *' },
+    { label: 'Diario 02:00', expr: '0 2 * * *' },
+    { label: 'Lun–Vie 08:00', expr: '0 8 * * 1-5' },
+  ];
+
+  public readonly cronWeekDays = [
+    { id: '1', label: 'Lun' },
+    { id: '2', label: 'Mar' },
+    { id: '3', label: 'Mié' },
+    { id: '4', label: 'Jue' },
+    { id: '5', label: 'Vie' },
+    { id: '6', label: 'Sáb' },
+    { id: '0', label: 'Dom' },
+  ];
+
+  public cronBuilder = {
+    min: '*/5',
+    hour: '*',
+    dom: '*',
+    month: '*',
+    dow: '*',
+  };
+
+  get cronBuilderExpression(): string {
+    const m = (this.cronBuilder.min || '*').trim() || '*';
+    const h = (this.cronBuilder.hour || '*').trim() || '*';
+    const d = (this.cronBuilder.dom || '*').trim() || '*';
+    const mo = (this.cronBuilder.month || '*').trim() || '*';
+    const dw = (this.cronBuilder.dow || '*').trim() || '*';
+    return `${m} ${h} ${d} ${mo} ${dw}`;
+  }
+
   openHelp(modal: any) {
+    const current = String(this.loginForm?.get('tiempo')?.value || '').trim();
+    const parts = current ? current.split(/\s+/) : [];
+    this.cronBuilder = {
+      min: parts[0] || '*/5',
+      hour: parts[1] || '*',
+      dom: parts[2] || '*',
+      month: parts[3] || '*',
+      dow: parts[4] || '*',
+    };
     this.modalService.open(modal, {
       centered: true,
       size: "lg",
       backdrop: false,
       keyboard: true,
       windowClass: "fondo-modal modal-pastel-card modal-formal-enhanced",
-    })
+    });
+  }
+
+  applyCronPreset(expr: string): void {
+    const parts = expr.trim().split(/\s+/);
+    this.cronBuilder = {
+      min: parts[0] || '*',
+      hour: parts[1] || '*',
+      dom: parts[2] || '*',
+      month: parts[3] || '*',
+      dow: parts[4] || '*',
+    };
+  }
+
+  isCronDaySelected(dayId: string): boolean {
+    const raw = (this.cronBuilder.dow || '*').trim();
+    if (raw === '*') return false;
+    const parsed = this.parseCronField(raw, 0, 7);
+    if (!parsed) return false;
+    const num = Number(dayId);
+    return parsed.has(num) || (num === 0 && parsed.has(7));
+  }
+
+  toggleCronDay(dayId: string): void {
+    const selected = new Set<string>();
+    const raw = (this.cronBuilder.dow || '*').trim();
+    if (raw !== '*') {
+      const parsed = this.parseCronField(raw, 0, 7);
+      if (parsed) {
+        this.cronWeekDays.forEach((d) => {
+          const n = Number(d.id);
+          if (parsed.has(n) || (n === 0 && parsed.has(7))) {
+            selected.add(d.id);
+          }
+        });
+      }
+    }
+    if (selected.has(dayId)) {
+      selected.delete(dayId);
+    } else {
+      selected.add(dayId);
+    }
+    if (selected.size === 0 || selected.size === 7) {
+      this.cronBuilder.dow = '*';
+    } else {
+      this.cronBuilder.dow = Array.from(selected).sort((a, b) => Number(a) - Number(b)).join(',');
+    }
+  }
+
+  applyCronBuilder(modalRef: any): void {
+    const expr = this.cronBuilderExpression;
+    this.loginForm?.get('tiempo')?.setValue(expr);
+    modalRef.close('Applied');
+  }
+
+  private parseCronField(field: string, min: number, max: number): Set<number> | null {
+    const clean = String(field || '').trim();
+    if (!clean) return null;
+    const out = new Set<number>();
+    const parts = clean.split(',');
+
+    for (const part of parts) {
+      const token = part.trim();
+      if (!token) return null;
+      const [rangePart, stepPart] = token.split('/');
+      const step = stepPart !== undefined ? Number(stepPart) : 1;
+      if (!Number.isInteger(step) || step <= 0) return null;
+
+      let start = min;
+      let end = max;
+      if (rangePart !== '*') {
+        if (rangePart.includes('-')) {
+          const [aStr, bStr] = rangePart.split('-');
+          start = Number(aStr);
+          end = Number(bStr);
+        } else {
+          start = Number(rangePart);
+          end = stepPart !== undefined ? max : start;
+        }
+      }
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < min || end > max || start > end) {
+        return null;
+      }
+      for (let v = start; v <= end; v += step) {
+        out.add(v === 7 && max === 7 ? 0 : v);
+      }
+    }
+    return out.size > 0 ? out : null;
+  }
+
+  getNextCronDates(cronExpr?: string, count: number = 3, fromMs: number = this.nowMs): Date[] {
+    const expr = String(cronExpr || '').trim();
+    if (!expr) return [];
+    const parts = expr.split(/\s+/);
+    if (parts.length !== 5) return [];
+
+    const mins = this.parseCronField(parts[0], 0, 59);
+    const hours = this.parseCronField(parts[1], 0, 23);
+    const doms = this.parseCronField(parts[2], 1, 31);
+    const months = this.parseCronField(parts[3], 1, 12);
+    const dows = this.parseCronField(parts[4], 0, 7);
+    if (!mins || !hours || !doms || !months || !dows) return [];
+
+    const results: Date[] = [];
+    const cursor = new Date(fromMs);
+    cursor.setSeconds(0, 0);
+    cursor.setMinutes(cursor.getMinutes() + 1);
+
+    const domWildcard = parts[2].trim() === '*';
+    const dowWildcard = parts[4].trim() === '*';
+
+    // Máximo 45 días (~64,800 minutos)
+    for (let i = 0; i < 64800 && results.length < count; i++) {
+      const m = cursor.getMinutes();
+      const h = cursor.getHours();
+      const dom = cursor.getDate();
+      const mon = cursor.getMonth() + 1;
+      const dow = cursor.getDay();
+
+      const domOk = doms.has(dom);
+      const dowOk = dows.has(dow);
+      const dayMatch = (!domWildcard && !dowWildcard) ? (domOk || dowOk) : (domOk && dowOk);
+
+      if (months.has(mon) && dayMatch && hours.has(h) && mins.has(m)) {
+        results.push(new Date(cursor.getTime()));
+      }
+      cursor.setMinutes(cursor.getMinutes() + 1);
+    }
+    return results;
+  }
+
+  getCronCountdownLabel(cronExpr?: string, row?: any): string {
+    const expr = String(cronExpr || '').trim();
+    if (!expr) return 'Sin horario';
+    const nextList = this.getNextCronDates(expr, 1, this.nowMs);
+    if (nextList.length === 0) return 'Expresión inválida';
+
+    const diffSec = Math.max(0, Math.floor((nextList[0].getTime() - this.nowMs) / 1000));
+    const days = Math.floor(diffSec / 86400);
+    const hrs = Math.floor((diffSec % 86400) / 3600);
+    const mins = Math.floor((diffSec % 3600) / 60);
+    const secs = diffSec % 60;
+    const pad = (n: number) => String(n).padStart(2, '0');
+
+    let label = '';
+    if (days > 0) {
+      label = `En ${days}d ${pad(hrs)}h`;
+    } else if (hrs > 0) {
+      label = `En ${pad(hrs)}h ${pad(mins)}m`;
+    } else {
+      label = `En ${pad(mins)}m ${pad(secs)}s`;
+    }
+
+    if (row && !this.isRowActive(row)) {
+      return `Pausada · ${label}`;
+    }
+    return label;
+  }
+
+  describeCronHuman(cronExpr?: string): string {
+    const expr = String(cronExpr || '').trim();
+    if (!expr) return 'Sin expresión cron definida';
+    const parts = expr.split(/\s+/);
+    if (parts.length !== 5) return 'Formato esperado: 5 campos (min hora día mes semana)';
+    const [m, h, dom, mo, dow] = parts;
+
+    let freq = '';
+    if (m === '*' && h === '*') {
+      freq = 'Cada minuto';
+    } else if (m.startsWith('*/') && h === '*') {
+      freq = `Cada ${m.slice(2)} minutos`;
+    } else if (h.startsWith('*/') && m === '0') {
+      freq = `Cada ${h.slice(2)} horas`;
+    } else if (h !== '*' && m !== '*') {
+      freq = `A las ${h}:${m.padStart(2, '0')}`;
+    } else {
+      freq = `Minuto (${m}), Hora (${h})`;
+    }
+
+    const dayPart = dow === '*'
+      ? (dom === '*' ? 'todos los días' : `el día ${dom} del mes`)
+      : `días de semana (${dow})`;
+    const monthPart = mo === '*' ? '' : ` en mes (${mo})`;
+
+    return `${freq}, ${dayPart}${monthPart}`;
   }
 
   ModalExePlay(modal: any, data: any) {
@@ -1074,6 +1395,7 @@ export class FunctionsComponent implements OnInit, OnDestroy {
     const payload = this.loginForm.getRawValue();
     const nuevaVersion = this.existe ? this.validarVersion() : (payload.version || '0.0.1');
     payload.version = nuevaVersion;
+    payload.aplicacion = payload.aplicacion || "";
 
     const obj = {
       coleccion: "sys-function",
