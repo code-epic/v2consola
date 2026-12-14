@@ -35,6 +35,28 @@
           <span class="label">Offline</span>
           <span class="value text-danger">{{ stats.offline }}</span>
         </div>
+        <div class="stat-pill">
+          <span class="label">Hub WSS</span>
+          <span class="value" [ngClass]="wsConnectionTone === 'online' ? 'text-success' : 'text-warning'">
+            {{ wsLatencyMs !== null ? (wsLatencyMs + ' ms') : wsConnectionLabel }}
+          </span>
+        </div>
+
+        <select class="form-control form-control-sm" style="width: 130px;" [formControl]="areaFilterCtrl" aria-label="Filtrar por área">
+          <option value="all">Todas las Áreas</option>
+          <option value="web">Zona Web</option>
+          <option value="physical">Zona Física</option>
+        </select>
+
+        <input type="text" class="form-control form-control-sm" style="width: 155px;" [formControl]="searchClientCtrl" placeholder="Buscar IP / cliente..." />
+
+        <button type="button" class="refresh-btn" (click)="viewMode = viewMode === 'graph' ? 'table' : 'graph'" title="Alternar Grafo / Tabla">
+          <i class="fa" [ngClass]="viewMode === 'graph' ? 'fa-list' : 'fa-share-alt'"></i>
+        </button>
+
+        <button type="button" class="refresh-btn" (click)="openBroadcastModal()" title="Difusión masiva a área">
+          <i class="fa fa-bullhorn"></i>
+        </button>
 
         <!-- REFRESH BUTTON -->
         <button class="refresh-btn" (click)="loadMockData()">
@@ -43,7 +65,8 @@
       </div>
 
       <!-- OBSIDIAN-STYLE GRAPH CONTAINER -->
-      <div class="graph-container">
+      @if (viewMode === 'graph') {
+        <div class="graph-container">
 
         <!-- SVG Layer for Connections -->
         <svg class="graph-connections">
@@ -74,7 +97,7 @@
         </div>
 
         <!-- Distributed Nodes -->
-        @for (client of clients; track client; let i = $index) {
+        @for (client of filteredClients; track client; let i = $index) {
           <div
             class="graph-node"
             [style.left.%]="client.x"
@@ -94,7 +117,55 @@
           </div>
         }
 
-      </div>
+        </div>
+      } @else {
+        <div class="mon-table-wrap p-2">
+          <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>Área</th>
+                  <th>Dirección IP</th>
+                  <th>MAC / ID</th>
+                  <th>Latencia</th>
+                  <th>Estado</th>
+                  <th class="text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of filteredClients; track c.id) {
+                  <tr>
+                    <td><strong>{{ c.name }}</strong></td>
+                    <td>
+                      <span class="badge" [ngClass]="c.type === 'web' ? 'badge-light-info' : 'badge-light-primary'">
+                        {{ c.type === 'web' ? 'Zona Web' : 'Zona Física' }}
+                      </span>
+                    </td>
+                    <td><code>{{ c.remote_addr || '—' }}</code></td>
+                    <td><small class="text-muted">{{ c.mac_address || c.id }}</small></td>
+                    <td>{{ c.delay ? (c.delay + ' ms') : '—' }}</td>
+                    <td>
+                      <span class="badge" [ngClass]="c.status === 'online' ? 'badge-light-success' : 'badge-light-danger'">
+                        {{ c.status }}
+                      </span>
+                    </td>
+                    <td class="text-right">
+                      <button type="button" class="btn btn-xs btn-outline-primary" (click)="openMessageModal(c)">
+                        <i class="fa fa-commenting-o mr-25"></i> Mensaje
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="7" class="text-center text-muted py-2">Sin conexiones para el filtro seleccionado.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
 
       <!-- FLOATING DETAIL CARD (Elegant Cloud) -->
       @if (selectedClient) {
@@ -143,60 +214,6 @@
       }
     </div>
 
-    <!-- CERTIFICADOS SSL PANEL -->
-    <div class="certificates-panel">
-      <div class="panel-header">
-        <div class="panel-title">
-          <i data-feather="shield"></i>
-          <span>Certificados SSL</span>
-        </div>
-        <button class="refresh-btn" (click)="loadCertificates()" [class.spinning]="loadingCerts">
-          <i data-feather="refresh-cw"></i>
-        </button>
-      </div>
-
-      @if (loadingCerts) {
-        <div class="panel-loading">Cargando certificados...</div>
-      } @else if (certificates.length === 0) {
-        <div class="panel-empty">No hay certificados disponibles</div>
-      } @else {
-        <div class="cert-content">
-          <ul class="cert-list">
-            @for (cert of certificates; track cert.path) {
-              <li class="cert-item">
-                <div class="cert-info">
-                  <span class="cert-icon">
-                    <i [data-feather]="cert.is_key ? 'key' : 'award'"></i>
-                  </span>
-                  <div class="cert-detail">
-                    <span class="cert-name">{{ cert.name }}</span>
-                    @if (cert.subject) {
-                      <span class="cert-subject">{{ cert.subject }}</span>
-                    }
-                    @if (cert.expires) {
-                      <span class="cert-expires">Vence: {{ cert.expires | date:'dd/MM/yyyy' }}</span>
-                    }
-                    <span class="cert-size">{{ formatSize(cert.size) }}</span>
-                  </div>
-                </div>
-                @if (!cert.is_key) {
-                  <div class="cert-download">
-                    <span class="format-label">Descargar:</span>
-                    <ul class="format-list">
-                      <li><button class="fmt-btn" (click)="selectedFormat = 'pem'; downloadCertificate(cert)">PEM</button></li>
-                      <li><button class="fmt-btn" (click)="selectedFormat = 'der'; downloadCertificate(cert)">DER</button></li>
-                      <li><button class="fmt-btn" (click)="selectedFormat = 'p7b'; downloadCertificate(cert)">PKCS7</button></li>
-                      <li><button class="fmt-btn" (click)="selectedFormat = 'p12'; downloadCertificate(cert)">PKCS12</button></li>
-                    </ul>
-                  </div>
-                }
-              </li>
-            }
-          </ul>
-        </div>
-      }
-    </div>
-
     <!-- MESSAGE MODAL (Restored) -->
     @if (messageModalVisible) {
       <div class="message-modal-overlay">
@@ -224,3 +241,26 @@
 
   </div>
 </div>
+
+@if (broadcastModalVisible) {
+  <div class="glass-modal" (click)="closeBroadcastModal()">
+    <div class="modal-card p-2" (click)="$event.stopPropagation()" style="max-width: 440px; width: 100%; background: #fff; border-radius: 8px;">
+      <div class="d-flex justify-content-between align-items-center mb-1">
+        <h6 class="mb-0 font-weight-bold"><i class="fa fa-bullhorn mr-50 text-primary"></i> Difusión Masiva ({{ areaFilterCtrl.value | uppercase }})</h6>
+        <button type="button" class="close" (click)="closeBroadcastModal()">&times;</button>
+      </div>
+      <div class="form-group mb-1">
+        <label class="font-small-2">Título</label>
+        <input type="text" class="form-control form-control-sm" [formControl]="broadcastTitleCtrl" placeholder="Aviso de red" />
+      </div>
+      <div class="form-group mb-1">
+        <label class="font-small-2">Mensaje *</label>
+        <textarea rows="3" class="form-control form-control-sm" [formControl]="broadcastMsgCtrl" placeholder="Escribe el mensaje masivo..."></textarea>
+      </div>
+      <div class="d-flex justify-content-end" style="gap: 0.5rem;">
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="closeBroadcastModal()">Cancelar</button>
+        <button type="button" class="btn btn-primary btn-sm" [disabled]="isSendingBroadcast" (click)="sendAreaBroadcast()">Enviar</button>
+      </div>
+    </div>
+  </div>
+}

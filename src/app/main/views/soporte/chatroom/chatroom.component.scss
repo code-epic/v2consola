@@ -808,3 +808,117 @@ $bubble-them-border: rgba(0, 0, 0, 0.1);
         opacity: 0;
     }
 }
+
+
+.chat-ws-mini-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 8px;
+  background: rgba(115, 103, 240, 0.06);
+  border: 1px solid rgba(115, 103, 240, 0.12);
+  font-size: 0.74rem;
+  color: #5e5873;
+
+  .hud-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-weight: 500;
+    svg {
+      width: 13px;
+      height: 13px;
+      color: #7367f0;
+    }
+  }
+
+  .btn-mini-ws {
+    border: 1px solid rgba(115, 103, 240, 0.22);
+    background: #ffffff;
+    color: #7367f0;
+    border-radius: 6px;
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    svg {
+      width: 12px;
+      height: 12px;
+    }
+    &:hover {
+      background: #7367f0;
+      color: #ffffff;
+    }
+    &.spinning svg {
+      animation: spinChatWs 0.9s linear infinite;
+    }
+  }
+}
+
+@keyframes spinChatWs {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.status-pill.warn { background: #ff9f43 !important; color: #fff !important; }
+.status-pill.offline { background: #ea5455 !important; color: #fff !important; }
+
+.campaign-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(34, 41, 47, 0.48);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.campaign-dialog {
+  width: 100%;
+  max-width: 480px;
+  background: #ffffff;
+  border-radius: 10px;
+  border: 1px solid rgba(115, 103, 240, 0.16);
+  box-shadow: 0 12px 32px rgba(34, 41, 47, 0.18);
+  overflow: hidden;
+}
+
+.campaign-head,
+.campaign-foot {
+  padding: 0.75rem 1rem;
+  background: #f8f8f8;
+  border-bottom: 1px solid #ebe9f1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.campaign-foot {
+  border-bottom: none;
+  border-top: 1px solid #ebe9f1;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.campaign-body {
+  padding: 1rem;
+}
+
+.dark-layout .campaign-dialog {
+  background: #283046;
+  border-color: #3b4253;
+  color: #d0d2d6;
+}
+.dark-layout .campaign-head,
+.dark-layout .campaign-foot {
+  background: #161d31;
+  border-color: #3b4253;
+}

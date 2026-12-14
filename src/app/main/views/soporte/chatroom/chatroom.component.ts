@@ -1,11 +1,15 @@
-import { Component, OnInit, ViewChild, ElementRef, AfterViewChecked } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewChild, ElementRef, AfterViewChecked, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
+import { Subject, forkJoin, of, timer } from 'rxjs';
+import { catchError, takeUntil } from 'rxjs/operators';
 import { CoreCommonModule } from '@core/common.module';
 import { ApiService } from '@services/apicore/api.service';
 import { LoginService } from '@services/seguridad/login.service';
 import { WsSandraService } from '@services/seguridad/ws-sandra.service';
+import { SessionService, ConnectionStatus } from '@services/util/session.service';
+import { UtilService } from '@services/util/util.service';
 
 declare var feather: any;
 
@@ -37,6 +41,12 @@ interface User {
     history: Message[];
 }
 
+interface ChatGroup {
+    id: string;
+    name: string;
+    desc: string;
+}
+
 @Component({
     selector: 'app-chatroom',
     templateUrl: './chatroom.component.html',
@@ -44,15 +54,44 @@ interface User {
     standalone: true,
     imports: [CommonModule, ReactiveFormsModule, RouterModule, CoreCommonModule]
 })
-export class ChatroomComponent implements OnInit, AfterViewChecked {
+export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
+    private readonly destroy$ = new Subject<void>();
     @ViewChild('scrollMe') private myScrollContainer: ElementRef;
     @ViewChild('fileInput') private fileInput: ElementRef;
 
     // Reactive FormControls
     newMessageCtrl = new FormControl('');
+    searchUserCtrl = new FormControl('');
     saveHistoryCtrl = new FormControl(true);
     encryptionActiveCtrl = new FormControl(true);
     analyzeTrafficCtrl = new FormControl(false);
+
+    // Campaña masiva (/sandra_ws/campaign)
+    showCampaignModal: boolean = false;
+    campaignTargetMode: 'all' | 'groups' | 'users' = 'all';
+    campaignTypeCtrl = new FormControl('campaign_mass');
+    campaignTitleCtrl = new FormControl('');
+    campaignMessageCtrl = new FormControl('');
+    campaignGroupsCtrl = new FormControl('');
+    campaignUsersCtrl = new FormControl('');
+    campaignPersistCtrl = new FormControl(true);
+    isSendingCampaign: boolean = false;
+    lastCampaignResult: any = null;
+
+    // Monitor de Estatus & Latencia WebSocket
+    wsStatusLabel: string = 'Desconectado';
+    wsStatusTone: 'online' | 'warn' | 'offline' = 'offline';
+    wsLatencyMs: number | null = null;
+    wsHealthSnapshot: any = null;
+    isRefreshingStatus: boolean = false;
+
+    groups: ChatGroup[] = [
+        { id: 'all', name: 'Todos los Canales', desc: 'Difusión global a todas las sesiones' },
+        { id: 'Consola_Principal', name: 'Consola_Principal', desc: 'Operadores de consola central' },
+        { id: 'Soporte', name: 'Soporte', desc: 'Canal de soporte técnico' },
+        { id: 'Monitoreo', name: 'Monitoreo', desc: 'Alertas y telemetría' },
+    ];
+    activeGroup: ChatGroup | null = null;
 
     showTools: boolean = false;
 
@@ -74,71 +113,192 @@ export class ChatroomComponent implements OnInit, AfterViewChecked {
     constructor(
         private apiService: ApiService,
         private loginService: LoginService,
-        private wsSandraService: WsSandraService
+        private wsSandraService: WsSandraService,
+        private sessionService: SessionService,
+        private utilService: UtilService,
+        private cdr: ChangeDetectorRef
     ) {
         this.Token = this.loginService.getUserDecrypt(sessionStorage.getItem('token'));
     }
 
+    get filteredUsers(): User[] {
+        const q = (this.searchUserCtrl.value || '').toLowerCase().trim();
+        if (!q) return this.users;
+        return this.users.filter((u) =>
+            (u.name || '').toLowerCase().includes(q) ||
+            (u.remote_addr || '').toLowerCase().includes(q) ||
+            (u.mac_address || '').toLowerCase().includes(q)
+        );
+    }
+
     ngOnInit(): void {
         this.scrollToBottom();
-
-        // Obtener usuario actual para filtrar y mostrar en cabecera
-        console.log(this.Token)
         this.currentUserName = this.Token?.Usuario?.usuario || 'Admin';
 
-        // Cargar conexiones iniciales
-        this.apiService.GetConnectionsWebSocket().subscribe(
-            (data: any) => {
-                if (data && data.message) {
-                    this.users = data.message
-                        .filter(u => u.name !== this.currentUserName) // Excluir al usuario actual
-                        .map(u => ({
-                            id: u.id,
-                            name: u.name,
-                            mac_address: u.mac_address,
-                            remote_addr: u.remote_addr,
-                            status: u.status,
-                            history: []
-                        }));
+        this.sessionService.connectionStatus$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe((st) => {
+                switch (st) {
+                    case ConnectionStatus.CONNECTED:
+                        this.wsStatusLabel = 'WSS Conectado';
+                        this.wsStatusTone = 'online';
+                        break;
+                    case ConnectionStatus.CONNECTING:
+                    case ConnectionStatus.RECONNECTING:
+                        this.wsStatusLabel = st === ConnectionStatus.RECONNECTING ? 'Reconectando...' : 'Conectando...';
+                        this.wsStatusTone = 'warn';
+                        break;
+                    default:
+                        this.wsStatusLabel = 'Desconectado';
+                        this.wsStatusTone = 'offline';
+                        break;
+                }
+                this.cdr.markForCheck();
+            });
 
-                    this.loadStoredHistory();
+        timer(0, 15000)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(() => this.refreshChatroomStatus());
 
-                    if (this.users.length > 0 && !this.activeUser) {
+        // Suscribirse a mensajes entrantes del WebSocket
+        this.wsSandraService.chatroomMessages$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe((data: any) => {
+                const sender = this.users.find(u => u.id === data.from);
+                const incomingMsg: Message = {
+                    id: data.id || Date.now().toString(),
+                    sender: sender ? sender.name : (data.from || 'Sistema'),
+                    text: typeof data.message === 'object' ? JSON.stringify(data.message) : (data.message || ''),
+                    displayedText: '',
+                    timestamp: data.time ? new Date(data.time) : new Date(),
+                    type: 'received',
+                    status: data.status || 'Cifrado'
+                };
+
+                if (sender) {
+                    sender.history.push(incomingMsg);
+                    if (this.activeUser && this.activeUser.id === sender.id) {
+                        this.messages = [...this.activeUser.history];
+                        this.typeMessage(incomingMsg);
+                    }
+                }
+            });
+    }
+
+    ngOnDestroy(): void {
+        this.destroy$.next();
+        this.destroy$.complete();
+    }
+
+    refreshChatroomStatus(): void {
+        this.isRefreshingStatus = true;
+        const t0 = performance.now();
+        forkJoin({
+            sessions: this.apiService.GetConnectionsWebSocket().pipe(catchError(() => of(null))),
+            health: this.apiService.GetWsHealthStatus(true).pipe(catchError(() => of(null))),
+        })
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(({ sessions, health }) => {
+                this.wsLatencyMs = Math.max(1, Math.round(performance.now() - t0));
+                this.isRefreshingStatus = false;
+                this.wsHealthSnapshot = health;
+
+                const rawList = Array.isArray(sessions)
+                    ? sessions
+                    : Array.isArray(sessions?.message)
+                        ? sessions.message
+                        : Array.isArray(sessions?.clients)
+                            ? sessions.clients
+                            : Array.isArray(sessions?.Cuerpo)
+                                ? sessions.Cuerpo
+                                : [];
+
+                if (rawList.length > 0 || sessions) {
+                    const prevHistoryMap = new Map<string, Message[]>();
+                    this.users.forEach((u) => prevHistoryMap.set(u.id, u.history));
+
+                    this.users = rawList.map((u: any) => {
+                        const name = u?.name || u?.Name || u?.login || u?.userName || 'Usuario';
+                        const id = u?.id || u?.ID || name;
+                        return {
+                            id,
+                            name,
+                            mac_address: u?.mac_address || u?.mac || 'WEB',
+                            remote_addr: u?.remote_addr || u?.ip || '',
+                            status: u?.status || 'online',
+                            history: prevHistoryMap.get(id) || [],
+                        };
+                    });
+
+                    if (prevHistoryMap.size === 0) {
+                        this.loadStoredHistory();
+                    }
+                    if (this.users.length > 0 && !this.activeUser && !this.activeGroup) {
                         this.selectUser(this.users[0]);
                     }
                 }
+                this.cdr.detectChanges();
+                setTimeout(() => feather.replace(), 50);
+            });
+    }
+
+    selectGroup(group: ChatGroup): void {
+        this.activeGroup = group;
+        this.activeUser = undefined as any;
+        this.campaignTargetMode = group.id === 'all' ? 'all' : 'groups';
+        if (group.id !== 'all') {
+            this.campaignGroupsCtrl.setValue(group.id);
+        }
+        this.openCampaignModal(this.campaignTargetMode);
+    }
+
+    openCampaignModal(mode: 'all' | 'groups' | 'users' = 'all'): void {
+        this.campaignTargetMode = mode;
+        this.lastCampaignResult = null;
+        this.showCampaignModal = true;
+        this.cdr.markForCheck();
+        setTimeout(() => feather.replace(), 50);
+    }
+
+    closeCampaignModal(): void {
+        this.showCampaignModal = false;
+        this.cdr.markForCheck();
+    }
+
+    sendCampaignBroadcast(): void {
+        const message = (this.campaignMessageCtrl.value || '').trim();
+        if (!message) {
+            this.utilService.AlertMini('top-end', 'warning', 'El mensaje de campaña es obligatorio.', 3000);
+            return;
+        }
+        const groups = this.campaignTargetMode === 'groups'
+            ? (this.campaignGroupsCtrl.value || '').split(',').map((g) => g.trim()).filter(Boolean)
+            : [];
+        const users = this.campaignTargetMode === 'users'
+            ? (this.campaignUsersCtrl.value || '').split(',').map((u) => u.trim()).filter(Boolean)
+            : [];
+
+        this.isSendingCampaign = true;
+        this.apiService.BroadcastWsCampaign({
+            type: (this.campaignTypeCtrl.value || 'campaign_mass').trim(),
+            title: (this.campaignTitleCtrl.value || '').trim() || undefined,
+            message,
+            groups: groups.length ? groups : undefined,
+            users: users.length ? users : undefined,
+            persist_offline: Boolean(this.campaignPersistCtrl.value),
+        }).subscribe({
+            next: (resp) => {
+                this.isSendingCampaign = false;
+                this.lastCampaignResult = resp?.result || resp;
+                this.campaignMessageCtrl.setValue('');
+                this.utilService.AlertMini('top-end', 'success', 'Difusión masiva enviada correctamente.', 3000);
+                this.cdr.markForCheck();
             },
-            (error: any) => {
-                console.error('Error al obtener conexiones:', error);
-            }
-        );
-
-        // Suscribirse a mensajes entrantes del WebSocket
-        this.wsSandraService.chatroomMessages$.subscribe((data: any) => {
-            console.log('Mensaje recibido en Chatroom:', data);
-
-            // Buscar si el usuario existe en nuestra lista por su ID (campo 'from')
-            const sender = this.users.find(u => u.id === data.from);
-
-            const incomingMsg: Message = {
-                id: data.id || Date.now().toString(),
-                sender: sender ? sender.name : 'Desconocido',
-                text: data.message,
-                displayedText: '', // Empezamos vacío para el efecto
-                timestamp: data.time ? new Date(data.time) : new Date(),
-                type: 'received',
-                status: data.status || 'Cifrado'
-            };
-
-            if (sender) {
-                sender.history.push(incomingMsg);
-                if (this.activeUser && this.activeUser.id === sender.id) {
-                    this.messages = [...this.activeUser.history];
-                    this.typeMessage(incomingMsg);
-                }
-            } else {
-                // Si el usuario no está en la lista (ej. nueva conexión), podríamos recargar la lista o agregarlo
-                console.warn('Mensaje de remitente desconocido:', data.from);
+            error: (err) => {
+                this.isSendingCampaign = false;
+                const errMsg = err?.error?.error || 'Error enviando campaña masiva WebSocket.';
+                this.utilService.AlertMini('top-end', 'error', errMsg, 3500);
+                this.cdr.markForCheck();
             }
         });
     }
@@ -310,6 +470,7 @@ export class ChatroomComponent implements OnInit, AfterViewChecked {
     }
 
     selectUser(user: User) {
+        this.activeGroup = null;
         this.activeUser = user;
         // Al seleccionar, mostramos el texto completo sin efectos de escritura para historial
         this.messages = user.history.map(m => {

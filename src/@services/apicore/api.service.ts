@@ -1631,6 +1631,30 @@ export class ApiService {
     return this.http.post<any>(url, data, this.httpOptions);
   }
 
+  /**
+   * Monitoreo O(1) de disponibilidad, saturación de canales y rendimiento WebSocket
+   */
+  GetWsHealthStatus(detalleShards: boolean = false): Observable<any> {
+    const query = detalleShards ? "?detalle=shards" : "";
+    const url = this.URL + "sandra_ws/status" + query;
+    return this.http.get<any>(url, this.httpOptions);
+  }
+
+  /**
+   * Difusión de campaña masiva concurrente por todos los canales (o filtrada por grupos/usuarios)
+   */
+  BroadcastWsCampaign(payload: {
+    type?: string;
+    title?: string;
+    message: any;
+    groups?: string[];
+    users?: string[];
+    persist_offline?: boolean;
+  }): Observable<any> {
+    const url = this.URL + "sandra_ws/campaign";
+    return this.http.post<any>(url, payload, this.httpOptions);
+  }
+
   ListCertificates(includeKeys: boolean = false): Observable<any> {
     var url = this.URL + "certificate/list";
     return this.http.post<any>(
@@ -1845,6 +1869,74 @@ export class ApiService {
       senal: forzar ? "SIGKILL" : (options?.senal || "SIGTERM"),
     };
     return this.http.post<any>(url, body, this.httpOptions);
+  }
+
+  // =========================================================================
+  // CrontabService Endpoints (GET/POST/DELETE /v1/api/crontab/*)
+  // =========================================================================
+
+  /**
+   * Lista tareas programadas de Crontab con su estado en vivo y virtual_pid
+   * GET /v1/api/crontab/tareas?estatus=all|activas|inactivas
+   */
+  GetCrontabTareas(
+    estatus: "all" | "activas" | "inactivas" = "all",
+  ): Observable<any> {
+    const url = `${this._resolveUrl("crontab/tareas")}?estatus=${encodeURIComponent(estatus)}`;
+    return this.http.get<any>(url, this.httpOptions);
+  }
+
+  /**
+   * Obtiene el detalle de una tarea Crontab por virtual_pid, pid o funcion
+   * GET /v1/api/crontab/tareas/{id}
+   */
+  GetCrontabTareaDetalle(id: string | number): Observable<any> {
+    const url = this._resolveUrl(
+      `crontab/tareas/${encodeURIComponent(String(id))}`,
+    );
+    return this.http.get<any>(url, this.httpOptions);
+  }
+
+  /**
+   * Activa en caliente una tarea programada de Crontab
+   * POST /v1/api/crontab/tareas/{id}/activar
+   */
+  ActivarCrontabTarea(id: string | number): Observable<any> {
+    const url = this._resolveUrl(
+      `crontab/tareas/${encodeURIComponent(String(id))}/activar`,
+    );
+    return this.http.post<any>(url, {}, this.httpOptions);
+  }
+
+  /**
+   * Desactiva en caliente una tarea programada de Crontab
+   * POST /v1/api/crontab/tareas/{id}/desactivar
+   */
+  DesactivarCrontabTarea(id: string | number): Observable<any> {
+    const url = this._resolveUrl(
+      `crontab/tareas/${encodeURIComponent(String(id))}/desactivar`,
+    );
+    return this.http.post<any>(url, {}, this.httpOptions);
+  }
+
+  /**
+   * Ejecuta inmediatamente bajo demanda una tarea de Crontab
+   * POST /v1/api/crontab/tareas/{id}/ejecutar
+   */
+  EjecutarCrontabTarea(id: string | number): Observable<any> {
+    const url = this._resolveUrl(
+      `crontab/tareas/${encodeURIComponent(String(id))}/ejecutar`,
+    );
+    return this.http.post<any>(url, {}, this.httpOptions);
+  }
+
+  /**
+   * Recarga desde MongoDB las tareas de Crontab y resincroniza el monitor
+   * POST /v1/api/crontab/recargar
+   */
+  RecargarCrontab(): Observable<any> {
+    const url = this._resolveUrl("crontab/recargar");
+    return this.http.post<any>(url, {}, this.httpOptions);
   }
 
   // =========================================================================

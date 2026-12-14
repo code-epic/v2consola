@@ -890,3 +890,135 @@
     .pag-size { justify-content: center; }
   }
 }
+
+/* ========================================== */
+/* CRONTAB TAB STYLES                         */
+/* ========================================== */
+.crontab-toolbar {
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.crontab-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+}
+
+.crontab-sort-select {
+  height: 28px;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  border: 1px solid #ebe9f1;
+  background: #f8f8fb;
+  color: #5e5873;
+  font-size: 0.76rem;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+
+  &:focus,
+  &:hover {
+    border-color: #7367f0;
+  }
+}
+
+.crontab-toolbar .search-box {
+  min-width: 220px;
+}
+
+.crontab-row-actions {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.btn-mini-cron {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.22rem 0.55rem;
+  border-radius: 6px;
+  border: 1px solid #e2e0ec;
+  background: #ffffff;
+  color: #5e5873;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  &.exec:hover:not(:disabled) {
+    border-color: #7367f0;
+    background: rgba(115, 103, 240, 0.08);
+    color: #7367f0;
+  }
+
+  &.activate:hover:not(:disabled) {
+    border-color: #28c76f;
+    background: rgba(40, 199, 111, 0.1);
+    color: #1f9d57;
+  }
+
+  &.deactivate:hover:not(:disabled) {
+    border-color: #ff9f43;
+    background: rgba(255, 159, 67, 0.1);
+    color: #d97706;
+  }
+}
+
+.crontab-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.crontab-id-cell {
+  word-break: break-all;
+}
+
+.btn-action {
+  &.crontab-btn-ok:hover:not(:disabled) {
+    border-color: #28c76f;
+    color: #1f9d57;
+    background: rgba(40, 199, 111, 0.08);
+  }
+  &.crontab-btn-warn:hover:not(:disabled) {
+    border-color: #ff9f43;
+    color: #d97706;
+    background: rgba(255, 159, 67, 0.08);
+  }
+}
+
+.crontab-exec-box {
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+
+  .crontab-exec-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.45rem;
+    font-size: 0.76rem;
+    color: #334155;
+  }
+
+  .crontab-exec-pre {
+    margin: 0;
+    font-size: 0.73rem;
+    max-height: 220px;
+    overflow: auto;
+    white-space: pre-wrap;
+    color: #1e293b;
+  }
+}

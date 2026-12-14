@@ -1,7 +1,11 @@
-import { Component, OnInit, ViewEncapsulation, HostListener, AfterViewInit, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, ViewEncapsulation, HostListener, AfterViewInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { Subject, forkJoin, of, timer } from 'rxjs';
+import { catchError, takeUntil } from 'rxjs/operators';
 import { ApiService } from '@services/apicore/api.service';
+import { SessionService, ConnectionStatus } from '@services/util/session.service';
+import { UtilService } from '@services/util/util.service';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
 import { SandraPrivilegeDirective } from '@core/directives/sandra-privilege.directive';
 import * as feather from 'feather-icons';
@@ -33,9 +37,24 @@ export interface NetworkMessage {
     standalone: true,
     imports: [CommonModule, ReactiveFormsModule, ContentHeaderComponent, SandraPrivilegeDirective]
 })
-export class MonitoreoComponent implements OnInit, AfterViewInit {
-
+export class MonitoreoComponent implements OnInit, OnDestroy, AfterViewInit {
+    private readonly destroy$ = new Subject<void>();
     public contentHeader: object;
+
+    public areaFilterCtrl = new FormControl<'all' | 'web' | 'physical'>('all');
+    public searchClientCtrl = new FormControl('');
+    public viewMode: 'graph' | 'table' = 'graph';
+
+    public wsLatencyMs: number | null = null;
+    public wsHealth: any = null;
+    public wsConnectionLabel: string = 'Desconectado';
+    public wsConnectionTone: 'online' | 'warn' | 'offline' = 'offline';
+
+    // Difusión masiva rápida desde Monitoreo
+    public broadcastModalVisible = false;
+    public broadcastTitleCtrl = new FormControl('');
+    public broadcastMsgCtrl = new FormControl('');
+    public isSendingBroadcast = false;
 
     private _isDetailedView = signal(false);
     get isDetailedView() { return this._isDetailedView(); }
@@ -69,17 +88,24 @@ export class MonitoreoComponent implements OnInit, AfterViewInit {
     });
     get stats() { return this._stats(); }
 
-    private _certificates = signal<any[]>([]);
-    get certificates() { return this._certificates(); }
+    constructor(
+        private apiService: ApiService,
+        private sessionService: SessionService,
+        private utilService: UtilService,
+    ) { }
 
-    private _loadingCerts = signal(false);
-    get loadingCerts() { return this._loadingCerts(); }
-
-    private _selectedFormat = signal<string>('pem');
-    get selectedFormat() { return this._selectedFormat(); }
-    set selectedFormat(v: string) { this._selectedFormat.set(v); }
-
-    constructor(private apiService: ApiService) { }
+    get filteredClients(): Client[] {
+        const area = this.areaFilterCtrl.value || 'all';
+        const q = (this.searchClientCtrl.value || '').toLowerCase().trim();
+        return this.clients.filter((c) => {
+            if (area !== 'all' && c.type !== area) return false;
+            if (q) {
+                const hay = `${c.name || ''} ${c.remote_addr || ''} ${c.mac_address || ''} ${c.id || ''}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+    }
 
     ngOnInit(): void {
         this.contentHeader = {
@@ -95,8 +121,29 @@ export class MonitoreoComponent implements OnInit, AfterViewInit {
             },
         };
 
-        this.loadMockData();
-        this.loadCertificates();
+        this.sessionService.connectionStatus$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe((st) => {
+                if (st === ConnectionStatus.CONNECTED) {
+                    this.wsConnectionLabel = 'WSS Conectado';
+                    this.wsConnectionTone = 'online';
+                } else if (st === ConnectionStatus.CONNECTING || st === ConnectionStatus.RECONNECTING) {
+                    this.wsConnectionLabel = 'Reconectando';
+                    this.wsConnectionTone = 'warn';
+                } else {
+                    this.wsConnectionLabel = 'Desconectado';
+                    this.wsConnectionTone = 'offline';
+                }
+            });
+
+        timer(0, 15000)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(() => this.loadMockData());
+    }
+
+    ngOnDestroy(): void {
+        this.destroy$.next();
+        this.destroy$.complete();
     }
 
     ngAfterViewInit() {
@@ -105,41 +152,38 @@ export class MonitoreoComponent implements OnInit, AfterViewInit {
     }
 
     loadMockData() {
-        this.apiService.GetConnectionsWebSocket().subscribe(
-            (data: NetworkMessage) => {
-                console.log('API Data:', data);
+        const t0 = performance.now();
+        forkJoin({
+            sessions: this.apiService.GetConnectionsWebSocket().pipe(catchError(() => of(null))),
+            health: this.apiService.GetWsHealthStatus(true).pipe(catchError(() => of(null))),
+        })
+            .pipe(takeUntil(this.destroy$))
+            .subscribe(({ sessions, health }) => {
+                this.wsLatencyMs = Math.max(1, Math.round(performance.now() - t0));
+                this.wsHealth = health;
 
+                const data = sessions as NetworkMessage | null;
                 if (data && data.message) {
-                    // Enrich real data with visual properties
-                    data.message.forEach((client, index) => {
-                        const isWeb = client.mac_address.includes('WEB'); // 'xterm' case
-
-                        // Random Coordinates Logic
-                        let x, y;
+                    data.message.forEach((client) => {
+                        const isWeb = (client.mac_address || '').includes('WEB');
+                        let x: number;
+                        let y: number;
                         if (isWeb) {
-                            x = 5 + Math.random() * 35;     // Web Zone (Left)
+                            x = 5 + Math.random() * 35;
                             y = 10 + Math.random() * 80;
                         } else {
-                            x = 60 + Math.random() * 35;    // Physical Zone (Right)
+                            x = 60 + Math.random() * 35;
                             y = 10 + Math.random() * 80;
                         }
-
-                        // Assign Visual Props
                         client.x = x;
                         client.y = y;
-                        client.delay = Math.random() * 1.5;
-
-                        // Ensure type property is set for icons
+                        client.delay = Math.round(Math.random() * 40 + (this.wsLatencyMs || 10));
                         client.type = isWeb ? 'web' : 'physical';
                     });
 
                     this.processData(data);
                 }
-            },
-            error => {
-                console.error('Error fetching connections:', error);
-            }
-        );
+            });
     }
 
     processData(data: NetworkMessage) {
@@ -221,9 +265,58 @@ export class MonitoreoComponent implements OnInit, AfterViewInit {
     }
 
     sendActualMessage() {
-        console.log(`Sending message to ${this.selectedClient?.name}: ${this.messageTextCtrl.value}`);
-        // WebSocket logic here
-        this.closeMessageModal();
+        const msg = (this.messageTextCtrl.value || '').trim();
+        if (!msg || !this.selectedClient) return;
+
+        this.apiService.SendMessage({
+            type: 'chat',
+            clientId: this.selectedClient.id,
+            message: msg,
+            To: this.selectedClient.name,
+        }).subscribe({
+            next: () => {
+                this.utilService.AlertMini('top-end', 'success', `Mensaje enviado a ${this.selectedClient?.name}`, 2500);
+                this.closeMessageModal();
+            },
+            error: () => {
+                this.utilService.AlertMini('top-end', 'error', 'No se pudo enviar el mensaje al cliente.', 3000);
+            },
+        });
+    }
+
+    openBroadcastModal(): void {
+        this.broadcastModalVisible = true;
+    }
+
+    closeBroadcastModal(): void {
+        this.broadcastModalVisible = false;
+    }
+
+    sendAreaBroadcast(): void {
+        const msg = (this.broadcastMsgCtrl.value || '').trim();
+        if (!msg) return;
+        const area = this.areaFilterCtrl.value || 'all';
+        const users = area === 'all' ? undefined : this.filteredClients.map((c) => c.name).filter(Boolean);
+
+        this.isSendingBroadcast = true;
+        this.apiService.BroadcastWsCampaign({
+            type: 'campaign_mass',
+            title: (this.broadcastTitleCtrl.value || '').trim() || `Aviso (${area.toUpperCase()})`,
+            message: msg,
+            users,
+            persist_offline: true,
+        }).subscribe({
+            next: () => {
+                this.isSendingBroadcast = false;
+                this.broadcastMsgCtrl.setValue('');
+                this.broadcastModalVisible = false;
+                this.utilService.AlertMini('top-end', 'success', 'Campaña enviada a las conexiones seleccionadas.', 2800);
+            },
+            error: () => {
+                this.isSendingBroadcast = false;
+                this.utilService.AlertMini('top-end', 'error', 'Error enviando difusión masiva.', 3200);
+            },
+        });
     }
 
     sendInstruction() {
@@ -233,43 +326,5 @@ export class MonitoreoComponent implements OnInit, AfterViewInit {
 
     viewDetails() {
         console.log('Viewing details for:', this.selectedClient);
-    }
-
-    loadCertificates() {
-        this._loadingCerts.set(true);
-        this.apiService.ListCertificates(false).subscribe({
-            next: (data) => {
-                this._certificates.set(Array.isArray(data) ? data : []);
-                this._loadingCerts.set(false);
-                setTimeout(() => feather.replace(), 100);
-            },
-            error: () => this._loadingCerts.set(false)
-        });
-    }
-
-    downloadCertificate(cert: any) {
-        const fmt = this._selectedFormat();
-        this.apiService.DownloadCertificate(cert.path, fmt).subscribe({
-            next: (blob: Blob) => {
-                const ext = fmt === 'p12' || fmt === 'pfx' || fmt === 'pkcs12' ? 'p12'
-                    : fmt === 'p7b' || fmt === 'pkcs7' ? 'p7b' : fmt;
-                const filename = cert.name.replace(/\.[^.]+$/, '') + '.' + ext;
-                const url = window.URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = filename;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                window.URL.revokeObjectURL(url);
-            },
-            error: (err) => console.error('Error descargando certificado:', err)
-        });
-    }
-
-    formatSize(bytes: number): string {
-        if (bytes < 1024) return bytes + ' B';
-        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-        return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
     }
 }

@@ -7,14 +7,35 @@
         <h2>
           <i data-feather="users"></i>
           {{ currentUserName | uppercase }}
-          <span class="status-pill">EN VIVO</span>
+          <span class="status-pill" [class.offline]="wsStatusTone === 'offline'" [class.warn]="wsStatusTone === 'warn'">
+            {{ wsStatusTone === 'online' ? 'EN VIVO' : wsStatusLabel }}
+          </span>
         </h2>
+        <div class="chat-ws-mini-hud">
+          <span class="hud-chip">
+            <i data-feather="activity"></i>
+            {{ wsLatencyMs !== null ? (wsLatencyMs + ' ms') : '—' }}
+          </span>
+          <span class="hud-chip">
+            <i data-feather="users"></i>
+            {{ users.length }} clientes
+          </span>
+          <button type="button" class="btn-mini-ws" (click)="refreshChatroomStatus()" [disabled]="isRefreshingStatus" [class.spinning]="isRefreshingStatus" title="Actualizar estado y conexiones">
+            <i data-feather="refresh-cw"></i>
+          </button>
+        </div>
       </div>
 
       <div class="sidebar-content">
-        <div class="section-title">Conexiones Activas</div>
+        <div class="px-1 pt-1">
+          <input type="text" class="form-control form-control-sm" [formControl]="searchUserCtrl" placeholder="Buscar cliente o IP..." />
+        </div>
+
+        <div class="section-title d-flex justify-content-between align-items-center">
+          <span>Conexiones Activas ({{ filteredUsers.length }})</span>
+        </div>
         <ul class="user-list">
-          @for (user of users; track user) {
+          @for (user of filteredUsers; track user.id) {
             <li class="user-item"
               [class.active]="activeUser && user.id === activeUser.id" (click)="selectUser(user)">
               <div class="avatar-wrapper">
@@ -25,26 +46,38 @@
                 [class.busy]="user.status === 'busy'"></span>
               </div>
               <div class="user-info">
-                <div class="user-name">{{ user.name }}</div>
-                <div class="user-status">{{ user.mac_address }}</div>
+                <div class="user-name">
+                  {{ user.name }}
+                  @if (user.name === currentUserName) {
+                    <span class="badge badge-light-primary ml-25" style="font-size: 0.65rem;">Tú</span>
+                  }
+                </div>
+                <div class="user-status">{{ user.remote_addr || user.mac_address }}</div>
               </div>
             </li>
+          } @empty {
+            <li class="px-1 py-1 text-muted font-small-1">Sin conexiones activas</li>
           }
         </ul>
 
-        <div class="section-title">Grupos Comunes</div>
+        <div class="section-title d-flex justify-content-between align-items-center">
+          <span>Canales y Difusión</span>
+          <button type="button" class="btn btn-xs btn-primary py-0 px-1" (click)="openCampaignModal('all')" title="Enviar campaña masiva">
+            Masivo
+          </button>
+        </div>
         <ul class="user-list">
-          <li class="user-item">
-            <div class="avatar-wrapper">
-              <div class="avatar-group-icon">
-                #
+          @for (grp of groups; track grp.id) {
+            <li class="user-item" [class.active]="activeGroup?.id === grp.id" (click)="selectGroup(grp)">
+              <div class="avatar-wrapper">
+                <div class="avatar-group-icon">#</div>
               </div>
-            </div>
-            <div class="user-info">
-              <div class="user-name">Consola_Principal</div>
-              <div class="user-status">Canal de Difusión</div>
-            </div>
-          </li>
+              <div class="user-info">
+                <div class="user-name">{{ grp.name }}</div>
+                <div class="user-status">{{ grp.desc }}</div>
+              </div>
+            </li>
+          }
         </ul>
       </div>
     </aside>
@@ -55,19 +88,28 @@
         @if (activeUser) {
           <div class="active-user-info">
             <h3>sandra-app://{{ activeUser.name }}</h3>
-            @if (encryptionActive) {
+            @if (encryptionActiveCtrl.value) {
               <span class="encryption-status">
                 {{ activeUser.id }}
               </span>
             }
           </div>
+        } @else {
+          <div class="active-user-info">
+            <h3>Difusión & Monitor WebSocket</h3>
+            <span class="encryption-status">
+              {{ wsStatusLabel }} · {{ wsLatencyMs !== null ? (wsLatencyMs + ' ms') : '—' }}
+            </span>
+          </div>
         }
         <div class="header-actions">
+          <button type="button" title="Difusión Masiva" (click)="openCampaignModal('all')">
+            <i data-feather="radio"></i>
+          </button>
           <button title="Ver Protocolos" (click)="showTools = !showTools">
             <i [data-feather]="showTools ? 'sidebar' : 'layout'" [inner]="true"></i>
           </button>
           <button title="Limpiar Búfer" (click)="messages = []"><i data-feather="trash-2"></i></button>
-          <button title="Análisis Detallado"><i data-feather="info"></i></button>
         </div>
       </header>
 
@@ -212,7 +254,7 @@
       <h4>Alias_de_Comando</h4>
       <div class="command-chips">
         @for (cmd of availableCommands; track cmd) {
-          <span class="command-chip" (click)="newMessage = cmd + ' '">
+          <span class="command-chip" (click)="newMessageCtrl.setValue(cmd + ' ')">
             {{ cmd }}
           </span>
         }
@@ -223,3 +265,86 @@
 
 </div>
 </div>
+
+<!-- Modal de Difusión Masiva (/v1/api/sandra_ws/campaign) -->
+@if (showCampaignModal) {
+  <div class="campaign-backdrop" (click)="closeCampaignModal()">
+    <div class="campaign-dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+      <div class="campaign-head">
+        <div>
+          <h6 class="mb-0 font-weight-bold d-flex align-items-center">
+            <i data-feather="radio" class="mr-50 text-primary"></i> Difusión Masiva WebSocket
+          </h6>
+          <small class="text-muted">Envío concurrente por canales, grupos o usuarios</small>
+        </div>
+        <button type="button" class="close" (click)="closeCampaignModal()">&times;</button>
+      </div>
+
+      <div class="campaign-body">
+        <div class="btn-group btn-group-sm w-100 mb-1" role="group">
+          <button type="button" class="btn" [ngClass]="campaignTargetMode === 'all' ? 'btn-primary' : 'btn-outline-secondary'"
+            (click)="campaignTargetMode = 'all'">Todos los canales</button>
+          <button type="button" class="btn" [ngClass]="campaignTargetMode === 'groups' ? 'btn-primary' : 'btn-outline-secondary'"
+            (click)="campaignTargetMode = 'groups'">Por grupos</button>
+          <button type="button" class="btn" [ngClass]="campaignTargetMode === 'users' ? 'btn-primary' : 'btn-outline-secondary'"
+            (click)="campaignTargetMode = 'users'">Por usuarios</button>
+        </div>
+
+        @if (campaignTargetMode === 'groups') {
+          <div class="form-group mb-1">
+            <label class="font-small-2 font-weight-bold">Grupos (separados por coma)</label>
+            <input type="text" class="form-control form-control-sm" [formControl]="campaignGroupsCtrl" placeholder="Consola_Principal, Soporte" />
+          </div>
+        }
+
+        @if (campaignTargetMode === 'users') {
+          <div class="form-group mb-1">
+            <label class="font-small-2 font-weight-bold">Usuarios / Logins (separados por coma)</label>
+            <input type="text" class="form-control form-control-sm" [formControl]="campaignUsersCtrl" placeholder="jperez, mgarcia" />
+          </div>
+        }
+
+        <div class="row">
+          <div class="form-group col-md-5 mb-1">
+            <label class="font-small-2 font-weight-bold">Tipo de evento</label>
+            <select class="form-control form-control-sm" [formControl]="campaignTypeCtrl">
+              <option value="campaign_mass">campaign_mass</option>
+              <option value="alerta_sistema">alerta_sistema</option>
+              <option value="mantenimiento">mantenimiento</option>
+            </select>
+          </div>
+          <div class="form-group col-md-7 mb-1">
+            <label class="font-small-2 font-weight-bold">Título (opcional)</label>
+            <input type="text" class="form-control form-control-sm" [formControl]="campaignTitleCtrl" placeholder="Aviso operativo" />
+          </div>
+        </div>
+
+        <div class="form-group mb-1">
+          <label class="font-small-2 font-weight-bold">Mensaje *</label>
+          <textarea rows="3" class="form-control form-control-sm" [formControl]="campaignMessageCtrl" placeholder="Escribe el mensaje a difundir..."></textarea>
+        </div>
+
+        <label class="d-flex align-items-center font-small-2 mb-1" style="gap: 0.4rem;">
+          <input type="checkbox" [formControl]="campaignPersistCtrl" />
+          <span>Guardar para usuarios desconectados (persist_offline)</span>
+        </label>
+
+        @if (lastCampaignResult) {
+          <div class="alert alert-success py-50 px-1 font-small-2 mb-0">
+            Resultado: <code>{{ lastCampaignResult | json }}</code>
+          </div>
+        }
+      </div>
+
+      <div class="campaign-foot">
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="closeCampaignModal()">Cerrar</button>
+        <button type="button" class="btn btn-primary btn-sm" [disabled]="isSendingCampaign" (click)="sendCampaignBroadcast()">
+          @if (isSendingCampaign) {
+            <span class="spinner-border spinner-border-sm mr-25"></span>
+          }
+          <span>Enviar Difusión</span>
+        </button>
+      </div>
+    </div>
+  </div>
+}

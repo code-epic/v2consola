@@ -19,6 +19,14 @@
               <span class="nav-badge info">{{ toolsResumen.total_binarios }}</span>
             }
           </button>
+
+          <button type="button" class="nav-pill" [class.active]="activeTab === 'crontab'" (click)="setTab('crontab')">
+            <i data-feather="clock" [size]="'15'"></i>
+            <span>Crontab</span>
+            @if (crontabMeta) {
+              <span class="nav-badge info">{{ crontabKpis.activas }}/{{ crontabKpis.total }}</span>
+            }
+          </button>
         </div>
 
         <div class="nav-right-actions">
@@ -33,7 +41,7 @@
               <i data-feather="refresh-cw" [size]="'14'"></i>
               <span>Actualizar</span>
             </button>
-          } @else {
+          } @else if (activeTab === 'herramientas') {
             <button type="button" class="btn-action" (click)="verUsoGlobal()" [disabled]="loadingDetail">
               <i data-feather="bar-chart-2" [size]="'14'"></i>
               <span>Uso Global</span>
@@ -41,6 +49,15 @@
             <button type="button" class="btn-action primary" (click)="cargarHerramientas()" [disabled]="loadingTools">
               <i data-feather="refresh-cw" [size]="'14'"></i>
               <span>Escanear ./bin</span>
+            </button>
+          } @else {
+            <button type="button" class="btn-action" (click)="recargarCrontab()" [disabled]="loadingCrontab">
+              <i data-feather="database" [size]="'14'"></i>
+              <span>Recargar MongoDB</span>
+            </button>
+            <button type="button" class="btn-action primary" (click)="cargarCrontabTareas()" [disabled]="loadingCrontab">
+              <i data-feather="refresh-cw" [size]="'14'"></i>
+              <span>Actualizar Crontab</span>
             </button>
           }
         </div>
@@ -523,6 +540,214 @@
                     }
                   </div>
                 }
+              </div>
+            }
+          </div>
+        }
+      }
+
+      <!-- ========================================== -->
+      <!-- TAB 3: CRONTAB (TAREAS PROGRAMADAS)        -->
+      <!-- ========================================== -->
+      @if (activeTab === 'crontab') {
+        @if (loadingCrontab && !crontabMeta) {
+          <div class="state-box">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p>Cargando tareas programadas de Crontab (<code>/v1/api/crontab/tareas</code>)...</p>
+          </div>
+        }
+
+        @if (!loadingCrontab && crontabError) {
+          <div class="state-box error">
+            <i data-feather="alert-circle" [size]="'28'"></i>
+            <p>{{ crontabError }}</p>
+            <button type="button" class="btn-action primary" (click)="cargarCrontabTareas()">Reintentar</button>
+          </div>
+        }
+
+        @if (crontabMeta) {
+          <!-- KPIs de Crontab -->
+          <div class="kpi-strip four">
+            <div class="kpi-mini-card" [class.success]="crontabKpis.schedulerUp">
+              <span class="kpi-lbl">Planificador Crontab</span>
+              <strong class="kpi-num">{{ crontabKpis.schedulerUp ? 'Activo' : 'Detenido' }}</strong>
+              <span class="kpi-sub">Monitor virtual: {{ crontabMeta.monitor_tool || 'crontab' }}</span>
+            </div>
+            <div class="kpi-mini-card">
+              <span class="kpi-lbl">Tareas Registradas</span>
+              <strong class="kpi-num">{{ crontabKpis.total }}</strong>
+              <span class="kpi-sub">{{ crontabKpis.activas }} activas · {{ crontabKpis.inactivas }} inactivas</span>
+            </div>
+            <div class="kpi-mini-card info">
+              <span class="kpi-lbl">Ejecuciones Totales</span>
+              <strong class="kpi-num mono">{{ crontabKpis.totalRuns | number }}</strong>
+              <span class="kpi-sub">Disparos acumulados</span>
+            </div>
+            <div class="kpi-mini-card">
+              <span class="kpi-lbl">Duración Máxima</span>
+              <strong class="kpi-num mono">{{ crontabKpis.maxDur }} ms</strong>
+              <span class="kpi-sub">Última corrida registrada</span>
+            </div>
+          </div>
+
+          <div class="tools-workspace" [class.with-detail]="selectedCrontabTask">
+            <!-- Lista de Tareas Crontab -->
+            <div class="panel-card tools-list-panel">
+              <div class="panel-toolbar crontab-toolbar">
+                <div class="search-box flex-1">
+                  <i data-feather="search" [size]="'14'"></i>
+                  <input type="search" [formControl]="crontabSearchCtrl" placeholder="Buscar función, expresión cron, PID o ID..." />
+                </div>
+
+                <div class="crontab-filters">
+                  <button type="button" class="s-pill" [class.active]="crontabStatusFilter === 'all'" (click)="setCrontabStatusFilter('all')">
+                    Todas ({{ crontabKpis.total }})
+                  </button>
+                  <button type="button" class="s-pill running" [class.active]="crontabStatusFilter === 'activas'" (click)="setCrontabStatusFilter('activas')">
+                    Activas ({{ crontabKpis.activas }})
+                  </button>
+                  <button type="button" class="s-pill done" [class.active]="crontabStatusFilter === 'inactivas'" (click)="setCrontabStatusFilter('inactivas')">
+                    Inactivas ({{ crontabKpis.inactivas }})
+                  </button>
+
+                  <select class="crontab-sort-select"
+                    [value]="crontabSortBy" (change)="setCrontabSortBy($any($event.target).value)">
+                    <option value="estado">Orden: Estado</option>
+                    <option value="funcion">Orden: Función</option>
+                    <option value="next_run">Orden: Próxima</option>
+                    <option value="duracion">Orden: Duración</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="tools-scroll-container custom-scroll">
+                @for (t of filteredCrontabTasks; track t.virtual_pid || t.funcion) {
+                  <div class="tool-item"
+                    [class.selected]="selectedCrontabTask?.funcion === t.funcion && selectedCrontabTask?.virtual_pid === t.virtual_pid"
+                    (click)="verDetalleCrontab(t)">
+                    <div class="tool-item-top">
+                      <div class="tool-name-wrap">
+                        <span class="dot-status" [class.active]="t.activo"></span>
+                        <strong class="tool-name">{{ t.funcion }}</strong>
+                        <span class="perm-tag mono">{{ t.tiempo }}</span>
+                        <span class="exec-tag mono">VPID {{ t.virtual_pid }}</span>
+                      </div>
+
+                      <span class="status-badge" [class.running]="t.activo" [class.idle]="!t.activo">
+                        {{ t.activo ? 'Activa' : 'Inactiva' }}
+                      </span>
+                    </div>
+
+                    <div class="tool-item-meta">
+                      <span>PID: <strong class="mono">{{ t.pid || '---' }}</strong></span>
+                      <span>Ejecuciones: <strong>{{ t.run_count || 0 }}</strong></span>
+                      <span>Última: <strong class="mono">{{ isValidDate(t.last_run) ? (t.last_run | date:'HH:mm:ss') : 'Sin ejecuciones' }}</strong>
+                        @if (isValidDate(t.last_run) && t.last_duration_ms !== undefined && t.last_duration_ms !== null) {
+                          ({{ t.last_duration_ms }} ms)
+                        }
+                      </span>
+                      <span>Próxima: <strong class="mono">{{ isValidDate(t.next_run) ? (t.next_run | date:'HH:mm:ss') : '---' }}</strong></span>
+                    </div>
+                  </div>
+                } @empty {
+                  <div class="empty-inline">
+                    <p>No hay tareas Crontab que coincidan con el filtro.</p>
+                  </div>
+                }
+              </div>
+            </div>
+
+            <!-- Panel de Detalle y Evaluación Crontab -->
+            @if (selectedCrontabTask) {
+              <div class="panel-card tool-detail-panel">
+                <div class="detail-header">
+                  <div>
+                    <h4 class="detail-title">{{ selectedCrontabTask.funcion }}</h4>
+                    <span class="detail-sub mono">
+                      Cron: {{ selectedCrontabTask.tiempo }} · VPID: {{ selectedCrontabTask.virtual_pid }} · PID: {{ selectedCrontabTask.pid || '---' }}
+                    </span>
+                  </div>
+                  <div class="detail-header-actions">
+                    <button type="button" class="btn-refresh-detail" (click)="verDetalleCrontab(selectedCrontabTask)" title="Refrescar detalle en vivo">
+                      <i data-feather="refresh-cw" [size]="'13'"></i>
+                      <span>Refrescar</span>
+                    </button>
+                    <button type="button" class="btn-close-detail" (click)="cerrarDetalleCrontab()" title="Cerrar panel">
+                      <i data-feather="x" [size]="'16'"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="detail-scroll-body custom-scroll">
+                  <div class="crontab-detail-actions">
+                    <button type="button" class="btn-action primary"
+                      [disabled]="crontabActionBusy === ('exec:' + (selectedCrontabTask.virtual_pid || selectedCrontabTask.pid || selectedCrontabTask.id || selectedCrontabTask.funcion))"
+                      (click)="ejecutarCrontabTarea(selectedCrontabTask)">
+                      <i data-feather="play" [size]="'14'"></i>
+                      <span>Ejecutar Ahora</span>
+                    </button>
+
+                    <button type="button" class="btn-action"
+                      [class.crontab-btn-warn]="selectedCrontabTask.activo"
+                      [class.crontab-btn-ok]="!selectedCrontabTask.activo"
+                      [disabled]="crontabActionBusy === ('toggle:' + (selectedCrontabTask.virtual_pid || selectedCrontabTask.pid || selectedCrontabTask.id || selectedCrontabTask.funcion))"
+                      (click)="toggleCrontabTarea(selectedCrontabTask)">
+                      <i [attr.data-feather]="selectedCrontabTask.activo ? 'pause-circle' : 'play-circle'" [size]="'14'"></i>
+                      <span>{{ selectedCrontabTask.activo ? 'Desactivar' : 'Activar' }}</span>
+                    </button>
+                  </div>
+
+                  <h6 class="section-lbl">Métricas y Estado en Vivo</h6>
+                  <table class="mini-table">
+                    <tbody>
+                      <tr>
+                        <td><strong>Estado</strong></td>
+                        <td>
+                          <span class="status-badge" [class.running]="selectedCrontabTask.activo" [class.idle]="!selectedCrontabTask.activo">
+                            {{ selectedCrontabTask.activo ? 'Activa' : 'Inactiva' }}
+                          </span>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td><strong>ID / PID</strong></td>
+                        <td class="mono crontab-id-cell">{{ selectedCrontabTask.id || '---' }} / {{ selectedCrontabTask.pid || '---' }}</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Ejecuciones (runs)</strong></td>
+                        <td class="mono">{{ selectedCrontabTask.run_count || 0 }}</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Última ejecución</strong></td>
+                        <td class="mono">{{ isValidDate(selectedCrontabTask.last_run) ? ((selectedCrontabTask.last_run | date:'dd/MM/yyyy HH:mm:ss') + ' (' + (selectedCrontabTask.last_duration_ms || 0) + ' ms)') : 'Sin ejecuciones' }}</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Próxima ejecución</strong></td>
+                        <td class="mono">{{ isValidDate(selectedCrontabTask.next_run) ? (selectedCrontabTask.next_run | date:'dd/MM/yyyy HH:mm:ss') : '---' }}</td>
+                      </tr>
+                      <tr>
+                        <td><strong>Iniciada en</strong></td>
+                        <td class="mono">{{ isValidDate(selectedCrontabTask.started_at) ? (selectedCrontabTask.started_at | date:'dd/MM/yyyy HH:mm:ss') : '---' }}</td>
+                      </tr>
+                      @if (selectedCrontabTask.ultimo_error || selectedCrontabTask.last_error) {
+                        <tr>
+                          <td><strong>Último error</strong></td>
+                          <td class="text-danger mono">{{ selectedCrontabTask.ultimo_error || selectedCrontabTask.last_error }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+
+                  @if (crontabExecOutput) {
+                    <h6 class="section-lbl mt-1">Salida de Ejecución Bajo Demanda</h6>
+                    <div class="crontab-exec-box">
+                      <div class="crontab-exec-head">
+                        <strong>{{ crontabExecOutput.mensaje }}</strong>
+                        <span class="text-muted mono">{{ crontabExecOutput.fecha | date:'HH:mm:ss' }}</span>
+                      </div>
+                      <pre class="crontab-exec-pre mono">{{ crontabExecOutput.salida | json }}</pre>
+                    </div>
+                  }
+                </div>
               </div>
             }
           </div>

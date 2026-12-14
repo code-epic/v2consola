@@ -49,6 +49,34 @@ export interface TaskProcessRow {
   rawPid?: number;
 }
 
+export interface CrontabTaskState {
+  id?: string;
+  pid?: string;
+  virtual_pid: number;
+  funcion: string;
+  tiempo: string;
+  activo: boolean;
+  started_at?: string;
+  last_run?: string;
+  next_run?: string;
+  last_duration_ms?: number;
+  run_count?: number;
+  ultimo_error?: string;
+  last_error?: string;
+  descripcion?: string;
+}
+
+export interface CrontabListResponse {
+  estatus: string;
+  scheduler_up: boolean;
+  total: number;
+  activas: number;
+  inactivas: number;
+  monitor_tool: string;
+  monitor_url: string;
+  tareas: CrontabTaskState[];
+}
+
 @Component({
   selector: 'app-task-monitor',
   templateUrl: './task-monitor.component.html',
@@ -75,8 +103,8 @@ export class TaskMonitorComponent implements OnInit, OnDestroy {
   public contentHeader: object;
   public ColumnMode = ColumnMode;
 
-  // Navigation Tab: 'procesos' | 'herramientas'
-  private _activeTab = signal<'procesos' | 'herramientas'>('procesos');
+  // Navigation Tab: 'procesos' | 'herramientas' | 'crontab'
+  private _activeTab = signal<'procesos' | 'herramientas' | 'crontab'>('procesos');
   get activeTab() {
     return this._activeTab();
   }
@@ -283,6 +311,8 @@ export class TaskMonitorComponent implements OnInit, OnDestroy {
       this.route.queryParams.subscribe((params) => {
         if (params['tab'] === 'herramientas') {
           this.setTab('herramientas');
+        } else if (params['tab'] === 'crontab') {
+          this.setTab('crontab');
         }
       }),
       this.searchValueCtrl.valueChanges.subscribe((val) => {
@@ -295,6 +325,10 @@ export class TaskMonitorComponent implements OnInit, OnDestroy {
         this._toolSearch.set(val || '');
         this.cdr.markForCheck();
       }),
+      this.crontabSearchCtrl.valueChanges.subscribe((val) => {
+        this._crontabSearch.set(val || '');
+        this.cdr.markForCheck();
+      }),
     );
 
     this.initProcess();
@@ -305,10 +339,12 @@ export class TaskMonitorComponent implements OnInit, OnDestroy {
     this.subs.forEach((s) => s.unsubscribe());
   }
 
-  setTab(tab: 'procesos' | 'herramientas') {
+  setTab(tab: 'procesos' | 'herramientas' | 'crontab') {
     this._activeTab.set(tab);
     if (tab === 'herramientas' && !this._toolsResumen() && !this._loadingTools()) {
       this.cargarHerramientas();
+    } else if (tab === 'crontab' && !this._crontabMeta() && !this._loadingCrontab()) {
+      this.cargarCrontabTareas();
     }
   }
 
@@ -759,5 +795,242 @@ export class TaskMonitorComponent implements OnInit, OnDestroy {
     this._selectedTool.set(null);
     this._selectedToolUsage.set(null);
     this._lastDetailSync.set(null);
+  }
+
+  // ==========================================
+  // TAB 3: CRONTAB (Tareas Programadas)
+  // ==========================================
+  crontabSearchCtrl = new FormControl('');
+  private _crontabSearch = signal<string>('');
+  private _crontabStatusFilter = signal<'all' | 'activas' | 'inactivas'>('all');
+  get crontabStatusFilter() { return this._crontabStatusFilter(); }
+
+  private _crontabSortBy = signal<'estado' | 'funcion' | 'next_run' | 'duracion'>('estado');
+  get crontabSortBy() { return this._crontabSortBy(); }
+
+  private _crontabMeta = signal<CrontabListResponse | null>(null);
+  get crontabMeta() { return this._crontabMeta(); }
+
+  private _crontabTasks = signal<CrontabTaskState[]>([]);
+  private _loadingCrontab = signal<boolean>(false);
+  get loadingCrontab() { return this._loadingCrontab(); }
+
+  private _crontabError = signal<string | null>(null);
+  get crontabError() { return this._crontabError(); }
+
+  private _selectedCrontabTask = signal<CrontabTaskState | null>(null);
+  get selectedCrontabTask() { return this._selectedCrontabTask(); }
+
+  private _crontabActionBusy = signal<string | null>(null);
+  get crontabActionBusy() { return this._crontabActionBusy(); }
+
+  private _crontabExecOutput = signal<{ mensaje: string; salida: any; funcion: string; fecha: Date } | null>(null);
+  get crontabExecOutput() { return this._crontabExecOutput(); }
+
+  get crontabKpis() {
+    const meta = this._crontabMeta();
+    const list = this._crontabTasks();
+    const totalRuns = list.reduce((acc, t) => acc + (Number(t.run_count) || 0), 0);
+    const maxDur = list.reduce((acc, t) => Math.max(acc, Number(t.last_duration_ms) || 0), 0);
+    return {
+      schedulerUp: Boolean(meta?.scheduler_up),
+      total: meta?.total ?? list.length,
+      activas: meta?.activas ?? list.filter((t) => t.activo).length,
+      inactivas: meta?.inactivas ?? list.filter((t) => !t.activo).length,
+      totalRuns,
+      maxDur,
+    };
+  }
+
+  get filteredCrontabTasks(): CrontabTaskState[] {
+    const q = this._crontabSearch().trim().toLowerCase();
+    const status = this._crontabStatusFilter();
+    const sort = this._crontabSortBy();
+
+    const filtered = this._crontabTasks().filter((t) => {
+      if (status === 'activas' && !t.activo) return false;
+      if (status === 'inactivas' && t.activo) return false;
+      if (!q) return true;
+      return (
+        (t.funcion || '').toLowerCase().includes(q) ||
+        (t.tiempo || '').toLowerCase().includes(q) ||
+        (t.pid || '').toLowerCase().includes(q) ||
+        (t.id || '').toLowerCase().includes(q) ||
+        String(t.virtual_pid || '').includes(q)
+      );
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (sort === 'estado') {
+        if (a.activo !== b.activo) return a.activo ? -1 : 1;
+        return (a.funcion || '').localeCompare(b.funcion || '');
+      }
+      if (sort === 'funcion') {
+        return (a.funcion || '').localeCompare(b.funcion || '');
+      }
+      if (sort === 'duracion') {
+        return (b.last_duration_ms || 0) - (a.last_duration_ms || 0);
+      }
+      const na = a.next_run ? new Date(a.next_run).getTime() : Number.MAX_SAFE_INTEGER;
+      const nb = b.next_run ? new Date(b.next_run).getTime() : Number.MAX_SAFE_INTEGER;
+      return na - nb;
+    });
+  }
+
+  setCrontabStatusFilter(f: 'all' | 'activas' | 'inactivas'): void {
+    this._crontabStatusFilter.set(f);
+  }
+
+  setCrontabSortBy(s: 'estado' | 'funcion' | 'next_run' | 'duracion'): void {
+    this._crontabSortBy.set(s);
+  }
+
+  isValidDate(d?: string): boolean {
+    if (!d) return false;
+    const s = String(d).trim();
+    if (!s || s.startsWith('0001-') || s.startsWith('0000-')) return false;
+    const ms = Date.parse(s);
+    return !Number.isNaN(ms) && ms > 0;
+  }
+
+  cargarCrontabTareas(): void {
+    this._loadingCrontab.set(true);
+    this._crontabError.set(null);
+    this.apiService.GetCrontabTareas('all').subscribe({
+      next: (res: any) => {
+        const meta: CrontabListResponse = res?.Cuerpo ?? res;
+        this._crontabMeta.set(meta);
+        const tareas = Array.isArray(meta?.tareas) ? meta.tareas : [];
+        this._crontabTasks.set(tareas);
+
+        const currSel = this._selectedCrontabTask();
+        if (currSel) {
+          const updated = tareas.find(
+            (t) => t.virtual_pid === currSel.virtual_pid || t.funcion === currSel.funcion
+          );
+          if (updated) this._selectedCrontabTask.set(updated);
+        }
+        this._loadingCrontab.set(false);
+        this.cdr.markForCheck();
+      },
+      error: (err) => {
+        this._loadingCrontab.set(false);
+        this._crontabError.set(
+          err?.error?.error || 'No se pudo consultar el servicio Crontab (/v1/api/crontab/tareas).'
+        );
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  recargarCrontab(): void {
+    this._loadingCrontab.set(true);
+    this.apiService.RecargarCrontab().subscribe({
+      next: (res: any) => {
+        this.cargarCrontabTareas();
+        this.mostrarToastCrontab('success', 'Crontab recargado', res?.mensaje || 'Tareas sincronizadas desde MongoDB.');
+      },
+      error: (err) => {
+        this._loadingCrontab.set(false);
+        this.mostrarToastCrontab('error', 'Error al recargar', err?.error?.error || 'No se pudo recargar Crontab.');
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  verDetalleCrontab(task: CrontabTaskState): void {
+    this._selectedCrontabTask.set(task);
+    const id = task.virtual_pid || task.pid || task.id || task.funcion;
+    this.apiService.GetCrontabTareaDetalle(id).subscribe({
+      next: (res: any) => {
+        const t = res?.tarea || res?.Cuerpo?.tarea;
+        if (t) {
+          this._selectedCrontabTask.set(t);
+          this.cdr.markForCheck();
+        }
+      },
+      error: () => {},
+    });
+  }
+
+  cerrarDetalleCrontab(): void {
+    this._selectedCrontabTask.set(null);
+    this._crontabExecOutput.set(null);
+  }
+
+  ejecutarCrontabTarea(task: CrontabTaskState, ev?: Event): void {
+    ev?.stopPropagation();
+    const id = String(task.virtual_pid || task.pid || task.id || task.funcion);
+    this._crontabActionBusy.set(`exec:${id}`);
+    this.apiService.EjecutarCrontabTarea(id).subscribe({
+      next: (res: any) => {
+        this._crontabActionBusy.set(null);
+        this._crontabExecOutput.set({
+          mensaje: res?.mensaje || `Tarea '${task.funcion}' ejecutada`,
+          salida: res?.salida ?? null,
+          funcion: task.funcion,
+          fecha: new Date(),
+        });
+        if (res?.tarea) {
+          this._selectedCrontabTask.set(res.tarea);
+        } else {
+          this._selectedCrontabTask.set(task);
+        }
+        this.cargarCrontabTareas();
+        this.mostrarToastCrontab('success', 'Ejecución completada', res?.mensaje || `Se ejecutó ${task.funcion}`);
+      },
+      error: (err) => {
+        this._crontabActionBusy.set(null);
+        this.mostrarToastCrontab('error', 'Error de ejecución', err?.error?.error || `No se pudo ejecutar ${task.funcion}`);
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  toggleCrontabTarea(task: CrontabTaskState, ev?: Event): void {
+    ev?.stopPropagation();
+    const id = String(task.virtual_pid || task.pid || task.id || task.funcion);
+    this._crontabActionBusy.set(`toggle:${id}`);
+    const req$ = task.activo
+      ? this.apiService.DesactivarCrontabTarea(id)
+      : this.apiService.ActivarCrontabTarea(id);
+
+    req$.subscribe({
+      next: (res: any) => {
+        this._crontabActionBusy.set(null);
+        if (res?.tarea && this._selectedCrontabTask()?.funcion === task.funcion) {
+          this._selectedCrontabTask.set(res.tarea);
+        }
+        this.cargarCrontabTareas();
+        this.mostrarToastCrontab(
+          'success',
+          task.activo ? 'Tarea desactivada' : 'Tarea activada',
+          res?.mensaje || `Estado actualizado para ${task.funcion}`
+        );
+      },
+      error: (err) => {
+        this._crontabActionBusy.set(null);
+        this.mostrarToastCrontab('error', 'Error Crontab', err?.error?.error || 'No se pudo cambiar el estado de la tarea.');
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  private mostrarToastCrontab(icon: 'success' | 'error', title: string, detail: string): void {
+    Swal.fire({
+      toast: true,
+      position: 'top-end',
+      icon,
+      showConfirmButton: false,
+      timer: 3500,
+      timerProgressBar: true,
+      background: '#ffffff',
+      html: `
+        <div style="text-align:left; font-size:0.82rem; line-height:1.4; color:#4b5563;">
+          <div style="font-weight:700; color:${icon === 'success' ? '#5b4c91' : '#844453'}; margin-bottom:2px;">${title}</div>
+          <div style="font-size:0.76rem; color:#64748b;">${detail}</div>
+        </div>
+      `,
+    });
   }
 }

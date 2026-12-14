@@ -17,6 +17,12 @@ interface WsTicketResponse {
   nombre?: string;
 }
 
+export interface WsTicketMeta {
+  expiresInSec: number;
+  issuedAt: number;
+  requestDurationMs: number;
+}
+
 // Estados de la conexión
 export enum ConnectionStatus {
   DISCONNECTED = 0,
@@ -47,6 +53,10 @@ export class SessionService implements OnDestroy {
   );
   public connectionStatus$: Observable<ConnectionStatus> =
     this.connectionStatusSubject.asObservable();
+
+  private ticketMetaSubject = new BehaviorSubject<WsTicketMeta | null>(null);
+  public ticketMeta$: Observable<WsTicketMeta | null> =
+    this.ticketMetaSubject.asObservable();
 
   private reconnectAttempts = 0;
   private maxReconnectAttempts = 5; // Límite de intentos de reconexión
@@ -208,9 +218,16 @@ export class SessionService implements OnDestroy {
             }
 
             // Calcular TTL restante del ticket considerando latencia de red
-            const ttlMs = Math.max(1000, Number(resp.expires_in || 30) * 1000);
+            const expiresInSec = Number(resp.expires_in || 30);
+            const ttlMs = Math.max(1000, expiresInSec * 1000);
             const elapsedMs = Date.now() - requestedAt;
             const remainingTtlMs = ttlMs - elapsedMs;
+
+            this.ticketMetaSubject.next({
+              expiresInSec,
+              issuedAt: Date.now(),
+              requestDurationMs: elapsedMs,
+            });
 
             // Si el ticket ya expiró en tránsito (margen de 1.5s), pedir uno nuevo
             if (remainingTtlMs <= 1500) {
