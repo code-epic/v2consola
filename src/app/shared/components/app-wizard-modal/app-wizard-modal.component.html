@@ -1,0 +1,589 @@
+<div class="wizard-shell">
+  <!-- Cabecera estilo Guía Interactiva -->
+  <div class="wizard-header">
+    <div class="wizard-brand">
+      <div class="wizard-icon-orb">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+      </div>
+      <div>
+        <h5 class="wizard-title mb-0">Asistente de Despliegue de Aplicación</h5>
+        <span class="wizard-sub">Registro integral de Aplicación y Asociación de Conexión (Gobernanza Root)</span>
+      </div>
+    </div>
+    <button type="button" class="wizard-close-btn" (click)="activeModal.dismiss('close')" aria-label="Cerrar">
+      &times;
+    </button>
+  </div>
+
+  <!-- Stepper (3 Pasos + Resumen) -->
+  <div class="wizard-stepper">
+    <button type="button" class="step-pill" [class.active]="currentStep === 1" [class.done]="currentStep > 1" (click)="goToStep(1)">
+      <span class="step-num">01</span>
+      <span>Aplicación</span>
+    </button>
+    <span class="step-sep">&rsaquo;</span>
+    <button type="button" class="step-pill" [class.active]="currentStep === 2" [class.done]="currentStep > 2" [disabled]="!activeApp" (click)="goToStep(2)">
+      <span class="step-num">02</span>
+      <span>Conexión</span>
+    </button>
+    <span class="step-sep">&rsaquo;</span>
+    <button type="button" class="step-pill" [class.active]="currentStep === 3" [class.done]="currentStep > 3" [disabled]="!activeApp" (click)="goToStep(3)">
+      <span class="step-num">03</span>
+      <span>Definir Menú</span>
+    </button>
+    <span class="step-sep">&rsaquo;</span>
+    <button type="button" class="step-pill" [class.active]="currentStep === 4" [disabled]="!activeApp" (click)="goToStep(4)">
+      <span class="step-num">04</span>
+      <span>Resumen</span>
+    </button>
+  </div>
+
+  <!-- Cuerpo -->
+  <div class="wizard-body">
+    <!-- PASO 1: REGISTRAR APLICACIÓN -->
+    @if (currentStep === 1) {
+      <form [formGroup]="appForm" class="row">
+        <div class="col-md-5 col-12 mb-1">
+          <label class="wiz-label">Nombre de la Aplicación <span class="text-danger">*</span></label>
+          <div class="input-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+              </span>
+            </div>
+            <input type="text" formControlName="nombre" class="form-control" placeholder="Ej: Sistema de Inventario" />
+          </div>
+        </div>
+        <div class="col-md-4 col-12 mb-1">
+          <label class="wiz-label">Nombre del Proyecto <span class="text-danger">*</span></label>
+          <div class="input-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              </span>
+            </div>
+            <input type="text" formControlName="proyecto" class="form-control" placeholder="Nombre Proyecto" />
+          </div>
+        </div>
+        <div class="col-md-3 col-12 mb-1">
+          <label class="wiz-label">Estatus <span class="text-danger">*</span></label>
+          <div class="ng-select-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              </span>
+            </div>
+            <ng-select [items]="estatusAppOptions" formControlName="estatus" bindLabel="descripcion" bindValue="id" [clearable]="false" class="w-100"></ng-select>
+          </div>
+        </div>
+
+        <div class="col-md-4 col-12 mb-1">
+          <label class="wiz-label">Servidor / Host <span class="text-danger">*</span></label>
+          <div class="ng-select-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+              </span>
+            </div>
+            <ng-select [items]="serverHosts" formControlName="origen" bindLabel="label" bindValue="host" placeholder="Seleccione servidor" [clearable]="false" class="w-100"></ng-select>
+          </div>
+        </div>
+        <div class="col-md-4 col-12 mb-1">
+          <label class="wiz-label">Tipo de Instalación <span class="text-danger">*</span></label>
+          <div class="ng-select-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+              </span>
+            </div>
+            <ng-select [items]="tiposInstalacion" formControlName="tipo" bindLabel="descripcion" bindValue="id" [clearable]="false" class="w-100"></ng-select>
+          </div>
+        </div>
+        <div class="col-md-4 col-12 mb-1">
+          <label class="wiz-label">Sistema Operativo <span class="text-danger">*</span></label>
+          <div class="ng-select-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              </span>
+            </div>
+            <ng-select [items]="sistemasOperativos" formControlName="sistema" bindLabel="descripcion" bindValue="id" [clearable]="false" class="w-100"></ng-select>
+          </div>
+        </div>
+
+        <div class="col-md-4 col-12 mb-1">
+          <label class="wiz-label">Lenguaje <span class="text-danger">*</span></label>
+          <div class="ng-select-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              </span>
+            </div>
+            <ng-select [items]="lenguajesAppOptions" formControlName="lenguaje" bindLabel="descripcion" bindValue="id" [clearable]="false" class="w-100"></ng-select>
+          </div>
+        </div>
+        <div class="col-md-4 col-12 mb-1">
+          <label class="wiz-label">Motor Base de Datos <span class="text-danger">*</span></label>
+          <div class="ng-select-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+              </span>
+            </div>
+            <ng-select [items]="basesDatosOptions" formControlName="basedatos" bindLabel="descripcion" bindValue="id" [clearable]="false" class="w-100"></ng-select>
+          </div>
+        </div>
+        <div class="col-md-4 col-12 mb-1">
+          <label class="wiz-label">Versión <span class="text-danger">*</span></label>
+          <div class="input-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+              </span>
+            </div>
+            <input type="text" formControlName="version" class="form-control mono" placeholder="1.0.0" />
+          </div>
+        </div>
+
+        <div class="col-md-6 col-12 mb-1">
+          <label class="wiz-label">Repositorio Git URL <span class="text-danger">*</span></label>
+          <div class="input-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              </span>
+            </div>
+            <input type="text" formControlName="repositorio" class="form-control mono" placeholder="https://github.com/org/repo.git" />
+          </div>
+        </div>
+        <div class="col-md-3 col-6 mb-1">
+          <label class="wiz-label">Rama Git <span class="text-danger">*</span></label>
+          <div class="input-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+              </span>
+            </div>
+            <input type="text" formControlName="rama" class="form-control mono" placeholder="main" />
+          </div>
+        </div>
+        <div class="col-md-3 col-6 mb-1">
+          <label class="wiz-label">Punto de Montaje</label>
+          <div class="input-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+              </span>
+            </div>
+            <input type="text" formControlName="puntomontaje" class="form-control mono" placeholder="/app" />
+          </div>
+        </div>
+
+        <div class="col-md-6 col-12 mb-1">
+          <label class="wiz-label">Usuario Git <span class="text-danger">*</span></label>
+          <div class="input-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </span>
+            </div>
+            <input type="text" formControlName="usuario" class="form-control" placeholder="Usuario del repositorio" />
+          </div>
+        </div>
+        <div class="col-md-6 col-12 mb-1">
+          <label class="wiz-label">Token / Clave Git</label>
+          <div class="input-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+              </span>
+            </div>
+            <input type="password" formControlName="clave" class="form-control" placeholder="Token o clave (opcional)" />
+          </div>
+        </div>
+
+        <div class="col-12 mb-0">
+          <div class="d-flex align-items-center justify-content-between">
+            <label class="wiz-label mb-0">Observaciones <span class="text-danger">*</span></label>
+            <span class="wiz-char-counter">{{ observacionLength }} caracteres</span>
+          </div>
+          <div class="wiz-textarea-wrap mt-25">
+            <textarea formControlName="observacion" rows="2" class="form-control wiz-textarea"
+              placeholder="DESCRIBA EL PROPÓSITO, ALCANCE Y DETALLES OPERATIVOS DE LA APLICACIÓN..."></textarea>
+          </div>
+        </div>
+      </form>
+    }
+
+    <!-- PASO 2: CONEXIÓN -->
+    @if (currentStep === 2) {
+      <div class="wiz-context-banner">
+        Aplicación recién creada: <strong>{{ activeApp?.nombre }}</strong> <code>{{ activeApp?.id }}</code>
+      </div>
+
+      <div class="wizard-mode-tabs">
+        <button type="button" class="mode-btn" [class.active]="connMode === 'new'" (click)="connMode = 'new'">
+          Crear Nueva Conexión
+        </button>
+        <button type="button" class="mode-btn" [class.active]="connMode === 'existing'" (click)="connMode = 'existing'">
+          Asociar Conexión Existente ({{ existingConnections.length }})
+        </button>
+      </div>
+
+      @if (connMode === 'new') {
+        <form [formGroup]="connForm" class="row">
+          <div class="col-md-4 col-12 mb-1">
+            <label class="wiz-label">Identificador Conexión <span class="text-danger">*</span></label>
+            <div class="input-group-pastel is-readonly">
+              <div class="input-group-prepend">
+                <span class="input-group-text">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </span>
+              </div>
+              <input type="text" formControlName="id" class="form-control mono" [readonly]="true" placeholder="SSAXXXX" />
+            </div>
+          </div>
+          <div class="col-md-4 col-12 mb-1">
+            <label class="wiz-label">Motor / Driver <span class="text-danger">*</span></label>
+            <div class="ng-select-group-pastel">
+              <div class="input-group-prepend">
+                <span class="input-group-text">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+                </span>
+              </div>
+              <ng-select [items]="driverOptions" formControlName="driver" bindLabel="name" bindValue="id" [clearable]="false" class="w-100"></ng-select>
+            </div>
+          </div>
+          <div class="col-md-4 col-12 mb-1">
+            <label class="wiz-label">Aplicación Asociada</label>
+            <div class="input-group-pastel is-readonly">
+              <div class="input-group-prepend">
+                <span class="input-group-text">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                </span>
+              </div>
+              <input type="text" class="form-control" [value]="activeApp?.nombre || ''" readonly />
+            </div>
+          </div>
+
+          <div class="col-md-4 col-12 mb-1">
+            <label class="wiz-label">Host / IP <span class="text-danger">*</span></label>
+            <div class="input-group-pastel">
+              <div class="input-group-prepend">
+                <span class="input-group-text">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+                </span>
+              </div>
+              <input type="text" formControlName="host" class="form-control mono" placeholder="127.0.0.1" />
+            </div>
+          </div>
+          <div class="col-md-2 col-6 mb-1">
+            <label class="wiz-label">Puerto <span class="text-danger">*</span></label>
+            <div class="input-group-pastel">
+              <div class="input-group-prepend">
+                <span class="input-group-text">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                </span>
+              </div>
+              <input type="text" formControlName="puerto" class="form-control mono" placeholder="27017" />
+            </div>
+          </div>
+          <div class="col-md-3 col-6 mb-1">
+            <label class="wiz-label">Base de Datos <span class="text-danger">*</span></label>
+            <div class="input-group-pastel">
+              <div class="input-group-prepend">
+                <span class="input-group-text">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+                </span>
+              </div>
+              <input type="text" formControlName="basedatos" class="form-control" placeholder="nombre_bd" />
+            </div>
+          </div>
+          <div class="col-md-3 col-12 mb-1">
+            <label class="wiz-label">Usuario</label>
+            <div class="input-group-pastel">
+              <div class="input-group-prepend">
+                <span class="input-group-text">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </span>
+              </div>
+              <input type="text" formControlName="usuario" class="form-control" placeholder="Opcional" />
+            </div>
+          </div>
+
+          <div class="col-md-4 col-12 mb-0">
+            <label class="wiz-label">Clave</label>
+            <div class="input-group-pastel">
+              <div class="input-group-prepend">
+                <span class="input-group-text">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </span>
+              </div>
+              <input [type]="showConnPassword ? 'text' : 'password'" formControlName="clave" class="form-control" placeholder="••••••••" />
+              <div class="input-group-append">
+                <button type="button" class="wiz-eye-btn" (click)="showConnPassword = !showConnPassword"
+                  [title]="showConnPassword ? 'Ocultar clave' : 'Ver clave'">
+                  @if (showConnPassword) {
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                  } @else {
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                  }
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-8 col-12 mb-0">
+            <label class="wiz-label">Descripción</label>
+            <div class="input-group-pastel">
+              <div class="input-group-prepend">
+                <span class="input-group-text">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/></svg>
+                </span>
+              </div>
+              <input type="text" formControlName="descripcion" class="form-control" placeholder="Descripción de la conexión" />
+            </div>
+          </div>
+        </form>
+
+        <div class="wiz-test-bar">
+          <button type="button" class="btn-ue-modal" (click)="testConnection()" [disabled]="isTestingConn">
+            {{ isTestingConn ? 'Evaluando...' : 'Probar Conexión' }}
+          </button>
+          @if (testConnFeedback) {
+            <span class="wiz-test-msg" [class.ok]="testConnFeedback.ok" [class.err]="!testConnFeedback.ok">
+              {{ testConnFeedback.message }}
+            </span>
+          }
+        </div>
+      } @else {
+        <div class="wiz-select-box">
+          <label class="wiz-label">Seleccione una Conexión registrada para asociar a <strong>{{ activeApp?.nombre }}</strong></label>
+          <div class="ng-select-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+              </span>
+            </div>
+            <ng-select [items]="existingConnections" [formControl]="selectedExistingConnCtrl"
+              bindLabel="label" bindValue="id" placeholder="Buscar conexión existente..." [clearable]="true" class="w-100">
+              <ng-template ng-option-tmp let-item="item">
+                @let drv = getDriverMeta(item.driver);
+                <div class="d-flex align-items-center" style="gap: 8px;">
+                  <span class="wiz-drv-badge" [style.background]="drv.bg" [style.color]="drv.color">{{ drv.short }}</span>
+                  <div class="min-w-0">
+                    <div class="font-weight-bold font-small-2 text-truncate">{{ item.id }}</div>
+                    <small class="text-muted font-small-1">{{ item.driver }} · {{ item.host }}:{{ item.puerto }} · BD: {{ item.basedatos || 'N/D' }}</small>
+                  </div>
+                </div>
+              </ng-template>
+              <ng-template ng-label-tmp let-item="item">
+                @let drvLbl = getDriverMeta(item.driver);
+                <div class="d-inline-flex align-items-center" style="gap: 7px;">
+                  <span class="wiz-drv-badge sm" [style.background]="drvLbl.bg" [style.color]="drvLbl.color">{{ drvLbl.short }}</span>
+                  <span class="font-weight-bold font-small-2">{{ item.id }}</span>
+                  <small class="text-muted">({{ item.host }}:{{ item.puerto }})</small>
+                </div>
+              </ng-template>
+            </ng-select>
+          </div>
+
+          @if (selectedExistingConnection; as selConn) {
+            <div class="wiz-conn-preview">
+              <div class="preview-head">
+                <strong>Datos de la Conexión Seleccionada</strong>
+                <span class="wiz-link-arrow">Se asociará a: <strong>{{ activeApp?.nombre }}</strong></span>
+              </div>
+              <div class="preview-grid">
+                <div><span>ID:</span> <strong class="mono">{{ selConn.id }}</strong></div>
+                <div><span>Driver:</span> <strong class="mono">{{ selConn.driver || 'N/D' }}</strong></div>
+                <div><span>Host / Puerto:</span> <strong class="mono">{{ selConn.host || 'N/D' }}:{{ selConn.puerto || 'N/D' }}</strong></div>
+                <div><span>Base de Datos:</span> <strong class="mono">{{ selConn.basedatos || 'N/D' }}</strong></div>
+                <div><span>Usuario:</span> <strong class="mono">{{ selConn.usuario || 'N/D' }}</strong></div>
+                <div><span>App Anterior:</span> <strong>{{ selConn.aplicacion || 'Sin asignar' }}</strong></div>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    }
+
+    <!-- PASO 3: DEFINIR MENÚ (NUEVO ESQUEMA DE APLICACIÓN, ID = NOMBRE) -->
+    @if (currentStep === 3) {
+      <div class="wiz-context-banner">
+        Nuevo Esquema de Aplicación &middot; ID del esquema: <code>{{ activeApp?.nombre }}</code>
+      </div>
+
+      <!-- Metadatos del Primer Esquema: version, url, autor, comentario -->
+      <form [formGroup]="menuMetaForm" class="row mb-1">
+        <div class="col-md-3 col-6 mb-1">
+          <label class="wiz-label">Versión <span class="text-danger">*</span></label>
+          <div class="input-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+              </span>
+            </div>
+            <input type="text" formControlName="version" class="form-control mono" placeholder="1.0.0" />
+          </div>
+        </div>
+        <div class="col-md-5 col-6 mb-1">
+          <label class="wiz-label">URL de la Aplicación</label>
+          <div class="input-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              </span>
+            </div>
+            <input type="text" formControlName="url" class="form-control mono" placeholder="https://localhost/app/..." />
+          </div>
+        </div>
+        <div class="col-md-4 col-12 mb-1">
+          <label class="wiz-label">Autor</label>
+          <div class="input-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </span>
+            </div>
+            <input type="text" formControlName="autor" class="form-control" placeholder="Sandra Server" />
+          </div>
+        </div>
+        <div class="col-12 mb-0">
+          <label class="wiz-label">Comentario del Esquema</label>
+          <div class="input-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/></svg>
+              </span>
+            </div>
+            <input type="text" formControlName="comentario" class="form-control" placeholder="Descripción breve del primer esquema de menú" />
+          </div>
+        </div>
+      </form>
+
+      <div class="wizard-mode-tabs">
+        <button type="button" class="mode-btn" [class.active]="menuMode === 'new'" (click)="menuMode = 'new'">
+          Definir Módulos de Menú
+        </button>
+        <button type="button" class="mode-btn" [class.active]="menuMode === 'clone'" (click)="menuMode = 'clone'">
+          Clonar Esquema Existente ({{ existingSchemas.length }})
+        </button>
+      </div>
+
+      @if (menuMode === 'new') {
+        <form [formGroup]="newMenuItemForm" class="wiz-menu-add-row">
+          <div class="input-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+              </span>
+            </div>
+            <input type="text" formControlName="nombre" class="form-control" placeholder="Nombre del módulo" />
+          </div>
+          <div class="input-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              </span>
+            </div>
+            <input type="text" formControlName="url" class="form-control mono" placeholder="/ruta" />
+          </div>
+          <div class="ng-select-group-pastel">
+            <ng-select [items]="iconChoices" formControlName="icono" [clearable]="false" class="w-100"></ng-select>
+          </div>
+          <button type="button" class="btn-ue-modal primary" (click)="addMenuItem()" [disabled]="newMenuItemForm.invalid">
+            + Agregar
+          </button>
+        </form>
+
+        <div class="wiz-menu-list">
+          @for (item of menuItems; track $index) {
+            <div class="wiz-menu-item">
+              <div>
+                <strong>{{ item.nombre }}</strong>
+                <small class="mono ml-50 text-muted">{{ item.url }} · icono: {{ item.icono }}</small>
+              </div>
+              <button type="button" class="wiz-remove-btn" (click)="removeMenuItem($index)" title="Quitar ítem">&times;</button>
+            </div>
+          } @empty {
+            <div class="text-muted text-center py-2 font-small-2">Agregue al menos un módulo para el menú inicial.</div>
+          }
+        </div>
+      } @else {
+        <div class="wiz-select-box">
+          <label class="wiz-label">Seleccione un esquema de menú existente como base</label>
+          <div class="ng-select-group-pastel">
+            <div class="input-group-prepend">
+              <span class="input-group-text">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+              </span>
+            </div>
+            <ng-select [items]="existingSchemas" [formControl]="selectedCloneSchemaCtrl"
+              bindLabel="label" bindValue="id" placeholder="Buscar esquema de menú..." [clearable]="true" class="w-100">
+            </ng-select>
+          </div>
+        </div>
+      }
+    }
+
+    <!-- PASO 4: RESUMEN -->
+    @if (currentStep === 4) {
+      <div class="wiz-summary-grid three-cols">
+        <div class="wiz-summary-card ok">
+          <span class="sum-tag">01 · APLICACIÓN REGISTRADA</span>
+          <h6>{{ activeApp?.nombre }}</h6>
+          <small class="mono">{{ activeApp?.id }} · v{{ activeApp?.version }}</small>
+        </div>
+
+        <div class="wiz-summary-card" [class.ok]="!!linkedConnection">
+          <span class="sum-tag">02 · CONEXIÓN ASOCIADA</span>
+          <h6>{{ linkedConnection ? linkedConnection.id : 'Omitida / Pendiente' }}</h6>
+          <small class="mono">
+            {{ linkedConnection ? (linkedConnection.driver + ' · ' + linkedConnection.host + (linkedConnection.basedatos ? ' · ' + linkedConnection.basedatos : '')) : 'Puede asociarla luego en Conexiones' }}
+          </small>
+        </div>
+
+        <div class="wiz-summary-card" [class.ok]="savedMenuCount > 0">
+          <span class="sum-tag">03 · ESQUEMA DE MENÚ</span>
+          <h6>{{ savedMenuCount > 0 ? (savedMenuCount + ' módulo(s) guardados') : 'Omitido / Pendiente' }}</h6>
+          <small class="mono">{{ savedMenuCount > 0 ? ('ID: ' + activeApp?.nombre) : 'Configurable en Menú de Aplicaciones' }}</small>
+        </div>
+      </div>
+
+      <div class="wiz-quick-links">
+        <button type="button" class="btn-ue-modal" (click)="navigateAndClose('/applications/install')">Ir a Instalar Aplicaciones</button>
+        <button type="button" class="btn-ue-modal" (click)="navigateAndClose('/networks/connections')">Ir a Conexiones</button>
+        <button type="button" class="btn-ue-modal" (click)="navigateAndClose('/applications/menu')">Ir a Menús</button>
+      </div>
+    }
+  </div>
+
+  <!-- Footer -->
+  <div class="wizard-footer">
+    <button type="button" class="btn-ue-modal" (click)="activeModal.dismiss('cancel')">
+      {{ currentStep === 4 ? 'Cerrar' : 'Cancelar' }}
+    </button>
+
+    <div class="d-flex align-items-center" style="gap: 8px;">
+      @if (currentStep === 2) {
+        <button type="button" class="btn-ue-modal" (click)="goToStep(3)">Omitir</button>
+        <button type="button" class="btn-ue-modal primary" [disabled]="isBusy" (click)="submitStep2()">
+          {{ isBusy ? 'Guardando...' : 'Asociar y Continuar' }}
+        </button>
+      } @else if (currentStep === 3) {
+        <button type="button" class="btn-ue-modal" (click)="goToStep(4)">Omitir</button>
+        <button type="button" class="btn-ue-modal primary" [disabled]="isBusy" (click)="submitStep3()">
+          {{ isBusy ? 'Guardando...' : 'Guardar Menú y Finalizar' }}
+        </button>
+      } @else if (currentStep === 1) {
+        <button type="button" class="btn-ue-modal primary" [disabled]="isBusy" (click)="submitStep1()">
+          {{ isBusy ? 'Procesando...' : 'Registrar y Continuar' }}
+        </button>
+      } @else {
+        <button type="button" class="btn-ue-modal primary" (click)="activeModal.close('done')">
+          Finalizar
+        </button>
+      }
+    </div>
+  </div>
+</div>

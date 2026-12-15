@@ -23,8 +23,12 @@ import { CodemirrorModule } from "@ctrl/ngx-codemirror";
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
 import { environment } from "environments/environment";
 import { DominioService } from "@services/seguridad/dominio.service";
+import { SandraMarkdownPipe } from "app/shared/pipes/sandra-markdown.pipe";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import { marked } from "marked";
 
-export type CodeLangId = "ts" | "php" | "java" | "go" | "flutter";
+export type CodeLangId = "ts" | "php" | "java" | "go" | "flutter" | "curl" | "postman";
 
 export interface CodeLangOption {
   id: CodeLangId;
@@ -60,6 +64,7 @@ interface ExtractedApiField {
     NgSelectModule,
     CodemirrorModule,
     ContentHeaderComponent,
+    SandraMarkdownPipe,
   ],
 })
 export class ApiDetailsComponent implements OnInit, OnDestroy {
@@ -165,7 +170,23 @@ export class ApiDetailsComponent implements OnInit, OnDestroy {
       shortLabel: "Flutter",
       badge: "DART",
       ext: "service.dart",
-      subtitle: "package:http + Modelos Dart",
+      subtitle: "package:http + crypto HMAC",
+    },
+    {
+      id: "curl",
+      label: "cURL (Bash)",
+      shortLabel: "cURL",
+      badge: "SH",
+      ext: "request.sh",
+      subtitle: "Bash + OpenSSL HMAC-SHA256",
+    },
+    {
+      id: "postman",
+      label: "Postman (Guía + Script)",
+      shortLabel: "Postman",
+      badge: "PM",
+      ext: "postman.md",
+      subtitle: "Pre-request Script CryptoJS",
     },
   ];
 
@@ -182,6 +203,15 @@ export class ApiDetailsComponent implements OnInit, OnDestroy {
     return `${base}${path.startsWith("/") ? path : "/" + path}`;
   }
 
+  get activeApiHash(): string {
+    const path = String(this.xentorno || "");
+    const idx = path.indexOf("crud:");
+    if (idx !== -1) {
+      return path.slice(idx + 5).split(/[?#]/)[0].trim() || environment.Hash;
+    }
+    return environment.Hash;
+  }
+
   get activeCodeFilename(): string {
     const fn = this.xAPI?.funcion || this.rutaURL || "sandra_api";
     const pascal = this.toPascalCase(fn);
@@ -195,6 +225,10 @@ export class ApiDetailsComponent implements OnInit, OnDestroy {
         return `${snake}_client.go`;
       case "flutter":
         return `${snake}_service.dart`;
+      case "curl":
+        return `${snake}.sh`;
+      case "postman":
+        return `${snake}_postman.md`;
       default:
         return `${snake}.service.ts`;
     }
@@ -699,6 +733,12 @@ export class ApiDetailsComponent implements OnInit, OnDestroy {
       case "flutter":
         snippet = this.buildFlutterSnippet(fn, drv, col, entorno, parametros, fullUrl, fields);
         break;
+      case "curl":
+        snippet = this.buildCurlSnippet(fn, drv, col, entorno, parametros, fullUrl, fields);
+        break;
+      case "postman":
+        snippet = this.buildPostmanSnippet(fn, drv, col, entorno, parametros, fullUrl, fields);
+        break;
       case "ts":
       default:
         snippet = this.buildTypeScriptSnippet(fn, drv, col, entorno, parametros, fullUrl, fields);
@@ -842,29 +882,62 @@ export class ApiDetailsComponent implements OnInit, OnDestroy {
 
     return `/**
  * ============================================================================
- * Sandra Core · Ejemplo de Consumo en TypeScript / Angular (ApiService)
+ * Sandra Core · Ejemplo Autónomo en TypeScript / Angular (HttpClient + HMAC)
  * Endpoint: POST ${fullUrl}
  * Función : ${fn}  |  Driver: ${drv}  |  Entorno: ${entorno.toUpperCase()}
  * ============================================================================
  */
 import { Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
-import { ApiService, IAPICore } from '@services/apicore/api.service';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { Observable, from, switchMap } from 'rxjs';
+
+export interface IAPICore {
+  funcion: string;
+  parametros?: string;
+  valores?: string;
+  coleccion?: string;
+  driver?: string;
+  entorno?: string;
+  retorna?: boolean;
+}
 
 // 1. Interface de entrada tipada para la función ${fn}
 export interface I${pascal}Payload {
 ${interfaceBody}
 }
 
-// 2. Servicio de consumo organizado sobre ApiService (Sandra Core)
+// 2. Servicio autónomo con firma dinámica HMAC-SHA256 (sin dependencias internas)
 @Injectable({ providedIn: 'root' })
 export class ${pascal}Service {
-  constructor(private readonly apiService: ApiService) {}
+  private readonly endpointUrl = '${fullUrl}';
+  private readonly apiHash = '${this.activeApiHash}';
+
+  constructor(private readonly http: HttpClient) {}
+
+  private async firmarHmacSha256(mensaje: string, secretHash: string): Promise<string> {
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      'raw',
+      enc.encode(secretHash),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign']
+    );
+    const sigBuffer = await crypto.subtle.sign('HMAC', key, enc.encode(mensaje));
+    return Array.from(new Uint8Array(sigBuffer))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
 
   ejecutar${pascal}(
+    jwtToken: string,
     payload: I${pascal}Payload = {},
     parametros: string = '${parametros}'
   ): Observable<any> {
+    if (!jwtToken?.trim() || !this.apiHash?.trim()) {
+      throw new Error('jwtToken y Web-Api-Key (apiHash) son obligatorios.');
+    }
+
     const xAPI: IAPICore = {
       funcion: '${fn}',
       parametros,
@@ -874,16 +947,30 @@ export class ${pascal}Service {
       retorna: ${Boolean(this.xAPI?.retorna)},
     };
 
-    // ApiService envía POST ${fullUrl}
-    // con headers: Content-Type: application/json + Authorization: Bearer <JWT>
-    return this.apiService.Ejecutar(xAPI);
+    const rawBody = JSON.stringify(xAPI);
+    const ts = Date.now().toString();
+
+    return from(this.firmarHmacSha256(rawBody + ts, this.apiHash)).pipe(
+      switchMap((signature) => {
+        const headers = new HttpHeaders({
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: \`Bearer \${jwtToken}\`,
+          'Web-Api-Key': this.apiHash,
+          'X-Timestamp': ts,
+          'X-Signature': signature,
+        });
+        return this.http.post<any>(this.endpointUrl, rawBody, { headers });
+      })
+    );
   }
 }
 
 // 3. Uso en un Componente Angular
+const jwt = sessionStorage.getItem('token') || 'TU_TOKEN_JWT_AQUI';
 const ${camel}Payload: I${pascal}Payload = ${sampleObj};
 
-this.${camel}Service.ejecutar${pascal}(${camel}Payload, '${parametros}').subscribe({
+this.${camel}Service.ejecutar${pascal}(jwt, ${camel}Payload, '${parametros}').subscribe({
   next: (response) => {
     console.log('Respuesta ${fn}:', response);
   },
@@ -946,16 +1033,25 @@ ${dtoToArray}
     }
 }
 
-// 2. Cliente reutilizable para Sandra Core (contrato IAPICore)
+// 2. Cliente reutilizable para Sandra Core (contrato IAPICore + Firma HMAC-SHA256)
 final class SandraApiClient
 {
     public function __construct(
         private readonly string $endpointUrl,
         private readonly string $bearerToken,
-    ) {}
+        private readonly string $apiHash = '${this.activeApiHash}',
+    ) {
+        if (trim($this->bearerToken) === '' || trim($this->apiHash) === '') {
+            throw new InvalidArgumentException('Token JWT y Web-Api-Key (HASH) son obligatorios.');
+        }
+    }
 
     public function ejecutar(array $xAPI): array
     {
+        $jsonBody = json_encode($xAPI, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        $timestampMs = (string) round(microtime(true) * 1000);
+        $signature = hash_hmac('sha256', $jsonBody . $timestampMs, $this->apiHash);
+
         $ch = curl_init($this->endpointUrl);
         curl_setopt_array($ch, [
             CURLOPT_POST           => true,
@@ -963,9 +1059,13 @@ final class SandraApiClient
             CURLOPT_TIMEOUT        => 30,
             CURLOPT_HTTPHEADER     => [
                 'Content-Type: application/json',
+                'Accept: application/json',
                 'Authorization: Bearer ' . $this->bearerToken,
+                'Web-Api-Key: ' . $this->apiHash,
+                'X-Timestamp: ' . $timestampMs,
+                'X-Signature: ' . $signature,
             ],
-            CURLOPT_POSTFIELDS     => json_encode($xAPI, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            CURLOPT_POSTFIELDS     => $jsonBody,
         ]);
 
         $rawBody = curl_exec($ch);
@@ -1166,11 +1266,15 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -1189,19 +1293,31 @@ type ${pascal}Payload struct {
 ${payloadStructFields}
 }
 
-// 3. Función cliente reutilizable con contexto y autenticación Bearer JWT
-func EjecutarSandraAPI(ctx context.Context, endpointURL, token string, reqBody IAPICore) ([]byte, error) {
+// 3. Función cliente reutilizable con contexto, Bearer JWT y firma HMAC-SHA256
+func EjecutarSandraAPI(ctx context.Context, endpointURL, token, apiHash string, reqBody IAPICore) ([]byte, error) {
+	if token == "" || apiHash == "" {
+		return nil, fmt.Errorf("token JWT y Web-Api-Key (apiHash) son obligatorios")
+	}
 	raw, err := json.Marshal(reqBody)
 	if err != nil {
 		return nil, fmt.Errorf("error serializando IAPICore: %w", err)
 	}
+
+	ts := strconv.FormatInt(time.Now().UnixMilli(), 10)
+	mac := hmac.New(sha256.New, []byte(apiHash))
+	mac.Write([]byte(string(raw) + ts))
+	sig := hex.EncodeToString(mac.Sum(nil))
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpointURL, bytes.NewReader(raw))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
 	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Web-Api-Key", apiHash)
+	req.Header.Set("X-Timestamp", ts)
+	req.Header.Set("X-Signature", sig)
 
 	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(req)
@@ -1242,7 +1358,12 @@ func main() {
 		Retorna:    ${Boolean(this.xAPI?.retorna)},
 	}
 
-	data, err := EjecutarSandraAPI(ctx, "${fullUrl}", token, xAPI)
+	apiHash := os.Getenv("SANDRA_API_HASH")
+	if apiHash == "" {
+		apiHash = "${this.activeApiHash}"
+	}
+
+	data, err := EjecutarSandraAPI(ctx, "${fullUrl}", token, apiHash, xAPI)
 	if err != nil {
 		panic(err)
 	}
@@ -1296,6 +1417,7 @@ func main() {
 /// Función : ${fn}  |  Driver: ${drv}  |  Entorno: ${entorno.toUpperCase()}
 /// ============================================================================
 import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 // 1. Modelo estándar IAPICore (contrato Sandra Core)
@@ -1339,24 +1461,39 @@ ${dartToJson}
       };
 }
 
-// 3. Servicio Sandra Core para Flutter
+// 3. Servicio Sandra Core para Flutter (con firma dinámica HMAC-SHA256)
 class SandraApiService {
   final String endpointUrl;
   final String bearerToken;
+  final String apiHash;
 
   const SandraApiService({
     this.endpointUrl = '${fullUrl}',
     required this.bearerToken,
+    this.apiHash = '${this.activeApiHash}',
   });
 
   Future<dynamic> ejecutar(IAPICore xApi) async {
+    if (bearerToken.trim().isEmpty || apiHash.trim().isEmpty) {
+      throw ArgumentError('bearerToken y apiHash (Web-Api-Key) son obligatorios.');
+    }
+
+    final bodyJson = jsonEncode(xApi.toJson());
+    final ts = DateTime.now().millisecondsSinceEpoch.toString();
+    final hmac = Hmac(sha256, utf8.encode(apiHash));
+    final sig = hmac.convert(utf8.encode('\$bodyJson\$ts')).toString();
+
     final response = await http.post(
       Uri.parse(endpointUrl),
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer $bearerToken',
+        'Accept': 'application/json',
+        'Authorization': 'Bearer \$bearerToken',
+        'Web-Api-Key': apiHash,
+        'X-Timestamp': ts,
+        'X-Signature': sig,
       },
-      body: jsonEncode(xApi.toJson()),
+      body: bodyJson,
     );
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -1388,6 +1525,383 @@ Future<void> consumir${pascal}(String jwtToken) async {
     print('Error ejecutando ${fn}: $e');
   }
 }`;
+  }
+
+  private buildCurlSnippet(
+    fn: string,
+    drv: string,
+    col: string,
+    entorno: string,
+    parametros: string,
+    fullUrl: string,
+    fields: ExtractedApiField[],
+  ): string {
+    const hash = this.activeApiHash;
+    const sampleValores: Record<string, any> = {};
+    fields.forEach((f) => {
+      sampleValores[f.name] = f.sampleValue;
+    });
+    const bodyObj: any = {
+      funcion: fn,
+      parametros,
+      ...(Object.keys(sampleValores).length > 0 ? { valores: JSON.stringify(sampleValores) } : {}),
+      ...(col ? { coleccion: col } : {}),
+      driver: drv,
+      entorno,
+    };
+    const rawJson = JSON.stringify(bodyObj);
+
+    return `#!/usr/bin/env bash
+# ============================================================================
+# Sandra Core · cURL (Bash) con firma dinámica HMAC-SHA256
+# Endpoint: POST ${fullUrl}
+# Función : ${fn}  |  Driver: ${drv}  |  Entorno: ${entorno.toUpperCase()}
+# ============================================================================
+: "\${JWT:?exporta tu bearer en JWT}"   # export JWT="eyJ..."
+
+HASH='${hash}'
+BODY='${rawJson}'
+TS="$(date +%s000)"   # 13 dígitos (ms)
+
+SIGNATURE="$(printf '%s' "\${BODY}\${TS}" | openssl dgst -sha256 -hmac "\${HASH}" | awk '{print $NF}')"
+
+curl -sS -i -X POST "${fullUrl}" \\
+  -H "Authorization: Bearer \${JWT}" \\
+  -H "Content-Type: application/json" \\
+  -H "Accept: application/json" \\
+  -H "Web-Api-Key: \${HASH}" \\
+  -H "X-Timestamp: \${TS}" \\
+  -H "X-Signature: \${SIGNATURE}" \\
+  --data-raw "\${BODY}"`;
+  }
+
+  private buildPostmanSnippet(
+    fn: string,
+    drv: string,
+    col: string,
+    entorno: string,
+    parametros: string,
+    fullUrl: string,
+    fields: ExtractedApiField[],
+  ): string {
+    const hash = this.activeApiHash;
+    const sampleValores: Record<string, any> = {};
+    fields.forEach((f) => {
+      sampleValores[f.name] = f.sampleValue;
+    });
+    const bodyObj: any = {
+      funcion: fn,
+      parametros,
+      ...(Object.keys(sampleValores).length > 0 ? { valores: JSON.stringify(sampleValores) } : {}),
+      ...(col ? { coleccion: col } : {}),
+      driver: drv,
+      entorno,
+    };
+    const rawJson = JSON.stringify(bodyObj);
+
+    return `# Guía Postman · ${fn} (Firma HMAC Dinámica)
+
+1. Crear petición:
+   - Método: POST
+   - URL   : ${fullUrl}
+
+2. Authorization:
+   - Type  : Bearer Token
+   - Token : <tu_jwt_de_sesion>
+
+3. Body (raw -> JSON):
+${rawJson}
+
+4. Scripts -> Pre-request (CryptoJS nativo en Postman):
+const HASH = '${hash}';
+const ts = Date.now().toString();
+const body = pm.request.body.raw || '';
+const sig = CryptoJS.HmacSHA256(body + ts, HASH).toString(CryptoJS.enc.Hex);
+
+pm.request.headers.upsert({ key: 'Web-Api-Key', value: HASH });
+pm.request.headers.upsert({ key: 'X-Timestamp', value: ts });
+pm.request.headers.upsert({ key: 'X-Signature', value: sig });
+
+5. SSL en localhost:
+   - Settings -> General -> Desactivar "SSL certificate verification" si usas certificado autofirmado.
+   - Verifica en Postman Console (Ctrl+Alt+C / Cmd+Option+C) que Web-Api-Key, X-Timestamp y X-Signature viajaron.`;
+  }
+
+  public descargarDescripcionMd(): void {
+    const text = String(this.xAPI?.descripcion || "").trim();
+    if (!text) {
+      this.utilservice.AlertMini("top-end", "info", "No hay descripción registrada para descargar.", 2000);
+      return;
+    }
+    const fn = this.xAPI?.funcion || this.rutaURL || "descripcion_api";
+    const snake = this.toSnakeCase(fn);
+    const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${snake}_descripcion.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+  }
+
+  public abrirModalDescripcionMd(modal: any): void {
+    this.modalService.open(modal, {
+      centered: true,
+      size: "xl",
+      backdrop: "static",
+      keyboard: true,
+      windowClass: "fondo-modal modal-pastel-card modal-md-fullscreen",
+    });
+  }
+
+  private stripMarkdownInline(text: string): string {
+    return String(text || "")
+      .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, "[Imagen: $1]")
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/\*\*([^*]+)\*\*/g, "$1")
+      .replace(/__([^_]+)__/g, "$1")
+      .replace(/\*([^*]+)\*/g, "$1")
+      .replace(/_([^_]+)_/g, "$1")
+      .replace(/~~([^~]+)~~/g, "$1")
+      .trim();
+  }
+
+  public generarPdfDescripcion(): void {
+    const raw = String(this.xAPI?.descripcion || "").replace(/\r\n?/g, "\n").trim();
+    if (!raw) {
+      this.utilservice.AlertMini("top-end", "info", "No hay descripción registrada para exportar a PDF.", 2000);
+      return;
+    }
+
+    const fn = this.xAPI?.funcion || this.rutaURL || "descripcion_api";
+    const drv = (this.xAPI?.driver || this.driversAPP || "N/A").toUpperCase();
+    const env = (this.xAPI?.entorno || "DESARROLLO").toUpperCase();
+    const ver = this.xAPI?.version || "1.0.0";
+    const snake = this.toSnakeCase(fn);
+
+    const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const margin = 15;
+    const contentW = pageW - margin * 2;
+    let y = 16;
+
+    const ensureSpace = (needed: number) => {
+      if (y + needed > pageH - 16) {
+        doc.addPage();
+        y = 16;
+      }
+    };
+
+    // Cabecera corporativa
+    doc.setFillColor(110, 95, 168);
+    doc.roundedRect(margin, y, contentW, 20, 2.5, 2.5, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.text(`DOCUMENTACIÓN FUNCIONAL • ${fn}`, margin + 5, y + 8);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.text(`Driver: ${drv}   |   Entorno: ${env}   |   Versión: v${ver}`, margin + 5, y + 14.5);
+    y += 27;
+
+    const tokens = marked.lexer(raw);
+    for (const tok of tokens as any[]) {
+      if (tok.type === "space") {
+        y += 2;
+        continue;
+      }
+
+      if (tok.type === "heading") {
+        const size = tok.depth === 1 ? 14 : tok.depth === 2 ? 12 : 10.5;
+        ensureSpace(10);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(size);
+        doc.setTextColor(45, 55, 72);
+        const lines = doc.splitTextToSize(this.stripMarkdownInline(tok.text), contentW);
+        doc.text(lines, margin, y);
+        y += lines.length * (size * 0.45) + 3;
+        continue;
+      }
+
+      if (tok.type === "paragraph" || tok.type === "text") {
+        const clean = this.stripMarkdownInline(tok.text || "");
+        if (!clean) continue;
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9.5);
+        doc.setTextColor(51, 65, 85);
+        const lines = doc.splitTextToSize(clean, contentW);
+        ensureSpace(lines.length * 4.8 + 3);
+        doc.text(lines, margin, y);
+        y += lines.length * 4.8 + 2.5;
+        continue;
+      }
+
+      if (tok.type === "list") {
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9.5);
+        doc.setTextColor(51, 65, 85);
+        const items = tok.items || [];
+        items.forEach((item: any, idx: number) => {
+          const prefix = tok.ordered ? `${idx + 1}. ` : "• ";
+          const clean = this.stripMarkdownInline(item.text || "");
+          const lines = doc.splitTextToSize(`${prefix}${clean}`, contentW - 4);
+          ensureSpace(lines.length * 4.6 + 2);
+          doc.text(lines, margin + 3, y);
+          y += lines.length * 4.6 + 1.5;
+        });
+        y += 2;
+        continue;
+      }
+
+      if (tok.type === "table") {
+        const head = [(tok.header || []).map((h: any) => this.stripMarkdownInline(h.text || ""))];
+        const body = (tok.rows || []).map((row: any[]) =>
+          row.map((cell: any) => this.stripMarkdownInline(cell.text || ""))
+        );
+        ensureSpace(18);
+        autoTable(doc, {
+          startY: y,
+          head,
+          body,
+          margin: { left: margin, right: margin },
+          styles: { fontSize: 8.5, cellPadding: 2.5, textColor: [51, 65, 85] },
+          headStyles: { fillColor: [110, 95, 168], textColor: [255, 255, 255], fontStyle: "bold" },
+          alternateRowStyles: { fillColor: [250, 249, 253] },
+        });
+        y = ((doc as any).lastAutoTable?.finalY || y) + 5;
+        continue;
+      }
+
+      if (tok.type === "code") {
+        const lines = doc.splitTextToSize(String(tok.text || ""), contentW - 6);
+        const boxH = lines.length * 4.2 + 5;
+        ensureSpace(boxH + 4);
+        doc.setFillColor(241, 245, 249);
+        doc.roundedRect(margin, y - 3, contentW, boxH, 1.5, 1.5, "F");
+        doc.setFont("courier", "normal");
+        doc.setFontSize(8.2);
+        doc.setTextColor(30, 41, 59);
+        doc.text(lines, margin + 3, y + 1);
+        y += boxH + 2;
+        continue;
+      }
+
+      if (tok.type === "blockquote") {
+        const clean = this.stripMarkdownInline(tok.text || "");
+        const lines = doc.splitTextToSize(clean, contentW - 7);
+        const boxH = lines.length * 4.6 + 2;
+        ensureSpace(boxH + 3);
+        doc.setDrawColor(115, 103, 240);
+        doc.setLineWidth(0.9);
+        doc.line(margin + 1, y - 2.5, margin + 1, y + boxH - 3.5);
+        doc.setFont("helvetica", "italic");
+        doc.setFontSize(9.2);
+        doc.setTextColor(100, 116, 139);
+        doc.text(lines, margin + 5, y);
+        y += boxH + 2.5;
+        continue;
+      }
+
+      if (tok.type === "hr") {
+        ensureSpace(6);
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.4);
+        doc.line(margin, y, pageW - margin, y);
+        y += 5;
+      }
+    }
+
+    const totalPages = doc.getNumberOfPages();
+    for (let i = 1; i <= totalPages; i++) {
+      doc.setPage(i);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(148, 163, 184);
+      doc.text(`Sandra Server L7 • ${fn}`, margin, pageH - 8);
+      doc.text(`Página ${i} de ${totalPages}`, pageW - margin, pageH - 8, { align: "right" });
+    }
+
+    doc.save(`${snake}_documentacion.pdf`);
+  }
+
+  public exportarManualDesarrollador(): void {
+    const fn = this.xAPI?.funcion || this.rutaURL || "MI_FUNCION_API";
+    const drv = this.xAPI?.driver || this.driversAPP || "MGDBA";
+    const col = this.xAPI?.coleccion || "";
+    const entorno = this.xAPI?.entorno || "desarrollo";
+    const parametros = this.xparametro || "";
+    const fullUrl = this.fullEndpointUrl;
+    const hash = this.activeApiHash;
+    const fields = this.extractInputFields();
+    const snake = this.toSnakeCase(fn);
+
+    const md = [
+      `# Manual de Integración API · ${fn}`,
+      ``,
+      `> Generado desde **Sandra Consola L7** para desarrolladores.`,
+      ``,
+      `## 1. Ficha Técnica del Endpoint`,
+      `- **Método:** \`POST\``,
+      `- **URL:** \`${fullUrl}\``,
+      `- **Función:** \`${fn}\``,
+      `- **Driver:** \`${drv}\` | **Entorno:** \`${entorno}\``,
+      col ? `- **Colección:** \`${col}\`` : `- **Parámetros:** \`${parametros || 'N/A'}\``,
+      `- **Web-Api-Key (HASH):** \`${hash}\``,
+      ``,
+      `## 2. Seguridad y Firma Dinámica HMAC-SHA256`,
+      `Toda petición requiere autenticación **Bearer JWT** y las siguientes cabeceras firmadas antes de cada envío:`,
+      `- \`Authorization\`: \`Bearer <JWT>\``,
+      `- \`Content-Type\`: \`application/json\``,
+      `- \`Web-Api-Key\`: \`${hash}\``,
+      `- \`X-Timestamp\`: Epoch en milisegundos (13 dígitos, ej. \`Date.now().toString()\`)`,
+      `- \`X-Signature\`: \`HMAC_SHA256(rawBody + X-Timestamp, "${hash}")\` en hexadecimal minúsculas`,
+      ``,
+      `## 3. Guía Paso a Paso en Postman`,
+      `\`\`\`markdown`,
+      this.buildPostmanSnippet(fn, drv, col, entorno, parametros, fullUrl, fields),
+      `\`\`\``,
+      ``,
+      `## 4. cURL (Bash)`,
+      `\`\`\`bash`,
+      this.buildCurlSnippet(fn, drv, col, entorno, parametros, fullUrl, fields),
+      `\`\`\``,
+      ``,
+      `## 5. TypeScript / Angular`,
+      `\`\`\`typescript`,
+      this.buildTypeScriptSnippet(fn, drv, col, entorno, parametros, fullUrl, fields),
+      `\`\`\``,
+      ``,
+      `## 6. PHP 8.1+ (cURL)`,
+      `\`\`\`php`,
+      this.buildPhpSnippet(fn, drv, col, entorno, parametros, fullUrl, fields),
+      `\`\`\``,
+      ``,
+      `## 7. Go (net/http)`,
+      `\`\`\`go`,
+      this.buildGoSnippet(fn, drv, col, entorno, parametros, fullUrl, fields),
+      `\`\`\``,
+      ``,
+      `## 8. Flutter / Dart`,
+      `\`\`\`dart`,
+      this.buildFlutterSnippet(fn, drv, col, entorno, parametros, fullUrl, fields),
+      `\`\`\``,
+      ``,
+    ].join("\n");
+
+    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `manual_${snake}.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+    this.utilservice.AlertMini("top-end", "success", `Manual exportado: manual_${snake}.md`, 2500);
   }
 
   cargarPlantillaEntrada(): void {

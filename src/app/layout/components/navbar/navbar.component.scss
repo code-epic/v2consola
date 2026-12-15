@@ -1506,3 +1506,62 @@ body.ibs-global-high-contrast {
     color: #d0d2d6;
   }
 }
+
+// Evaluación visual de fondo de usuario, vencimiento y token expirado
+.dropdown-user-link {
+  border-radius: 10px;
+  padding: 0.3rem 0.6rem !important;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+
+  &.user-status-warn {
+    background: rgba(255, 159, 67, 0.12);
+    border: 1px solid rgba(255, 159, 67, 0.35);
+  }
+
+  &.user-status-expired {
+    background: rgba(234, 84, 85, 0.12);
+    border: 1px solid rgba(234, 84, 85, 0.42);
+  }
+}
+
+.user-alert-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+
+  &.user-status-warn {
+    background: rgba(255, 159, 67, 0.2);
+    color: #b45309;
+  }
+
+  &.user-status-expired {
+    background: rgba(234, 84, 85, 0.18);
+    color: #dc2626;
+  }
+}
+
+.user-dropdown-alert {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.35rem 0.5rem;
+  padding: 0.42rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.74rem;
+  font-weight: 600;
+
+  &.user-status-warn {
+    background: rgba(255, 159, 67, 0.14);
+    color: #b45309;
+  }
+
+  &.user-status-expired {
+    background: rgba(234, 84, 85, 0.14);
+    color: #dc2626;
+  }
+}

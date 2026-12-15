@@ -1,6 +1,8 @@
 import { Component, OnInit, OnDestroy, ViewEncapsulation, ChangeDetectorRef, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { AppWizardModalComponent } from 'app/shared/components/app-wizard-modal/app-wizard-modal.component';
 import { Subject, forkJoin, fromEvent, merge, of, timer } from 'rxjs';
 import { catchError, takeUntil } from 'rxjs/operators';
 import { ApiService } from '@services/apicore/api.service';
@@ -234,6 +236,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     private apiService: ApiService,
     private dominioService: DominioService,
     private sessionService: SessionService,
+    private modalService: NgbModal,
     private cdr: ChangeDetectorRef
   ) {}
 
@@ -271,6 +274,15 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.resizeObserver?.disconnect();
     this.destroy$.next();
     this.destroy$.complete();
+  }
+
+  public abrirWizardAplicacion(): void {
+    this.modalService.open(AppWizardModalComponent, {
+      centered: true,
+      size: 'lg',
+      backdrop: 'static',
+      keyboard: true,
+    });
   }
 
   private suscribirEventosEntorno(): void {

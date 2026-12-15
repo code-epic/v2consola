@@ -24,6 +24,7 @@ import { NgSelectModule } from "@ng-select/ng-select";
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
 import { SandraHelpDotComponent } from "app/layout/components/sandra-help-dot/sandra-help-dot.component";
 import { DominioService } from "@services/seguridad/dominio.service";
+import { SandraMarkdownPipe } from "app/shared/pipes/sandra-markdown.pipe";
 
 export interface IApiDiagnosticoItem {
   nivel: "error" | "warning" | "info";
@@ -48,6 +49,7 @@ export interface IApiDiagnosticoItem {
     NgSelectModule,
     ContentHeaderComponent,
     SandraHelpDotComponent,
+    SandraMarkdownPipe,
   ],
 })
 export class RegisterApiComponent implements OnInit {
@@ -2139,6 +2141,45 @@ export class RegisterApiComponent implements OnInit {
     }
   }
 
+  public previewDescripcionMd: boolean = false;
+
+  cargarArchivoMarkdown(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input?.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = typeof reader.result === "string" ? reader.result : "";
+      this.descripcionCtrl.setValue(text);
+      this.descripcionCtrl.markAsDirty();
+      this.previewDescripcionMd = false;
+      this.utilservice.AlertMini("top-end", "success", `Archivo "${file.name}" cargado en la descripción.`, 2200);
+      this.cdr.markForCheck();
+    };
+    reader.readAsText(file);
+    input.value = "";
+  }
+
+  descargarDescripcionMarkdown(): void {
+    const text = String(this.descripcionCtrl.value || "").trim();
+    if (!text) {
+      this.utilservice.AlertMini("top-end", "info", "No hay contenido en la descripción para exportar.", 2000);
+      return;
+    }
+    const rawName = String(this.funcionCtrl.value || this.rutaURL || "descripcion_api")
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "_");
+    const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${rawName}.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+  }
+
   sanitizarConsultaSql(): void {
     const raw = this.queryCtrl.value || "";
     const cleaned = this.sanitizarTextoCodigo(raw);
@@ -2152,6 +2193,97 @@ export class RegisterApiComponent implements OnInit {
         : "La consulta SQL ya está limpia y sin caracteres especiales",
       2200,
     );
+  }
+
+  /**
+   * Formatea automáticamente la consulta en el editor (JSON/NoSQL o SQL).
+   */
+  formatearConsultaSqlNoSql(): void {
+    const raw = String(this.queryCtrl.value || "");
+    const cleaned = this.sanitizarTextoCodigo(raw).trim();
+    if (!cleaned) {
+      this.utilservice.AlertMini("top-end", "info", "No hay consulta para formatear.", 1800);
+      return;
+    }
+
+    let formatted = cleaned;
+    let kind = "SQL";
+
+    if (cleaned.startsWith("{") || cleaned.startsWith("[")) {
+      kind = "NoSQL / JSON";
+      try {
+        const parsed = JSON.parse(cleaned);
+        formatted = JSON.stringify(parsed, null, 2);
+      } catch {
+        // Si es JSON/NoSQL con placeholders o sin comillas estrictas, formatear llaves de forma segura
+        formatted = cleaned
+          .replace(/\s+/g, " ")
+          .replace(/\{\s*/g, "{\n  ")
+          .replace(/\s*\}/g, "\n}")
+          .replace(/\[\s*/g, "[\n  ")
+          .replace(/\s*\]/g, "\n]")
+          .replace(/,\s*/g, ",\n  ");
+      }
+    } else {
+      formatted = this.formatearSqlBasico(cleaned);
+    }
+
+    this.queryCtrl.setValue(formatted, { emitEvent: false });
+    this.clickRefresh(null);
+    this.utilservice.AlertMini("top-end", "success", `Consulta ${kind} formateada correctamente.`, 2000);
+  }
+
+  private formatearSqlBasico(sql: string): string {
+    // Preservar literales entre comillas simples mientras se formatea
+    const literals: string[] = [];
+    const masked = sql.replace(/'(?:''|[^'])*'/g, (m) => {
+      const idx = literals.length;
+      literals.push(m);
+      return `__SQL_LIT_${idx}__`;
+    });
+
+    const normalized = masked.replace(/\s+/g, " ").trim();
+    const majorClauses = [
+      "SELECT DISTINCT",
+      "SELECT",
+      "FROM",
+      "LEFT OUTER JOIN",
+      "RIGHT OUTER JOIN",
+      "FULL OUTER JOIN",
+      "INNER JOIN",
+      "LEFT JOIN",
+      "RIGHT JOIN",
+      "CROSS JOIN",
+      "JOIN",
+      "WHERE",
+      "GROUP BY",
+      "HAVING",
+      "ORDER BY",
+      "UNION ALL",
+      "UNION",
+      "LIMIT",
+      "OFFSET",
+      "INSERT INTO",
+      "VALUES",
+      "UPDATE",
+      "SET",
+      "DELETE FROM",
+    ];
+
+    let out = normalized;
+    for (const kw of majorClauses) {
+      const re = new RegExp(`\\b${kw.replace(/\s+/g, "\\s+")}\\b`, "gi");
+      out = out.replace(re, `\n${kw}`);
+    }
+
+    out = out
+      .replace(/\b(AND|OR)\b/gi, (_, op) => `\n  ${op.toUpperCase()}`)
+      .replace(/,\s*/g, ",\n  ")
+      .replace(/^\n+/, "")
+      .replace(/\n{2,}/g, "\n")
+      .trim();
+
+    return out.replace(/__SQL_LIT_(\d+)__/g, (_, i) => literals[Number(i)] ?? "");
   }
 
   /**

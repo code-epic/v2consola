@@ -214,6 +214,10 @@
                     @if (row.bloqueo && row.tiempoRestante) {
                       <span class="warn-pill">{{ row.tiempoRestante }}</span>
                     }
+                    @let expInfo = getUserExpirationInfo(row);
+                    @if (expInfo.label) {
+                      <span class="exp-pill" [ngClass]="'exp-' + expInfo.state" [title]="expInfo.tooltip">{{ expInfo.label }}</span>
+                    }
                   </div>
                 </div>
               </div>
@@ -311,7 +315,8 @@
       <!-- VISTA TARJETAS PROPORCIONALES -->
       <div class="ul-cards-grid">
         @for (row of usuariosPaginados; track row.login || row.cedula || $index) {
-          <article class="user-modern-card">
+          @let cardExp = getUserExpirationInfo(row);
+          <article class="user-modern-card" [ngClass]="getRowClass(row)">
             <div class="card-top">
               <div class="avatar-wrap">
                 @if (row.avatar && row.avatar.length > 0) {
@@ -327,8 +332,9 @@
                 <h6 class="user-name" [title]="row.nombre">{{ row.nombre }}</h6>
                 <code class="mono-pill">&#64;{{ row.login }}</code>
               </div>
-              <span class="st-pill" [ngClass]="isUserActive(row) ? 'st-mint' : 'st-amber'">
-                {{ isUserActive(row) ? 'Activo' : (row.bloqueo ? 'Bloqueado' : 'Inactivo') }}
+              <span class="st-pill"
+                [ngClass]="cardExp.state === 'expired' ? 'st-danger' : (cardExp.state === 'warn' ? 'st-amber' : (isUserActive(row) ? 'st-mint' : 'st-amber'))">
+                {{ cardExp.state === 'expired' ? 'Expirado' : (isUserActive(row) ? 'Activo' : (row.bloqueo ? 'Bloqueado' : 'Inactivo')) }}
               </span>
             </div>
 
@@ -336,6 +342,11 @@
               <div class="detail-line"><i class="fa fa-id-card-o"></i><span>CI: {{ row.cedula || 'N/A' }}</span></div>
               <div class="detail-line"><i class="fa fa-envelope-o"></i><span>{{ row.correo || 'Sin correo' }}</span></div>
               <div class="detail-line"><i class="fa fa-shield"></i><span>{{ row.Perfil?.descripcion || row.Perfil?.nombre || 'Sin Perfil' }}</span></div>
+              @if (cardExp.label) {
+                <div class="detail-line">
+                  <span class="exp-pill" [ngClass]="'exp-' + cardExp.state" [title]="cardExp.tooltip">{{ cardExp.label }}</span>
+                </div>
+              }
             </div>
 
             <div class="card-bottom">

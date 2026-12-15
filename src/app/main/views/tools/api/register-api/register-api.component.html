@@ -457,16 +457,44 @@
 
                   <div class="row">
                     <div class="form-group col-md-12">
-                      <label class="form-label" for="descripcion">Descripción Funcional del Endpoint</label>
-                      <div class="input-group-pastel">
-                        <div class="input-group-prepend">
-                          <span class="input-group-text"><span [data-feather]="'file-text'" [size]="16"></span></span>
+                      <div class="md-desc-header">
+                        <label class="form-label mb-0" for="descripcion">
+                          Descripción Funcional del Endpoint
+                          <span class="md-format-badge">Markdown (.md)</span>
+                        </label>
+                        <div class="md-desc-actions">
+                          <input type="file" #mdFileInput accept=".md,.markdown,.txt" hidden (change)="cargarArchivoMarkdown($event)" />
+                          <button type="button" class="md-tool-btn" (click)="mdFileInput.click()" title="Importar archivo .md">
+                            <span [data-feather]="'upload'" [size]="12"></span>
+                            <span>Cargar .md</span>
+                          </button>
+                          <button type="button" class="md-tool-btn" [class.active]="previewDescripcionMd"
+                            (click)="previewDescripcionMd = !previewDescripcionMd" title="Alternar vista previa Markdown">
+                            <span [data-feather]="previewDescripcionMd ? 'edit-3' : 'eye'" [size]="12"></span>
+                            <span>{{ previewDescripcionMd ? 'Editar' : 'Vista Previa' }}</span>
+                          </button>
+                          <button type="button" class="md-tool-btn" (click)="descargarDescripcionMarkdown()" title="Descargar como archivo .md">
+                            <span [data-feather]="'download'" [size]="12"></span>
+                            <span>Exportar .md</span>
+                          </button>
                         </div>
-                        <textarea [formControl]="descripcionCtrl" rows="3"
-                          [class.error]="accountDetailsForm.submitted && descripcionCtrl.invalid" id="descripcion" name="descripcion"
-                          placeholder="Describa el propósito, alcance y comportamiento esperado de esta API..."
-                          class="form-control" style="min-height: 76px;"></textarea>
                       </div>
+
+                      @if (!previewDescripcionMd) {
+                        <div class="input-group-pastel">
+                          <div class="input-group-prepend">
+                            <span class="input-group-text"><span [data-feather]="'file-text'" [size]="16"></span></span>
+                          </div>
+                          <textarea [formControl]="descripcionCtrl" rows="4"
+                            [class.error]="accountDetailsForm.submitted && descripcionCtrl.invalid" id="descripcion" name="descripcion"
+                            placeholder="Escriba en Markdown (# Título, **negrita**, listas, bloques ```sql/json```) o cargue un archivo .md..."
+                            class="form-control md-textarea-field"></textarea>
+                        </div>
+                      } @else {
+                        <div class="md-preview-box md-rendered-body"
+                          [innerHTML]="(descripcionCtrl.value || '_Sin contenido Markdown para previsualizar._') | sandraMarkdown">
+                        </div>
+                      }
                       @if (accountDetailsForm.submitted && descripcionCtrl.invalid) {
                         <span class="invalid-form">
                           @if (descripcionCtrl.errors?.required) {
@@ -735,6 +763,10 @@
                           <button type="button" class="btn-editor-tool" (click)="sanitizarConsultaSql()" title="Limpiar caracteres especiales o invisibles al pegar SQL">
                             <span [data-feather]="'shield'" [size]="12"></span>
                             <span>Sanitizar</span>
+                          </button>
+                          <button type="button" class="btn-editor-tool" (click)="formatearConsultaSqlNoSql()" title="Formatear consulta SQL o NoSQL (JSON)">
+                            <span [data-feather]="'align-left'" [size]="12"></span>
+                            <span>Formatear</span>
                           </button>
                           <button type="button" class="btn-editor-tool" (click)="clickRefresh(null)" title="Refrescar editor de código">
                             <span [data-feather]="'refresh-cw'" [size]="12"></span>

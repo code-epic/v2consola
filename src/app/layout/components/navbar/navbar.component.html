@@ -62,10 +62,16 @@
             <span class="vigencia-pulse-dot"></span>
           </div>
           <div class="vigencia-meta">
-            <span class="vigencia-label">Vigencia</span>
+            <span class="vigencia-label">{{ tokenExpired ? 'Token' : 'Vigencia' }}</span>
             <div class="vigencia-counter">
-              <span class="vigencia-days">{{ vigenciaDias }}</span>
-              <span class="vigencia-unit">{{ vigenciaDias === 1 ? 'día' : 'días' }}</span>
+              @if (tokenExpired) {
+                <span class="vigencia-days">Expiró</span>
+              } @else if (vigenciaDias <= 0) {
+                <span class="vigencia-days">Vencido</span>
+              } @else {
+                <span class="vigencia-days">{{ vigenciaDias }}</span>
+                <span class="vigencia-unit">{{ vigenciaDias === 1 ? 'día' : 'días' }}</span>
+              }
             </div>
           </div>
         </div>
@@ -83,6 +89,20 @@
         <span class="d-none d-md-inline">Guía</span>
       </button>
     </li>
+
+    <!-- Botón Registrar Aplicación (Solo Root - Wizard Despliegue) -->
+    @if (isRootUser) {
+      <li class="nav-item d-flex align-items-center mr-1">
+        <button
+          type="button"
+          class="navbar-guide-btn"
+          (click)="abrirWizardAplicacion()"
+          title="Registrar Aplicación y Conexión (Wizard Root)">
+          <span [data-feather]="'package'" [size]="14"></span>
+          <span class="d-none d-md-inline">Registrar App</span>
+        </button>
+      </li>
+    }
 
     <!-- Navbar Version Badge (Glassmorphic Minimalist) -->
     <li class="nav-item d-none d-sm-flex align-items-center mr-1">
@@ -110,16 +130,30 @@
     </li>
 
     <li ngbDropdown class="nav-item dropdown-user">
-      <a class="nav-link dropdown-toggle dropdown-user-link" id="dropdown-user" ngbDropdownToggle
-        id="navbarUserDropdown" aria-haspopup="true" aria-expanded="false">
+      <a class="nav-link dropdown-toggle dropdown-user-link" [ngClass]="userStatusClass" [title]="vigenciaTooltip"
+        id="navbarUserDropdown" ngbDropdownToggle aria-haspopup="true" aria-expanded="false">
         <div class="user-nav d-sm-flex d-none">
-          <span class="user-name font-weight-bolder">{{ usuario }}</span><span class="user-status">{{tipo}}</span>
+          <div class="d-flex align-items-center" style="gap: 5px;">
+            <span class="user-name font-weight-bolder">{{ usuario }}</span>
+            @if (userAlertLabel) {
+              <span class="user-alert-tag" [ngClass]="userStatusClass">{{ userAlertLabel }}</span>
+            }
+          </div>
+          <span class="user-status">{{ tipo }}</span>
         </div>
-        <span class="avatar"><img class="round" src="{{icono}}" alt="avatar" height="40" width="40" /><span
-        class="avatar-status-online"></span></span>
+        <span class="avatar">
+          <img class="round" src="{{icono}}" alt="avatar" height="40" width="40" />
+          <span [ngClass]="userStatusClass === 'user-status-expired' ? 'avatar-status-busy' : (userStatusClass === 'user-status-warn' ? 'avatar-status-away' : 'avatar-status-online')"></span>
+        </span>
       </a>
       <div ngbDropdownMenu aria-labelledby="navbarUserDropdown"
         class="dropdown-menu dropdown-menu-right animated-dropdown">
+        @if (userAlertLabel) {
+          <div class="user-dropdown-alert" [ngClass]="userStatusClass">
+            <span [data-feather]="'alert-circle'" [size]="13"></span>
+            <span>{{ tokenExpired ? 'El token expiró. Renueva tu sesión.' : userAlertLabel }}</span>
+          </div>
+        }
 
         @if (!bDirectorioActivo) {
           <a ngbDropdownItem (click)="ModalChangePassword(ChangePassword)"><span

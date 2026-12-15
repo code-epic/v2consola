@@ -381,6 +381,21 @@
       }
     }
 
+    .datatable-body-cell {
+      overflow: hidden !important;
+      display: flex !important;
+      align-items: center;
+      min-width: 0;
+
+      .datatable-body-cell-label {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+      }
+    }
+
     // Diferenciación sutil por estado de fila
     .datatable-body-row {
       border-bottom: 1px solid #f2eefb;
@@ -410,6 +425,15 @@
 
         &:hover {
           background: #fdf4e3 !important;
+        }
+      }
+
+      &.row-expiring-amber {
+        background: #fffaf0 !important;
+        border-left: 3px solid #f59e0b;
+
+        &:hover {
+          background: #fef3c7 !important;
         }
       }
     }
@@ -529,9 +553,22 @@
     }
   }
 
+  .user-cell {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+
   .user-meta,
   .tbl-stack {
+    width: 100%;
+    max-width: 100%;
     min-width: 0;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     gap: 0.18rem;
@@ -566,6 +603,10 @@
     padding: 0.08rem 0.45rem;
     border-radius: 6px;
     align-self: flex-start;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .warn-pill {
@@ -575,6 +616,49 @@
     background: #fef6ea;
     padding: 0.08rem 0.45rem;
     border-radius: 6px;
+  }
+
+  .exp-pill {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.08rem 0.45rem;
+    border-radius: 6px;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    &.exp-expired {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    &.exp-warn {
+      background: #fef3c7;
+      color: #b45309;
+    }
+  }
+
+  .st-pill.st-danger {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+
+  .user-modern-card {
+    &.row-blocked-rose {
+      background: #fff5f7;
+      border-color: #f4c6d0;
+    }
+    &.row-expiring-amber {
+      background: #fffaf0;
+      border-color: #fde68a;
+    }
+    &.row-inactive-wine {
+      background: #fffbf2;
+      border-color: #f3dfb8;
+    }
   }
 
   .profile-pill {
@@ -589,8 +673,15 @@
     border-radius: 999px;
     align-self: flex-start;
     max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+
+    i {
+      flex-shrink: 0;
+    }
 
     span {
+      min-width: 0;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;

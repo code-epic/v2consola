@@ -444,15 +444,76 @@ export class UserListComponent implements OnInit, OnDestroy {
     });
   }
 
+  getUserExpirationInfo(user: any): { state: 'ok' | 'warn' | 'expired'; label: string; tooltip: string; daysLeft: number | null } {
+    if (!user) return { state: 'ok', label: '', tooltip: '', daysLeft: null };
+    const nowMs = Date.now();
+    let fechaFin: Date | null = null;
+    let daysLeft: number | null = null;
+
+    if (user.expirar && String(user.expirar).trim() !== '') {
+      const expDate = new Date(String(user.expirar).trim());
+      if (!isNaN(expDate.getTime())) {
+        fechaFin = expDate;
+        daysLeft = Math.ceil((expDate.getTime() - nowMs) / (1000 * 60 * 60 * 24));
+      }
+    }
+
+    const firma = user.firmadigital || user.FirmaDigital;
+    if (daysLeft === null && firma) {
+      const rawTiempo = firma.tiempo?.$date || firma.tiempo;
+      const diasVigencia = Number(firma.vigencia || 180);
+      if (rawTiempo) {
+        const inicio = new Date(rawTiempo);
+        if (!isNaN(inicio.getTime())) {
+          fechaFin = new Date(inicio.getTime() + diasVigencia * 24 * 60 * 60 * 1000);
+          daysLeft = Math.ceil((fechaFin.getTime() - nowMs) / (1000 * 60 * 60 * 24));
+        }
+      }
+    }
+
+    if (daysLeft === null) {
+      return { state: 'ok', label: '', tooltip: '', daysLeft: null };
+    }
+
+    const dateStr = fechaFin
+      ? `${String(fechaFin.getDate()).padStart(2, '0')}/${String(fechaFin.getMonth() + 1).padStart(2, '0')}/${fechaFin.getFullYear()}`
+      : '';
+
+    if (daysLeft <= 0) {
+      return {
+        state: 'expired',
+        label: 'Token Expiró',
+        tooltip: dateStr ? `Venció el ${dateStr}` : 'Vigencia / Token expirado',
+        daysLeft,
+      };
+    }
+    if (daysLeft <= 15) {
+      return {
+        state: 'warn',
+        label: `Expira ${daysLeft}d`,
+        tooltip: dateStr ? `Vence el ${dateStr} (${daysLeft} días)` : `Vence en ${daysLeft} días`,
+        daysLeft,
+      };
+    }
+    return {
+      state: 'ok',
+      label: '',
+      tooltip: dateStr ? `Vigente hasta ${dateStr}` : 'Vigente',
+      daysLeft,
+    };
+  }
+
   /**
-   * Aplica clases a la fila: borde verde esmeralda si activo, tono mate vino y borde vino si inactivo o bloqueado
+   * Aplica clases a la fila y tarjeta según estado activo, bloqueo y vencimiento
    */
   getRowClass = (row: any) => {
     const active = this.isUserActive(row);
+    const exp = this.getUserExpirationInfo(row);
     return {
-      'row-active': active,
-      'row-blocked-rose': !!row?.bloqueo,
-      'row-inactive-wine': !active && !row?.bloqueo
+      'row-active': active && exp.state === 'ok',
+      'row-blocked-rose': !!row?.bloqueo || exp.state === 'expired',
+      'row-expiring-amber': !row?.bloqueo && active && exp.state === 'warn',
+      'row-inactive-wine': !active && !row?.bloqueo && exp.state !== 'expired',
     };
   };
 

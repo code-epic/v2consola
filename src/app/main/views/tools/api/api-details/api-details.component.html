@@ -229,7 +229,7 @@
       <div class="row">
         <!-- Columna Principal (8 cols) -->
         <div class="col-lg-8">
-          <!-- Descripción Funcional con Acento Violeta -->
+          <!-- Descripción Funcional con Acento Violeta (Compacta + Modal Completo) -->
           <div class="api-section-card mb-2">
             <div class="section-card-header">
               <div class="d-flex align-items-center">
@@ -241,12 +241,48 @@
                   <small class="section-subtitle">Propósito y alcance operativo del endpoint</small>
                 </div>
               </div>
-              <span class="hero-badge badge-violet">v{{ xAPI.version || '1.0.0' }}</span>
-            </div>
-            <div class="section-card-body">
-              <div class="api-description-callout"
-                [innerHTML]="xAPI.descripcion || 'No hay descripción funcional registrada para este endpoint.'">
+              <div class="d-flex align-items-center" style="gap: 0.45rem;">
+                @if (xAPI.descripcion) {
+                  <button type="button" class="btn-md-action" (click)="abrirModalDescripcionMd(ModalDescripcionMd)"
+                    title="Abrir vista completa de documentación">
+                    <span [data-feather]="'maximize-2'" [size]="12"></span>
+                    <span>Ver más</span>
+                  </button>
+                }
+                <span class="hero-badge badge-violet">v{{ xAPI.version || '1.0.0' }}</span>
               </div>
+            </div>
+            <div class="section-card-body pb-75">
+              <div class="md-preview-clamped">
+                <div class="api-description-callout md-rendered-body"
+                  [innerHTML]="(xAPI.descripcion || 'No hay descripción funcional registrada para este endpoint.') | sandraMarkdown">
+                </div>
+              </div>
+              @if (xAPI.descripcion) {
+                <div class="md-card-footer-bar">
+                  <span class="md-footer-hint">
+                    <span [data-feather]="'book-open'" [size]="12"></span>
+                    <span>Soporte Markdown, tablas e imágenes</span>
+                  </span>
+                  <div class="d-flex align-items-center flex-wrap" style="gap: 0.45rem;">
+                    <button type="button" class="btn-md-action" (click)="descargarDescripcionMd()"
+                      title="Descargar documentación en Markdown (.md)">
+                      <span [data-feather]="'download'" [size]="12"></span>
+                      <span>Descargar .md</span>
+                    </button>
+                    <button type="button" class="btn-md-action btn-md-pdf" (click)="generarPdfDescripcion()"
+                      title="Generar documento PDF">
+                      <span [data-feather]="'file-text'" [size]="12"></span>
+                      <span>Generar PDF</span>
+                    </button>
+                    <button type="button" class="btn-md-action btn-md-expand" (click)="abrirModalDescripcionMd(ModalDescripcionMd)"
+                      title="Ampliar documentación a pantalla completa">
+                      <span [data-feather]="'maximize-2'" [size]="12"></span>
+                      <span>Ver más</span>
+                    </button>
+                  </div>
+                </div>
+              }
             </div>
           </div>
 
@@ -784,8 +820,12 @@
               <span class="contract-url-text text-truncate" [title]="fullEndpointUrl">{{ fullEndpointUrl }}</span>
               <span class="contract-auth-pill">
                 <span [data-feather]="'lock'" [size]="11"></span>
-                <span>Bearer JWT</span>
+                <span>Bearer + HMAC</span>
               </span>
+              <button type="button" class="btn-export-manual" (click)="exportarManualDesarrollador()" title="Descargar guía completa (.md) con ejemplos HMAC para desarrolladores">
+                <span [data-feather]="'download'" [size]="12"></span>
+                <span>Exportar Manual (.md)</span>
+              </button>
             </div>
           </div>
 
@@ -816,11 +856,11 @@
     }
 
     <!-- Barra Inferior de Resumen Técnico al Final -->
-    <div class="matte-summary-footer mt-1">
+    <div class="matte-summary-footer mt-2">
       <div class="summary-stats-group">
         <span class="summary-title">
-          <span [data-feather]="'cpu'" [size]="14" class="mr-50"></span>
-          Resumen del Endpoint:
+          <span [data-feather]="'cpu'" [size]="14"></span>
+          <span>Resumen del Endpoint:</span>
         </span>
         <span class="summary-item">
           Función: <strong>{{ xAPI.funcion || rutaURL }}</strong>
@@ -834,13 +874,17 @@
           Entorno: <strong>{{ (xAPI.entorno || 'CALIDAD') | uppercase }}</strong>
         </span>
         <span class="summary-sep">•</span>
-        <span class="summary-item" [ngClass]="xAPI.estatus ? 'text-sage' : 'text-sand'">
-          <strong>{{ xAPI.estatus ? 'Activo' : 'Inactivo' }}</strong>
+        <span class="summary-status-pill" [ngClass]="xAPI.estatus ? 'status-on' : 'status-off'">
+          <span class="status-dot"></span>
+          <span>{{ xAPI.estatus ? 'Activo' : 'Inactivo' }}</span>
         </span>
       </div>
 
-      <div class="d-flex align-items-center gap-1">
-        <span class="text-muted font-small-2">Versión: <strong>v{{ xAPI.version || '1.0.0' }}</strong></span>
+      <div class="summary-version-group">
+        <span class="summary-version-pill">
+          <span [data-feather]="'tag'" [size]="12"></span>
+          <span>Versión: <strong>v{{ xAPI.version || '1.0.0' }}</strong></span>
+        </span>
       </div>
     </div>
 
@@ -1011,6 +1055,65 @@
           <span [data-feather]="'x'" [size]="16"></span>
           <span class="ml-1">Cerrar</span>
         </button>
+      </div>
+    </ng-template>
+
+    <!-- =================================================================== -->
+    <!-- MODAL VISOR COMPLETO DE DOCUMENTACIÓN MARKDOWN                      -->
+    <!-- =================================================================== -->
+    <ng-template #ModalDescripcionMd let-modal>
+      <div class="modal-header modal-header-pastel">
+        <div class="d-flex align-items-center">
+          <div class="modal-icon-container">
+            <span [data-feather]="'book-open'" [size]="20"></span>
+          </div>
+          <div>
+            <h5 class="modal-title mb-0">Documentación Funcional • {{ xAPI.funcion || rutaURL }}</h5>
+            <small class="text-muted d-block">
+              {{ (xAPI.driver || driversAPP || 'API') | uppercase }} • {{ (xAPI.entorno || 'DESARROLLO') | uppercase }} • v{{ xAPI.version || '1.0.0' }}
+            </small>
+          </div>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 0.5rem;">
+          <button type="button" class="btn-md-action" (click)="descargarDescripcionMd()" title="Descargar Markdown (.md)">
+            <span [data-feather]="'download'" [size]="13"></span>
+            <span>Descargar .md</span>
+          </button>
+          <button type="button" class="btn-md-action btn-md-pdf" (click)="generarPdfDescripcion()" title="Generar PDF">
+            <span [data-feather]="'file-text'" [size]="13"></span>
+            <span>Generar PDF</span>
+          </button>
+          <button type="button" class="close btn-close-pastel ml-50" (click)="modal.dismiss('Cross click')" aria-label="Close" title="Cerrar">
+            <span [data-feather]="'x'" [size]="17"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-body md-modal-body-wrap" tabindex="0" ngbAutofocus>
+        <div class="md-modal-paper md-rendered-body"
+          [innerHTML]="(xAPI.descripcion || 'No hay descripción funcional registrada.') | sandraMarkdown">
+        </div>
+      </div>
+
+      <div class="modal-footer modal-footer-pastel justify-content-between">
+        <div class="d-flex align-items-center text-muted font-small-2" style="gap: 0.6rem;">
+          <span [data-feather]="'shield'" [size]="14" class="text-primary"></span>
+          <span>Sandra Server L7 • Vista de Documentación</span>
+        </div>
+        <div class="d-flex align-items-center" style="gap: 0.5rem;">
+          <button type="button" class="btn-modal-pastel btn-modal-secondary" (click)="descargarDescripcionMd()">
+            <span [data-feather]="'download'" [size]="15"></span>
+            <span class="ml-50">Descargar .md</span>
+          </button>
+          <button type="button" class="btn-modal-pastel btn-modal-success" (click)="generarPdfDescripcion()">
+            <span [data-feather]="'file-text'" [size]="15"></span>
+            <span class="ml-50">Generar PDF</span>
+          </button>
+          <button type="button" class="btn-modal-pastel btn-modal-secondary" (click)="modal.close('Accept click')">
+            <span [data-feather]="'x'" [size]="15"></span>
+            <span class="ml-50">Cerrar</span>
+          </button>
+        </div>
       </div>
     </ng-template>
 

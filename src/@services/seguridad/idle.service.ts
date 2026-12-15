@@ -72,16 +72,18 @@ export class IdleService {
 
     private startWatching() {
         const events = [
-            'mousemove', 'click', 'scroll', 'keypress', 'touchstart'
+            'mousemove', 'mousedown', 'click', 'scroll', 'keydown', 'touchstart'
         ]
 
-        const eventStreams = events.map(ev => fromEvent(document, ev))
-        const allEvents = merge(...eventStreams)
+        this.ngZone.runOutsideAngular(() => {
+            const eventStreams = events.map(ev => fromEvent(document, ev, { passive: true }))
+            const allEvents = merge(...eventStreams)
 
-        this.eventSubscription = allEvents.pipe(
-            throttleTime(500)
-        ).subscribe(() => {
-            this.resetTimer()
+            this.eventSubscription = allEvents.pipe(
+                throttleTime(500)
+            ).subscribe(() => {
+                this.resetTimer()
+            })
         })
     }
 
@@ -110,7 +112,7 @@ export class IdleService {
 
     private startTimer() {
         this.ngZone.runOutsideAngular(() => {
-            this.idleTimer = timer(0, this.checkInterval).subscribe(() => {
+            this.idleTimer = timer(1000, this.checkInterval).subscribe(() => {
                 this.checkIdle()
             })
         })
@@ -119,8 +121,12 @@ export class IdleService {
     private checkIdle() {
         if (this.isModalOpen) return
 
-        if (this.router.url.includes('/login') || !sessionStorage.getItem('token')) {
-            this.stop()
+        const hasToken = !!sessionStorage.getItem('token');
+        const currentUrl = this.router.url || '';
+        if (!hasToken || currentUrl.includes('/login')) {
+            if (!hasToken) {
+                this.stop()
+            }
             return
         }
 

@@ -18,7 +18,7 @@ import { NgbModule, NgbModal, NgbModalRef } from "@ng-bootstrap/ng-bootstrap";
 import { CoreDirectivesModule } from "@core/directives/directives";
 import { BreakpointObserver } from "@angular/cdk/layout";
 import * as _ from "lodash";
-import { Subject } from "rxjs";
+import { Subject, timer } from "rxjs";
 import { takeUntil } from "rxjs/operators";
 import { TranslateService } from "@ngx-translate/core";
 import { CoreSidebarService } from "@core/components/core-sidebar/core-sidebar.service";
@@ -37,6 +37,8 @@ import { UtilService } from "@services/util/util.service";
 import { SandraGuideService } from "@services/util/sandra-guide.service";
 import { Sha256Service } from "@services/util/sha256";
 import { IdleService, IIdleState } from '@services/seguridad/idle.service';
+import { DominioService } from '@services/seguridad/dominio.service';
+import { AppWizardModalComponent } from 'app/shared/components/app-wizard-modal/app-wizard-modal.component';
 import { WsSandraService } from "@services/seguridad/ws-sandra.service";
 
 
@@ -153,6 +155,11 @@ export class NavbarComponent implements OnInit, OnDestroy {
   public vigenciaDias: number | null = null;
   public vigenciaTooltip: string = '';
   public vigenciaStatusClass: string = 'vigencia-normal';
+  public tokenExpired: boolean = false;
+  public tokenExpiringSoon: boolean = false;
+  public tokenCountdownLabel: string = '';
+  public userStatusClass: 'user-status-ok' | 'user-status-warn' | 'user-status-expired' = 'user-status-ok';
+  public userAlertLabel: string = '';
 
   // Estado y cuenta regresiva de inactividad de sesión (Navbar Glassmorphic)
   public idleState: IIdleState = null;
@@ -213,6 +220,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
     private sha256: Sha256Service,
     private router: Router,
     private idleService: IdleService,
+    private dominioService: DominioService,
     private ws: WsSandraService,
     private cdr: ChangeDetectorRef,
     public sandraGuide: SandraGuideService
@@ -231,6 +239,22 @@ export class NavbarComponent implements OnInit, OnDestroy {
 
     // Set the private defaults
     this._unsubscribeAll = new Subject();
+  }
+
+  get isRootUser(): boolean {
+    return (
+      this.dominioService.isRoot() ||
+      String(this.usuario || '').trim().toLowerCase() === 'root'
+    );
+  }
+
+  public abrirWizardAplicacion(): void {
+    this.modalService.open(AppWizardModalComponent, {
+      centered: true,
+      size: 'lg',
+      backdrop: 'static',
+      keyboard: true,
+    });
   }
 
   public abrirGuiaGlobal(event?: Event): void {
@@ -256,7 +280,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this._unsubscribeAll))
       .subscribe((state) => {
         this.idleState = state;
-        this.cdr.detectChanges();
+        this.cdr.markForCheck();
       });
 
     this.bDirectorioActivo =
@@ -360,8 +384,16 @@ export class NavbarComponent implements OnInit, OnDestroy {
         // console.log(this.token.Usuario)
         this.ws.Run(this.token.usuario);
 
-        // Inicializar indicador de vigencia de firma digital
+        // Inicializar indicador de vigencia de firma digital y token
         this.initVigencia(this.token);
+        timer(5000, 5000)
+          .pipe(takeUntil(this._unsubscribeAll))
+          .subscribe(() => {
+            if (this.token) {
+              this.initVigencia(this.token);
+              this.cdr.markForCheck();
+            }
+          });
 
 
 
@@ -1186,10 +1218,44 @@ export class NavbarComponent implements OnInit, OnDestroy {
       const usuario = tokenDecoded?.Usuario || tokenDecoded;
       const firma = usuario?.FirmaDigital || usuario?.firmadigital;
 
+      // 1. Evaluar expiración del JWT (claim exp)
+      const nowMs = Date.now();
+      this.tokenExpired = false;
+      this.tokenExpiringSoon = false;
+      this.tokenCountdownLabel = '';
+
+      if (typeof tokenDecoded?.exp === 'number') {
+        const expMs = tokenDecoded.exp * 1000;
+        const diffMs = expMs - nowMs;
+        if (diffMs <= 0) {
+          this.tokenExpired = true;
+          this.tokenCountdownLabel = 'Expiró';
+        } else {
+          const totalSec = Math.floor(diffMs / 1000);
+          const hrs = Math.floor(totalSec / 3600);
+          const mins = Math.floor((totalSec % 3600) / 60);
+          const secs = totalSec % 60;
+          const pad = (n: number) => String(n).padStart(2, '0');
+          this.tokenCountdownLabel = hrs > 0 ? `${pad(hrs)}h ${pad(mins)}m` : `${pad(mins)}m ${pad(secs)}s`;
+          if (diffMs <= 10 * 60 * 1000) {
+            this.tokenExpiringSoon = true;
+          }
+        }
+      }
+
+      // 2. Evaluar vencimiento de cuenta (Usuario.expirar) y FirmaDigital
       let diasRestantes: number | null = null;
       let fechaFin: Date | null = null;
 
-      if (firma) {
+      if (usuario?.expirar && String(usuario.expirar).trim() !== '') {
+        const expCuenta = new Date(String(usuario.expirar).trim());
+        if (!isNaN(expCuenta.getTime())) {
+          fechaFin = expCuenta;
+          diasRestantes = Math.ceil((expCuenta.getTime() - nowMs) / (1000 * 60 * 60 * 24));
+        }
+      }
+
+      if (diasRestantes === null && firma) {
         const rawTiempo = firma.tiempo?.$date || firma.tiempo;
         const diasVigencia = Number(firma.vigencia || 180);
 
@@ -1197,7 +1263,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
           const fechaInicio = new Date(rawTiempo);
           if (!isNaN(fechaInicio.getTime())) {
             fechaFin = new Date(fechaInicio.getTime() + diasVigencia * 24 * 60 * 60 * 1000);
-            const diffMs = fechaFin.getTime() - Date.now();
+            const diffMs = fechaFin.getTime() - nowMs;
             diasRestantes = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
           }
         }
@@ -1207,33 +1273,47 @@ export class NavbarComponent implements OnInit, OnDestroy {
         }
       }
 
-      // Fallback si viene en standard JWT claim exp
       if (diasRestantes === null && tokenDecoded?.exp) {
         const expDate = new Date(tokenDecoded.exp * 1000);
-        const diffMs = expDate.getTime() - Date.now();
-        diasRestantes = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+        diasRestantes = Math.ceil((expDate.getTime() - nowMs) / (1000 * 60 * 60 * 24));
         fechaFin = expDate;
       }
 
-      // Si no hay datos específicos de firma, valor por defecto prudencial
       if (diasRestantes === null) {
         diasRestantes = 180;
       }
 
       this.vigenciaDias = Math.max(0, diasRestantes);
 
-      if (this.vigenciaDias <= 0) {
+      // 3. Evaluar alertas, fondo del usuario y etiquetas
+      if (this.tokenExpired) {
         this.vigenciaStatusClass = 'vigencia-danger';
-        this.vigenciaTooltip = 'Certificado digital vencido o por renovar hoy';
+        this.userStatusClass = 'user-status-expired';
+        this.userAlertLabel = 'Token Expiró';
+        this.vigenciaTooltip = 'El token de sesión expiró. Vuelve a iniciar sesión para renovar.';
+      } else if (this.vigenciaDias <= 0) {
+        this.vigenciaStatusClass = 'vigencia-danger';
+        this.userStatusClass = 'user-status-expired';
+        this.userAlertLabel = 'Cuenta Vencida';
+        this.vigenciaTooltip = 'Certificado o cuenta vencida';
+      } else if (this.tokenExpiringSoon) {
+        this.vigenciaStatusClass = 'vigencia-warning';
+        this.userStatusClass = 'user-status-warn';
+        this.userAlertLabel = `Expira ${this.tokenCountdownLabel}`;
+        this.vigenciaTooltip = `Token próximo a expirar (${this.tokenCountdownLabel})`;
       } else if (this.vigenciaDias <= 15) {
         this.vigenciaStatusClass = 'vigencia-warning';
+        this.userStatusClass = 'user-status-warn';
+        this.userAlertLabel = `Vence en ${this.vigenciaDias}d`;
         this.vigenciaTooltip = `Vigencia próxima a expirar (${this.vigenciaDias} días restantes)`;
       } else {
         this.vigenciaStatusClass = 'vigencia-normal';
-        this.vigenciaTooltip = `Vigencia de Firma Digital activa (${this.vigenciaDias} días restantes)`;
+        this.userStatusClass = 'user-status-ok';
+        this.userAlertLabel = '';
+        this.vigenciaTooltip = `Sesión y vigencia activas (${this.vigenciaDias} días restantes)`;
       }
 
-      if (fechaFin && !isNaN(fechaFin.getTime())) {
+      if (!this.tokenExpired && fechaFin && !isNaN(fechaFin.getTime())) {
         const dd = String(fechaFin.getDate()).padStart(2, '0');
         const mm = String(fechaFin.getMonth() + 1).padStart(2, '0');
         const yy = fechaFin.getFullYear();
