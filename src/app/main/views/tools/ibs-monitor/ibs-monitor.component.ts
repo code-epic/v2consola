@@ -17,6 +17,9 @@ import { NgbModal, NgbModule } from '@ng-bootstrap/ng-bootstrap';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { CodemirrorModule } from '@ctrl/ngx-codemirror';
 import 'app/shared/codemirror-setup';
+import { BaseChartDirective } from 'ng2-charts';
+import { ChartConfiguration, ChartData } from 'chart.js';
+import { SandraSkeletonComponent } from 'app/shared/components/sandra-skeleton/sandra-skeleton.component';
 import { Subject, Subscription, forkJoin, of } from 'rxjs';
 import { catchError, takeUntil } from 'rxjs/operators';
 import Swal from 'sweetalert2';
@@ -180,6 +183,8 @@ const STORAGE_KEY_ACTIVE = 'sandra_ibs_active_profile_v2';
     NgbModule,
     NgSelectModule,
     CodemirrorModule,
+    BaseChartDirective,
+    SandraSkeletonComponent,
     CoreDirectivesModule,
     ContentHeaderComponent,
   ],
@@ -189,6 +194,7 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
   @ViewChild('modalTargetTemplate') modalTargetTemplate?: TemplateRef<any>;
   @ViewChild('modalNewFileTemplate') modalNewFileTemplate?: TemplateRef<any>;
   @ViewChild('modalInspectTemplate') modalInspectTemplate?: TemplateRef<any>;
+  @ViewChild('modalHistoryPurgeTemplate') modalHistoryPurgeTemplate?: TemplateRef<any>;
 
   private _unsubscribeAll = new Subject<void>();
   private _pollTimer: any = null;
@@ -209,8 +215,75 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
     },
   };
 
-  // Navegación principal de 3 módulos
-  public activeTab: 'noc' | 'rules' | 'studio' = 'noc';
+  // Navegación principal de 4 módulos
+  public activeTab: 'noc' | 'rules' | 'history' | 'studio' = 'noc';
+
+  // Historial SQLite WAL (/v1/api/ibs/history/*)
+  public historyMode: 'pulses' | 'transitions' | 'hourly' = 'pulses';
+  public historyTarget: string = '';
+  public historyHours: number = 24;
+  public historyDays: number = 7;
+  public historyLimit: number = 100;
+  public historyItems: any[] = [];
+  public historyTotal: number = 0;
+  public historyLoading: boolean = false;
+  public historyMaintenanceBusy: boolean = false;
+  public historyError: string = '';
+  public historyDisabledHint: boolean = false;
+  public historyPurgeForm = {
+    raw_days: 7,
+    transitions_days: 30,
+    hourly_days: 90,
+  };
+  public historyStats = {
+    total: 0,
+    availabilityPct: 100,
+    avgL4Ms: 0,
+    avgL7Ms: 0,
+    maxL7Ms: 0,
+    criticalCount: 0,
+    greenCount: 0,
+    yellowCount: 0,
+    orangeCount: 0,
+    redCount: 0,
+  };
+
+  public historyTrendChartData: ChartData<'line'> = {
+    labels: [],
+    datasets: [],
+  };
+  public historyTrendChartOptions: ChartConfiguration<'line'>['options'] = {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 11 } } },
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { maxTicksLimit: 8, font: { size: 10 } } },
+      y: { beginAtZero: true, grid: { color: 'rgba(148,163,184,0.16)' }, ticks: { font: { size: 10 } } },
+    },
+  };
+
+  public historyDistChartData: ChartData<'doughnut'> = {
+    labels: ['GREEN', 'YELLOW', 'ORANGE', 'RED'],
+    datasets: [
+      {
+        data: [0, 0, 0, 0],
+        backgroundColor: ['#4d7a64', '#967a5c', '#d97706', '#8c4f58'],
+        borderWidth: 2,
+        borderColor: '#ffffff',
+      },
+    ],
+  };
+  public historyDistChartOptions: ChartConfiguration<'doughnut'>['options'] = {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: '68%',
+    plugins: {
+      legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 9, font: { size: 11 } } },
+    },
+  };
 
   // Sistema de Ayuda Inmersiva (Glosario / Guía NOC interactiva)
   public activeHelpTopic: string | null = null;
@@ -4101,5 +4174,368 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
       Array.isArray(svc?.tags) ? svc.tags.join(' ') : '',
     ].join(' ');
     return this.resolveBankingIconByText(combined);
+  }
+
+  // =========================================================================
+  // HISTORIAL SQLITE WAL (/v1/api/ibs/history/*)
+  // =========================================================================
+  public setHistoryMode(mode: 'pulses' | 'transitions' | 'hourly'): void {
+    this.historyMode = mode;
+    this.cargarHistorialIBS();
+  }
+
+  public cargarHistorialIBS(): void {
+    this.historyLoading = true;
+    this.historyError = '';
+    this.historyDisabledHint = false;
+    const target = (this.historyTarget || '').trim() || undefined;
+
+    let req$;
+    if (this.historyMode === 'pulses') {
+      req$ = this.apiService.IBSHistoryPulses({
+        target,
+        hours: Number(this.historyHours) || 24,
+        limit: Number(this.historyLimit) || 100,
+      });
+    } else if (this.historyMode === 'transitions') {
+      req$ = this.apiService.IBSHistoryTransitions({
+        target,
+        days: Number(this.historyDays) || 7,
+        limit: Number(this.historyLimit) || 100,
+      });
+    } else {
+      req$ = this.apiService.IBSHistoryHourly({
+        target,
+        days: Number(this.historyDays) || 7,
+      });
+    }
+
+    req$.subscribe({
+      next: (res: any) => {
+        this.historyLoading = false;
+        this.historyItems = Array.isArray(res?.items) ? res.items : [];
+        this.historyTotal = Number(res?.total ?? this.historyItems.length);
+        this.buildHistoryAnalytics();
+        this.cdr.markForCheck();
+      },
+      error: (err: any) => {
+        this.historyLoading = false;
+        this.historyItems = [];
+        this.historyTotal = 0;
+        this.buildHistoryAnalytics();
+        const msg = err?.error?.error || err?.message || 'Error consultando historial SQLite de IBS.';
+        if (err?.status === 503 || String(msg).includes('ibs_persistence_enabled')) {
+          this.historyDisabledHint = true;
+        }
+        this.historyError = msg;
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  private buildHistoryAnalytics(): void {
+    const items = this.historyItems || [];
+    let green = 0;
+    let yellow = 0;
+    let orange = 0;
+    let red = 0;
+    let sumL4 = 0;
+    let cntL4 = 0;
+    let sumL7 = 0;
+    let cntL7 = 0;
+    let maxL7 = 0;
+    let sumPct = 0;
+    let cntPct = 0;
+
+    for (const it of items) {
+      const st = String(it?.state || it?.raw_state || it?.to_state || it?.new_state || '').toUpperCase();
+      if (st === 'GREEN') green++;
+      else if (st === 'YELLOW') yellow++;
+      else if (st === 'ORANGE') orange++;
+      else if (st === 'RED') red++;
+
+      const l4 = Number(it?.l4_latency_ms ?? it?.l4_ms ?? it?.avg_l4_ms);
+      if (Number.isFinite(l4) && l4 >= 0) {
+        sumL4 += l4;
+        cntL4++;
+      }
+      const l7 = Number(it?.l7_latency_ms ?? it?.l7_ms ?? it?.avg_l7_ms);
+      if (Number.isFinite(l7) && l7 >= 0) {
+        sumL7 += l7;
+        cntL7++;
+        if (l7 > maxL7) maxL7 = l7;
+      }
+      const m7 = Number(it?.max_l7_ms);
+      if (Number.isFinite(m7) && m7 > maxL7) maxL7 = m7;
+
+      const pct = Number(it?.uptime_pct ?? it?.availability_pct);
+      if (Number.isFinite(pct)) {
+        sumPct += pct;
+        cntPct++;
+      }
+    }
+
+    const total = items.length;
+    const okTotal = green + yellow;
+    const stateTotal = green + yellow + orange + red;
+    const availabilityPct =
+      cntPct > 0
+        ? Math.round((sumPct / cntPct) * 100) / 100
+        : stateTotal > 0
+          ? Math.round((okTotal / stateTotal) * 10000) / 100
+          : 100;
+
+    this.historyStats = {
+      total: this.historyTotal || total,
+      availabilityPct,
+      avgL4Ms: cntL4 > 0 ? Math.round((sumL4 / cntL4) * 10) / 10 : 0,
+      avgL7Ms: cntL7 > 0 ? Math.round((sumL7 / cntL7) * 10) / 10 : 0,
+      maxL7Ms: Math.round(maxL7 * 10) / 10,
+      criticalCount: orange + red,
+      greenCount: green,
+      yellowCount: yellow,
+      orangeCount: orange,
+      redCount: red,
+    };
+
+    const sample = [...items].slice(0, 40).reverse();
+    const labels = sample.map((it) => {
+      const raw = it?.hour_bucket || it?.hour || it?.bucket || it?.timestamp || it?.created_at || it?.ts;
+      if (!raw) return '—';
+      const d = new Date(raw);
+      return Number.isNaN(d.getTime())
+        ? String(raw).slice(0, 16)
+        : d.toLocaleTimeString('es-419', { hour: '2-digit', minute: '2-digit' });
+    });
+
+    if (this.historyMode === 'hourly') {
+      this.historyTrendChartData = {
+        labels,
+        datasets: [
+          {
+            label: 'Disponibilidad SLA (%)',
+            data: sample.map((it) => Number(it?.uptime_pct ?? it?.availability_pct ?? 0)),
+            borderColor: '#4d7a64',
+            backgroundColor: 'rgba(77, 122, 100, 0.14)',
+            fill: true,
+            tension: 0.35,
+            pointRadius: 3,
+          },
+          {
+            label: 'L7 Promedio (ms)',
+            data: sample.map((it) => Number(it?.avg_l7_ms ?? 0)),
+            borderColor: '#6e5fa8',
+            backgroundColor: 'rgba(110, 95, 168, 0.10)',
+            fill: true,
+            tension: 0.35,
+            pointRadius: 3,
+          },
+        ],
+      };
+    } else {
+      this.historyTrendChartData = {
+        labels,
+        datasets: [
+          {
+            label: 'Latencia L4 (ms)',
+            data: sample.map((it) => Number(it?.l4_latency_ms ?? it?.l4_ms ?? 0)),
+            borderColor: '#58728c',
+            backgroundColor: 'rgba(88, 114, 140, 0.12)',
+            fill: true,
+            tension: 0.35,
+            pointRadius: 2.5,
+          },
+          {
+            label: 'Latencia L7 (ms)',
+            data: sample.map((it) => Number(it?.l7_latency_ms ?? it?.l7_ms ?? 0)),
+            borderColor: '#6e5fa8',
+            backgroundColor: 'rgba(110, 95, 168, 0.16)',
+            fill: true,
+            tension: 0.35,
+            pointRadius: 2.5,
+          },
+        ],
+      };
+    }
+
+    this.historyDistChartData = {
+      labels: ['GREEN', 'YELLOW', 'ORANGE', 'RED'],
+      datasets: [
+        {
+          data: [green, yellow, orange, red],
+          backgroundColor: ['#4d7a64', '#967a5c', '#d97706', '#8c4f58'],
+          borderWidth: 2,
+          borderColor: '#ffffff',
+        },
+      ],
+    };
+  }
+
+  public abrirModalPurgaHistorial(): void {
+    if (!this.modalHistoryPurgeTemplate) return;
+    this.modalService.open(this.modalHistoryPurgeTemplate, this.getModalBaseOptions('md'));
+  }
+
+  public aplicarPresetPurga(raw: number, trans: number, hourly: number): void {
+    this.historyPurgeForm = { raw_days: raw, transitions_days: trans, hourly_days: hourly };
+  }
+
+  public confirmarPurgaHistorial(modalRef: any): void {
+    if (this.historyMaintenanceBusy) return;
+    this.historyMaintenanceBusy = true;
+    this.apiService.IBSHistoryPurge({ ...this.historyPurgeForm }).subscribe({
+      next: (res: any) => {
+        this.historyMaintenanceBusy = false;
+        const p = res?.deleted_pulses ?? res?.DeletedPulses ?? 0;
+        const t = res?.deleted_transitions ?? res?.DeletedTransitions ?? 0;
+        const h = res?.deleted_hourly ?? res?.DeletedHourly ?? 0;
+        modalRef?.close();
+        this.utilservice.AlertMini('top-end', 'success', `Purga completada: pulsos=${p}, transiciones=${t}, horarios=${h}`, 4500);
+        this.cargarHistorialIBS();
+      },
+      error: (err: any) => {
+        this.historyMaintenanceBusy = false;
+        const msg = err?.error?.error || 'Error ejecutando purga SQLite (requiere rol Administrador).';
+        this.utilservice.AlertMini('top-end', 'error', msg, 4500);
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  public exportarHistorialCSV(): void {
+    if (!this.historyItems.length) {
+      this.utilservice.AlertMini('top-end', 'info', 'No hay registros históricos para exportar.', 2500);
+      return;
+    }
+    const headers = Object.keys(this.historyItems[0]);
+    const rows = this.historyItems.map((row) =>
+      headers.map((h) => `"${String(row?.[h] ?? '').replace(/"/g, '""')}"`).join(',')
+    );
+    const csv = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `IBS_Historial_${this.historyMode}_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  public async exportarHistorialPDF(): Promise<void> {
+    if (!this.historyItems.length) {
+      this.utilservice.AlertMini('top-end', 'info', 'No hay registros históricos para generar el reporte.', 2500);
+      return;
+    }
+    const [{ jsPDF }, { default: autoTable }, QRCode] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable'),
+      import('qrcode'),
+    ]);
+
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pageW = doc.internal.pageSize.getWidth();
+    const margin = 15;
+    const now = new Date();
+    const docId = `DOC-IBS-${now.toISOString().slice(0, 10).replace(/-/g, '')}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+
+    // Banda corporativa
+    doc.setFillColor(110, 95, 168);
+    doc.rect(0, 0, pageW, 24, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.text('SANDRA CORE L7 • REPORTE ESTADÍSTICO IBS', margin, 11);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.text(`Historial SQLite WAL (${this.historyMode.toUpperCase()})  •  ${docId}`, margin, 18);
+
+    // QR de integridad
+    try {
+      const qrUrl = await QRCode.toDataURL(
+        JSON.stringify({ doc: docId, mode: this.historyMode, target: this.historyTarget || 'ALL', stats: this.historyStats }),
+        { width: 160, margin: 1 }
+      );
+      doc.addImage(qrUrl, 'PNG', pageW - margin - 20, 2, 20, 20);
+    } catch {}
+
+    // Resumen KPIs
+    doc.setTextColor(44, 46, 62);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.text(`Total: ${this.historyStats.total}   |   SLA: ${this.historyStats.availabilityPct}%   |   L4 Prom: ${this.historyStats.avgL4Ms} ms   |   L7 Prom/Máx: ${this.historyStats.avgL7Ms} / ${this.historyStats.maxL7Ms} ms`, margin, 33);
+
+    const head =
+      this.historyMode === 'pulses'
+        ? [['Fecha', 'Canal', 'Estado', 'L4 (ms)', 'L7 (ms)', 'Detalle']]
+        : this.historyMode === 'transitions'
+          ? [['Fecha', 'Canal', 'Anterior', 'Nuevo', 'Motivo']]
+          : [['Hora', 'Canal', 'Muestras', 'SLA %', 'L4 Prom', 'L7 Prom/Máx']];
+
+    const body = this.historyItems.slice(0, 150).map((it) => {
+      if (this.historyMode === 'pulses') {
+        return [
+          String(it.timestamp || it.created_at || it.ts || '—').slice(0, 19),
+          it.target || it.service || '—',
+          it.state || it.raw_state || '—',
+          it.l4_latency_ms ?? it.l4_ms ?? '—',
+          it.l7_latency_ms ?? it.l7_ms ?? '—',
+          it.classification || it.error || 'OK',
+        ];
+      }
+      if (this.historyMode === 'transitions') {
+        return [
+          String(it.timestamp || it.created_at || it.ts || '—').slice(0, 19),
+          it.target || it.service || '—',
+          it.from_state || it.prev_state || '—',
+          it.to_state || it.new_state || it.state || '—',
+          it.reason || it.classification || it.error || '—',
+        ];
+      }
+      return [
+        it.hour_bucket || it.hour || it.bucket || '—',
+        it.target || it.service || '—',
+        it.samples ?? it.total_pulses ?? 0,
+        `${it.uptime_pct ?? it.availability_pct ?? '—'}%`,
+        it.avg_l4_ms ?? '—',
+        `${it.avg_l7_ms ?? '—'} / ${it.max_l7_ms ?? '—'}`,
+      ];
+    });
+
+    autoTable(doc, {
+      startY: 38,
+      margin: { left: margin, right: margin },
+      head,
+      body,
+      theme: 'grid',
+      headStyles: { fillColor: [110, 95, 168], textColor: 255, fontSize: 8 },
+      styles: { fontSize: 7.5, cellPadding: 2 },
+    });
+
+    doc.save(`Reporte_IBS_Historial_${this.historyMode}_${now.toISOString().slice(0, 10)}.pdf`);
+  }
+
+  public async ejecutarBackupHistorialIBS(): Promise<void> {
+    if (this.historyMaintenanceBusy) return;
+    this.historyMaintenanceBusy = true;
+    this.apiService.IBSHistoryBackup().subscribe({
+      next: (res: any) => {
+        this.historyMaintenanceBusy = false;
+        const path = res?.path || res?.Path || 'backup/ibs';
+        const bytes = Number(res?.size_bytes ?? res?.SizeBytes ?? 0);
+        const kb = bytes > 0 ? `${(bytes / 1024).toFixed(1)} KB` : '';
+        this.utilservice.AlertMini('top-end', 'success', `Respaldo SQLite generado: ${path} ${kb}`, 4000);
+        this.cdr.markForCheck();
+      },
+      error: (err: any) => {
+        this.historyMaintenanceBusy = false;
+        const msg = err?.error?.error || 'No se pudo generar el respaldo SQLite (requiere rol Administrador).';
+        this.utilservice.AlertMini('top-end', 'error', msg, 4500);
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  public async ejecutarPurgaHistorialIBS(): Promise<void> {
+    this.abrirModalPurgaHistorial();
   }
 }

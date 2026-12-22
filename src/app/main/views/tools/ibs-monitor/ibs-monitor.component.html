@@ -58,6 +58,10 @@
             <span [data-feather]="'sliders'" [size]="13"></span>
             <span>Reglas ({{ ruleFiles.length }})</span>
           </button>
+          <button type="button" [class.active]="activeTab === 'history'" (click)="activeTab = 'history'; cargarHistorialIBS()" ngbTooltip="Historial SQLite WAL: pulsos, incidentes, SLA y respaldo" container="body">
+            <span [data-feather]="'database'" [size]="13"></span>
+            <span>Historial</span>
+          </button>
           <button type="button" [class.active]="activeTab === 'studio'" (click)="activeTab = 'studio'" ngbTooltip="Temas visuales, sonidos WAV y perfiles" container="body">
             <span [data-feather]="'volume-2'" [size]="13"></span>
             <span>Temas</span>
@@ -1367,7 +1371,243 @@
       }
 
       <!-- =================================================================== -->
-      <!-- VISTA 3: TEMAS, 4 TONOS WAV Y PERFILES COMPARTIDOS / HEREDADOS      -->
+      <!-- VISTA 3: HISTORIAL SQLITE WAL (ESTADÍSTICAS, GRÁFICAS Y REPORTES)   -->
+      <!-- =================================================================== -->
+      @if (activeTab === 'history') {
+        <div class="ibs-history-shell sandra-tab-crossfade">
+          <!-- Barra de Filtros y Acciones -->
+          <div class="ibs-history-toolbar sandra-shared-card">
+            <div class="history-mode-pills">
+              <button type="button" class="h-pill" [class.active]="historyMode === 'pulses'" (click)="setHistoryMode('pulses')">
+                <span [data-feather]="'activity'" [size]="13"></span>
+                <span>Pulsos Crudos</span>
+              </button>
+              <button type="button" class="h-pill" [class.active]="historyMode === 'transitions'" (click)="setHistoryMode('transitions')">
+                <span [data-feather]="'git-commit'" [size]="13"></span>
+                <span>Transiciones</span>
+              </button>
+              <button type="button" class="h-pill" [class.active]="historyMode === 'hourly'" (click)="setHistoryMode('hourly')">
+                <span [data-feather]="'bar-chart-2'" [size]="13"></span>
+                <span>SLA Horario</span>
+              </button>
+            </div>
+
+            <div class="history-controls-group">
+              <select class="form-control form-control-sm h-select-target" [(ngModel)]="historyTarget" (ngModelChange)="cargarHistorialIBS()">
+                <option value="">Todos los canales</option>
+                @for (t of targetSnapshots; track t.name) {
+                  <option [value]="t.name">{{ t.name }} ({{ t.host }})</option>
+                }
+              </select>
+
+              @if (historyMode === 'pulses') {
+                <select class="form-control form-control-sm h-select-range" [(ngModel)]="historyHours" (ngModelChange)="cargarHistorialIBS()">
+                  <option [ngValue]="1">Última 1h</option>
+                  <option [ngValue]="6">Últimas 6h</option>
+                  <option [ngValue]="24">Últimas 24h</option>
+                  <option [ngValue]="72">Últimas 72h</option>
+                </select>
+              } @else {
+                <select class="form-control form-control-sm h-select-range" [(ngModel)]="historyDays" (ngModelChange)="cargarHistorialIBS()">
+                  <option [ngValue]="1">Último día</option>
+                  <option [ngValue]="7">Últimos 7 días</option>
+                  <option [ngValue]="30">Últimos 30 días</option>
+                </select>
+              }
+
+              <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" [disabled]="historyLoading" (click)="cargarHistorialIBS()">
+                <span [data-feather]="'refresh-cw'" [size]="13" [class.fa-spin]="historyLoading"></span>
+                <span>Consultar</span>
+              </button>
+
+              <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" [disabled]="historyItems.length === 0" (click)="exportarHistorialCSV()" title="Exportar CSV">
+                <span [data-feather]="'file-text'" [size]="13"></span>
+                <span>CSV</span>
+              </button>
+
+              <button type="button" class="btn-ibs btn-ibs-primary btn-ibs-sm" [disabled]="historyItems.length === 0" (click)="exportarHistorialPDF()" title="Exportar Reporte Estadístico PDF + QR">
+                <span [data-feather]="'printer'" [size]="13"></span>
+                <span>PDF</span>
+              </button>
+
+              <button type="button" class="btn-ibs btn-ibs-mint btn-ibs-sm" [disabled]="historyMaintenanceBusy" (click)="ejecutarBackupHistorialIBS()" title="Respaldo en caliente VACUUM INTO">
+                <span [data-feather]="'hard-drive'" [size]="13"></span>
+                <span>Backup WAL</span>
+              </button>
+
+              <button type="button" class="btn-ibs btn-ibs-rose btn-ibs-sm" [disabled]="historyMaintenanceBusy" (click)="abrirModalPurgaHistorial()" title="Purgar vencidos y wal_checkpoint">
+                <span [data-feather]="'trash-2'" [size]="13"></span>
+                <span>Purgar</span>
+              </button>
+            </div>
+          </div>
+
+          @if (historyDisabledHint) {
+            <div class="ibs-history-alert is-warn" role="alert">
+              <span [data-feather]="'alert-triangle'" [size]="16"></span>
+              <div>
+                <strong>Persistencia SQLite WAL desactivada:</strong> {{ historyError }}
+              </div>
+            </div>
+          } @else if (historyError) {
+            <div class="ibs-history-alert is-error" role="alert">
+              <span [data-feather]="'alert-circle'" [size]="16"></span>
+              <div>{{ historyError }}</div>
+            </div>
+          }
+
+          @if (historyLoading) {
+            <app-sandra-skeleton variant="stats-table" [rows]="6" label="Consultando historial SQLite WAL..."></app-sandra-skeleton>
+          } @else {
+            <!-- KPIs Estadísticos -->
+            <div class="ibs-history-kpi-grid">
+              <div class="h-kpi-card sandra-shared-card">
+                <div class="h-kpi-icon tone-primary"><span [data-feather]="'database'" [size]="16"></span></div>
+                <div class="h-kpi-meta">
+                  <span class="h-kpi-label">REGISTROS CONSULTADOS</span>
+                  <strong class="h-kpi-val sandra-tabular">{{ historyStats.total }}</strong>
+                </div>
+              </div>
+              <div class="h-kpi-card sandra-shared-card">
+                <div class="h-kpi-icon tone-success"><span [data-feather]="'shield'" [size]="16"></span></div>
+                <div class="h-kpi-meta">
+                  <span class="h-kpi-label">DISPONIBILIDAD SLA</span>
+                  <strong class="h-kpi-val sandra-tabular">{{ historyStats.availabilityPct }}%</strong>
+                </div>
+              </div>
+              <div class="h-kpi-card sandra-shared-card">
+                <div class="h-kpi-icon tone-info"><span [data-feather]="'zap'" [size]="16"></span></div>
+                <div class="h-kpi-meta">
+                  <span class="h-kpi-label">LATENCIA L4 / L7 PROM</span>
+                  <strong class="h-kpi-val sandra-tabular">{{ historyStats.avgL4Ms }} / {{ historyStats.avgL7Ms }} ms</strong>
+                </div>
+              </div>
+              <div class="h-kpi-card sandra-shared-card">
+                <div class="h-kpi-icon tone-danger"><span [data-feather]="'alert-triangle'" [size]="16"></span></div>
+                <div class="h-kpi-meta">
+                  <span class="h-kpi-label">EVENTOS CRÍTICOS / MÁX L7</span>
+                  <strong class="h-kpi-val sandra-tabular">{{ historyStats.criticalCount }} · {{ historyStats.maxL7Ms }} ms</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- Gráficas Estadísticas -->
+            @if (historyItems.length > 0) {
+              <div class="ibs-history-charts-grid">
+                <div class="h-chart-card sandra-shared-card">
+                  <div class="h-chart-head">
+                    <h6 class="mb-0 sandra-display">
+                      {{ historyMode === 'hourly' ? 'Tendencia SLA (%) y Latencia L7' : 'Tendencia de Latencia L4 vs L7 (ms)' }}
+                    </h6>
+                    <span class="badge badge-light-primary">Últimos {{ historyItems.length > 40 ? 40 : historyItems.length }} puntos</span>
+                  </div>
+                  <div class="h-chart-canvas">
+                    <canvas baseChart [data]="historyTrendChartData" [options]="historyTrendChartOptions" type="line"></canvas>
+                  </div>
+                </div>
+
+                <div class="h-chart-card sandra-shared-card">
+                  <div class="h-chart-head">
+                    <h6 class="mb-0 sandra-display">Distribución de Estados</h6>
+                    <span class="badge badge-light-secondary">Semáforo L7</span>
+                  </div>
+                  <div class="h-chart-canvas">
+                    <canvas baseChart [data]="historyDistChartData" [options]="historyDistChartOptions" type="doughnut"></canvas>
+                  </div>
+                </div>
+              </div>
+            }
+
+            <!-- Tabla de Registros -->
+            <div class="h-table-card sandra-shared-card">
+              <div class="h-chart-head border-bottom px-150 py-1">
+                <strong class="font-small-3 sandra-display">
+                  @if (historyMode === 'pulses') { Pulsos Históricos (pulses_raw) }
+                  @else if (historyMode === 'transitions') { Transiciones de Estado e Incidentes }
+                  @else { Disponibilidad y Latencia SLA por Hora }
+                </strong>
+                <span class="badge badge-light-primary">{{ historyTotal }} registros</span>
+              </div>
+              <div class="table-responsive" style="max-height: 430px;">
+                <table class="table table-sm table-hover mb-0">
+                  <thead>
+                    @if (historyMode === 'pulses') {
+                      <tr>
+                        <th>Fecha / Hora</th>
+                        <th>Canal</th>
+                        <th>Estado</th>
+                        <th>L4 (ms)</th>
+                        <th>L7 (ms)</th>
+                        <th>Clasificación / Detalle</th>
+                      </tr>
+                    } @else if (historyMode === 'transitions') {
+                      <tr>
+                        <th>Fecha / Hora</th>
+                        <th>Canal</th>
+                        <th>Estado Anterior</th>
+                        <th>Nuevo Estado</th>
+                        <th>Clasificación / Motivo</th>
+                      </tr>
+                    } @else {
+                      <tr>
+                        <th>Hora Bucket</th>
+                        <th>Canal</th>
+                        <th>Muestras</th>
+                        <th>Disponibilidad</th>
+                        <th>L4 Prom (ms)</th>
+                        <th>L7 Prom / Máx (ms)</th>
+                      </tr>
+                    }
+                  </thead>
+                  <tbody>
+                    @for (item of historyItems; track $index) {
+                      @if (historyMode === 'pulses') {
+                        <tr>
+                          <td><small class="sandra-tabular">{{ (item.timestamp || item.created_at || item.ts) | date:'dd/MM/yyyy HH:mm:ss' }}</small></td>
+                          <td><strong>{{ item.target || item.service || '—' }}</strong></td>
+                          <td>
+                            <span class="badge"
+                              [ngClass]="(item.state || item.raw_state) === 'GREEN' ? 'badge-light-success' : ((item.state || item.raw_state) === 'YELLOW' ? 'badge-light-warning' : 'badge-light-danger')">
+                              {{ item.state || item.raw_state || '—' }}
+                            </span>
+                          </td>
+                          <td class="sandra-tabular">{{ item.l4_latency_ms ?? item.l4_ms ?? '—' }}</td>
+                          <td class="sandra-tabular">{{ item.l7_latency_ms ?? item.l7_ms ?? '—' }}</td>
+                          <td><small class="text-muted">{{ item.classification || item.error || 'OK' }}</small></td>
+                        </tr>
+                      } @else if (historyMode === 'transitions') {
+                        <tr>
+                          <td><small class="sandra-tabular">{{ (item.timestamp || item.created_at || item.ts) | date:'dd/MM/yyyy HH:mm:ss' }}</small></td>
+                          <td><strong>{{ item.target || item.service || '—' }}</strong></td>
+                          <td><span class="badge badge-light-secondary">{{ item.from_state || item.prev_state || '—' }}</span></td>
+                          <td><span class="badge badge-light-primary">{{ item.to_state || item.new_state || item.state || '—' }}</span></td>
+                          <td><small class="text-muted">{{ item.reason || item.classification || item.error || '—' }}</small></td>
+                        </tr>
+                      } @else {
+                        <tr>
+                          <td><small class="sandra-tabular">{{ item.hour_bucket || item.hour || item.bucket || '—' }}</small></td>
+                          <td><strong>{{ item.target || item.service || '—' }}</strong></td>
+                          <td class="sandra-tabular">{{ item.samples ?? item.total_pulses ?? 0 }}</td>
+                          <td><strong class="sandra-tabular">{{ item.uptime_pct ?? item.availability_pct ?? '—' }}%</strong></td>
+                          <td class="sandra-tabular">{{ item.avg_l4_ms ?? '—' }}</td>
+                          <td class="sandra-tabular">{{ item.avg_l7_ms ?? '—' }} / {{ item.max_l7_ms ?? '—' }}</td>
+                        </tr>
+                      }
+                    } @empty {
+                      <tr>
+                        <td colspan="6" class="text-center text-muted py-3">Sin registros históricos para los filtros seleccionados.</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- =================================================================== -->
+      <!-- VISTA 4: TEMAS, 4 TONOS WAV Y PERFILES COMPARTIDOS / HEREDADOS      -->
       <!-- =================================================================== -->
       @if (activeTab === 'studio') {
         <div class="ibs-studio-grid">
@@ -2417,5 +2657,70 @@
         </button>
       }
     </div>
+  </div>
+</ng-template>
+
+<!-- ======================================================================= -->
+<!-- MODAL MODERNO: PURGA DE HISTORIAL SQLITE WAL                            -->
+<!-- ======================================================================= -->
+<ng-template #modalHistoryPurgeTemplate let-modal>
+  <div class="ibs-modal-header">
+    <div class="d-flex align-items-center" style="gap: 0.75rem;">
+      <span class="modal-orb orb-rose"><span [data-feather]="'trash-2'" [size]="18"></span></span>
+      <div>
+        <h5 class="mb-0 sandra-display">Purgar Historial SQLite WAL</h5>
+        <small>Limpieza de retención vencida + <code>wal_checkpoint(TRUNCATE)</code></small>
+      </div>
+    </div>
+    <div class="d-flex align-items-center" style="gap: 0.45rem;">
+      <span class="esc-kbd-hint">ESC</span>
+      <button type="button" class="btn-modal-x" (click)="modal.dismiss()" aria-label="Cerrar">&times;</button>
+    </div>
+  </div>
+
+  <div class="ibs-modal-body ibs-modern-form">
+    <div class="ibs-form-section">
+      <div class="ibs-section-head">
+        <span class="sec-icon"><span [data-feather]="'sliders'" [size]="13"></span></span>
+        <span>Perfiles de Retención Rápidos</span>
+      </div>
+      <div class="d-flex flex-wrap align-items-center mb-1" style="gap: 0.45rem;">
+        <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" (click)="aplicarPresetPurga(3, 15, 30)">Compacto (3 / 15 / 30d)</button>
+        <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" (click)="aplicarPresetPurga(7, 30, 90)">Estándar (7 / 30 / 90d)</button>
+        <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" (click)="aplicarPresetPurga(30, 90, 180)">Histórico (30 / 90 / 180d)</button>
+      </div>
+
+      <div class="ibs-field-grid cols-3 mt-75">
+        <div class="ibs-field">
+          <label class="ibs-field-label">Pulsos Crudos <span class="req">*</span></label>
+          <div class="ibs-unit-input">
+            <input type="number" min="1" class="form-control ibs-input" [(ngModel)]="historyPurgeForm.raw_days" />
+            <span>días</span>
+          </div>
+        </div>
+        <div class="ibs-field">
+          <label class="ibs-field-label">Transiciones <span class="req">*</span></label>
+          <div class="ibs-unit-input">
+            <input type="number" min="1" class="form-control ibs-input" [(ngModel)]="historyPurgeForm.transitions_days" />
+            <span>días</span>
+          </div>
+        </div>
+        <div class="ibs-field">
+          <label class="ibs-field-label">Rollups Horarios <span class="req">*</span></label>
+          <div class="ibs-unit-input">
+            <input type="number" min="1" class="form-control ibs-input" [(ngModel)]="historyPurgeForm.hourly_days" />
+            <span>días</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="ibs-modal-footer">
+    <button type="button" class="btn-ibs btn-ibs-soft" (click)="modal.dismiss()">Cancelar</button>
+    <button type="button" class="btn-ibs btn-ibs-rose" [disabled]="historyMaintenanceBusy" (click)="confirmarPurgaHistorial(modal)">
+      <span [data-feather]="'trash-2'" [size]="14"></span>
+      <span>{{ historyMaintenanceBusy ? 'Purgando...' : 'Ejecutar Purga WAL' }}</span>
+    </button>
   </div>
 </ng-template>

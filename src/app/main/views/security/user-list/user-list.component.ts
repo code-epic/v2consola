@@ -857,227 +857,486 @@ export class UserListComponent implements OnInit, OnDestroy {
   }
 
   async exportarUsuariosPDF(): Promise<void> {
-    const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    const [{ jsPDF }, { default: autoTable }, QRCode] = await Promise.all([
       import('jspdf'),
       import('jspdf-autotable'),
+      import('qrcode'),
     ]);
-    const doc = new jsPDF();
-    const pageWidth = doc.internal.pageSize.width;
-    const pageHeight = doc.internal.pageSize.height;
+
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 16;
+    const contentW = pageWidth - margin * 2;
+
+    // Paleta Corporativa Sandra (Mate)
+    const C_PRIMARY: [number, number, number] = [110, 95, 168];   // #6e5fa8
+    const C_SUCCESS: [number, number, number] = [77, 122, 100];   // #4d7a64
+    const C_INFO: [number, number, number] = [88, 114, 140];      // #58728c
+    const C_WARN: [number, number, number] = [150, 122, 92];      // #967a5c
+    const C_DANGER: [number, number, number] = [140, 79, 88];     // #8c4f58
+    const C_INK: [number, number, number] = [44, 46, 62];         // #2c2e3e
+    const C_MUTED: [number, number, number] = [110, 107, 123];    // #6e6b7b
+    const C_BORDER: [number, number, number] = [226, 232, 240];   // #e2e8f0
+    const C_BG: [number, number, number] = [248, 250, 252];       // #f8fafc
+
+    const now = new Date();
+    const isoDate = now.toISOString();
+    const localDate = new Intl.DateTimeFormat('es-419', {
+      dateStyle: 'long',
+      timeStyle: 'short',
+      hour12: true,
+    }).format(now);
+    const docId = `DOC-USR-${isoDate.slice(0, 10).replace(/-/g, '')}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const operador = this.loginService?.Usuario?.usuario || this.loginService?.Usuario?.nombre || 'Operador Sandra';
+    const filtroApp = this.selectedAppCtrl?.value || 'Todas las aplicaciones';
+    const filtroStatus = this.selectedStatusFilter || 'all';
+    const totalActivos = this.rowData.filter((u) => this.isUserActive(u)).length;
+    const totalBloqueados = this.rowData.filter((u) => Boolean(u.bloqueo)).length;
+    const totalTotp = this.rowData.filter((u) => this.tieneTotpActivo(u)).length;
+    const sessionDom = this.dominioService.getDominio();
+    const dominioLabel = sessionDom
+      ? `${sessionDom.modo} (${sessionDom.sistemas.length} sist.)`
+      : 'Sin restricción de dominio';
+
+    // Metadatos internacionales del documento PDF
+    doc.setProperties({
+      title: `Reporte Auditable de Usuarios - ${docId}`,
+      subject: 'Control de Identidades y Accesos (ISO/IEC 27001 IAM)',
+      author: `Sandra Core L7 (${operador})`,
+      keywords: 'IAM, Usuarios, Auditoria, ISO-27001, Sandra Core L7',
+      creator: 'Sandra Security Architecture L7',
+    });
+
+    // Generar QR maestro de verificación documental
+    const qrPayload = JSON.stringify({
+      doc: docId,
+      std: 'ISO/IEC-27001-IAM',
+      ts: isoDate,
+      op: operador,
+      app: filtroApp,
+      total: this.rowData.length,
+      activos: totalActivos,
+      bloqueados: totalBloqueados,
+    });
+    let mainQrDataUrl = '';
+    try {
+      mainQrDataUrl = await QRCode.toDataURL(qrPayload, {
+        width: 240,
+        margin: 1,
+        color: { dark: '#2c2e3e', light: '#ffffff' },
+      });
+    } catch {
+      mainQrDataUrl = '';
+    }
+
+    const drawHeaderBar = (sectionTitle: string) => {
+      doc.setFillColor(...C_PRIMARY);
+      doc.rect(0, 0, pageWidth, 3, 'F');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9);
+      doc.setTextColor(...C_PRIMARY);
+      doc.text('SANDRA CORE L7  •  CONTROL DE IDENTIDADES Y ACCESOS', margin, 12);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(...C_MUTED);
+      doc.text(`${docId}  |  ${sectionTitle}`, pageWidth - margin, 12, { align: 'right' });
+
+      doc.setDrawColor(...C_BORDER);
+      doc.setLineWidth(0.35);
+      doc.line(margin, 15, pageWidth - margin, 15);
+    };
 
     // ==========================================
-    // PAGINA 1: PORTADA (Estilo Premium)
+    // PAGINA 1: PORTADA EJECUTIVA (NORMA ISO)
     // ==========================================
-    doc.setFontSize(26);
-    doc.setTextColor(100, 181, 246); // Blue 300 (Pastel)
+    doc.setFillColor(...C_PRIMARY);
+    doc.rect(0, 0, pageWidth, 26, 'F');
+    doc.setFillColor(...C_INFO);
+    doc.rect(0, 26, pageWidth, 1.5, 'F');
+
     doc.setFont('helvetica', 'bold');
-    doc.text('REPORTE DE USUARIOS', pageWidth / 2, 80, { align: 'center' });
+    doc.setFontSize(10);
+    doc.setTextColor(255, 255, 255);
+    doc.text('SANDRA SECURITY ARCHITECTURE L7', margin, 12);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.text('GOBERNANZA DE IDENTIDADES, PERFILES Y TRAZABILIDAD (ISO/IEC 27001)', margin, 19);
 
-    // Línea Decorativa Sutil
-    doc.setDrawColor(224, 224, 224); // Grey 300
-    doc.setLineWidth(0.5);
-    doc.line(60, 85, pageWidth - 60, 85);
+    // Badge de clasificación
+    doc.setFillColor(140, 79, 88);
+    doc.roundedRect(pageWidth - margin - 46, 8, 46, 9, 2, 2, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(255, 255, 255);
+    doc.text('USO INTERNO / AUDITABLE', pageWidth - margin - 23, 14, { align: 'center' });
 
-    // Subtítulo
-    doc.setFontSize(18);
-    doc.setTextColor(97, 97, 97); // Grey 700
-    doc.text('LISTADO GENERAL DE USUARIOS', pageWidth / 2, 100, { align: 'center' });
+    // Título principal
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(22);
+    doc.setTextColor(...C_INK);
+    doc.text('REPORTE GENERAL DE USUARIOS', margin, 48);
 
-    // Detalles
-    doc.setFontSize(12);
-    doc.setTextColor(117, 117, 117); // Grey 600
-    doc.text(`Total de Usuarios: ${this.rowData.length}`, pageWidth / 2, 115, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    doc.setTextColor(...C_MUTED);
+    doc.text('Directorio consolidado de cuentas, alcances de dominio y matriz de aplicaciones asignadas.', margin, 56);
 
-    // Pie de página de la portada
-    doc.setFontSize(9);
-    doc.setTextColor(189, 189, 189); // Grey 400
-    doc.text(`Generado el: ${new Date().toLocaleString()}`, pageWidth / 2, pageHeight - 20, { align: 'center' });
+    // Tarjetas KPI Ejecutivas (4 columnas)
+    const kpis: Array<{ label: string; value: number; color: [number, number, number] }> = [
+      { label: 'TOTAL USUARIOS', value: this.rowData.length, color: C_PRIMARY },
+      { label: 'ACTIVOS', value: totalActivos, color: C_SUCCESS },
+      { label: 'BLOQUEADOS', value: totalBloqueados, color: C_DANGER },
+      { label: 'CON 2FA / TOTP', value: totalTotp, color: C_INFO },
+    ];
+    const kpiGap = 4;
+    const kpiW = (contentW - kpiGap * 3) / 4;
+    const kpiY = 66;
+    kpis.forEach((k, idx) => {
+      const kx = margin + idx * (kpiW + kpiGap);
+      doc.setFillColor(...C_BG);
+      doc.setDrawColor(...C_BORDER);
+      doc.setLineWidth(0.3);
+      doc.roundedRect(kx, kpiY, kpiW, 24, 2.5, 2.5, 'FD');
+
+      doc.setFillColor(...k.color);
+      doc.rect(kx, kpiY, kpiW, 1.8, 'F');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.2);
+      doc.setTextColor(...C_MUTED);
+      doc.text(k.label, kx + 4, kpiY + 8);
+
+      doc.setFontSize(16);
+      doc.setTextColor(...k.color);
+      doc.text(String(k.value), kx + 4, kpiY + 18.5);
+    });
+
+    // Bloque de Control Documental (Norma ISO)
+    const metaY = 100;
+    doc.setFillColor(...C_BG);
+    doc.setDrawColor(...C_BORDER);
+    doc.roundedRect(margin, metaY, contentW, 56, 3, 3, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(...C_PRIMARY);
+    doc.text('CONTROL DOCUMENTAL Y TRAZABILIDAD', margin + 6, metaY + 9);
+
+    const metaRows: Array<[string, string]> = [
+      ['Código de Documento:', docId],
+      ['Norma / Clasificación:', 'ISO/IEC 27001 IAM  •  Confidencial — Uso Interno'],
+      ['Fecha de Emisión (es-419):', localDate],
+      ['Fecha UTC (ISO-8601):', isoDate],
+      ['Operador Emisor:', String(operador)],
+      ['Dominio del Token:', dominioLabel],
+      ['Alcance / Filtros:', `Aplicación: ${filtroApp}  |  Estatus: ${filtroStatus}`],
+    ];
+    let my = metaY + 16;
+    metaRows.forEach(([lbl, val]) => {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.3);
+      doc.setTextColor(...C_INK);
+      doc.text(lbl, margin + 6, my);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(...C_MUTED);
+      doc.text(val, margin + 54, my);
+      my += 5.8;
+    });
+
+    // Bloque de Verificación QR en Portada
+    const qrBoxY = 166;
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(...C_BORDER);
+    doc.roundedRect(margin, qrBoxY, contentW, 48, 3, 3, 'FD');
+
+    if (mainQrDataUrl) {
+      doc.addImage(mainQrDataUrl, 'PNG', margin + 6, qrBoxY + 5, 38, 38);
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(...C_INK);
+    doc.text('Verificación Digital e Integridad del Reporte (QR)', margin + 50, qrBoxY + 14);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(...C_MUTED);
+    const qrDesc = doc.splitTextToSize(
+      `Este código QR contiene la huella estructurada de auditoría (${docId}), marca de tiempo ISO-8601, operador emisor y totales verificados al momento de la exportación.`,
+      contentW - 56
+    );
+    doc.text(qrDesc, margin + 50, qrBoxY + 22);
+
+    // Tabla de Dominios del Token Emisor (si el token posee Dominio)
+    if (sessionDom && sessionDom.sistemas.length > 0) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor(...C_PRIMARY);
+      doc.text(`Alcance de Dominio del Token (${sessionDom.modo})`, margin, qrBoxY + 57);
+
+      const domRows = sessionDom.sistemas.slice(0, 6).map((s) => [
+        s.id,
+        s.acceso || 'N/A',
+        s.contextos && s.contextos.size > 0 ? Array.from(s.contextos).join(', ') : 'Todos / General',
+      ]);
+
+      autoTable(doc, {
+        startY: qrBoxY + 60,
+        margin: { left: margin, right: margin, bottom: 18 },
+        head: [['Sistema Autorizado', 'Nivel de Acceso', 'Contextos']],
+        body: domRows,
+        theme: 'grid',
+        headStyles: { fillColor: C_INFO, textColor: 255, fontStyle: 'bold', fontSize: 7.5 },
+        alternateRowStyles: { fillColor: C_BG },
+        styles: { fontSize: 7.2, cellPadding: 2, lineColor: C_BORDER, textColor: C_INK },
+        columnStyles: {
+          0: { cellWidth: 46, fontStyle: 'bold' },
+          1: { cellWidth: 34 },
+        },
+      });
+    }
 
     // ==========================================
-    // PAGINA 2: TABLA RESUMEN (Estilo Premium)
+    // PAGINA 2: TABLA RESUMEN CORPORATIVA ENRIQUECIDA
     // ==========================================
     doc.addPage();
-    doc.setFontSize(14);
-    doc.setTextColor(100, 181, 246);
+    drawHeaderBar('Directorio Resumido');
+
     doc.setFont('helvetica', 'bold');
-    doc.text('Listado Resumido de Usuarios', 14, 20);
+    doc.setFontSize(13);
+    doc.setTextColor(...C_INK);
+    doc.text('Directorio Detallado de Usuarios', margin, 24);
 
     const tableData = this.rowData.map((user, i) => {
-      const primerPerfil = user.Aplicacion?.length > 0 ? user.Aplicacion[0] : { perfil: 'N/A', nombre: 'N/A', traza: '0' };
-      const estatusTexto = user.estatus === 1 ? 'Activo' : 'Inactivo';
+      const primerPerfil = user.Aplicacion?.length > 0 ? user.Aplicacion[0] : { perfil: 'Sin Perfil', nombre: 'N/A' };
+      const exp = this.getUserExpirationInfo(user);
+      const userDom = user.Dominio || user.dominio;
+      const domTag = userDom?.modo ? `Dom: ${userDom.modo}` : (user.sistema ? `Sis: ${user.sistema}` : 'Sis: N/A');
+      const totpTxt = this.tieneTotpActivo(user) ? '2FA: Activo' : '2FA: No';
+      const sucursalTxt = [user.sucursal, user.direccion].filter(Boolean).join(' · ') || 'Sin sede';
+      const estatusTxt = user.bloqueo ? 'Bloqueado' : (this.isUserActive(user) ? 'Activo' : 'Inactivo');
+
       return [
         i + 1,
-        user.nombre || 'N/A',
-        user.cedula || 'N/A',
-        user.correo || 'N/A',
-        primerPerfil.perfil || 'Sin Perfil',
-        user.estatus // Pasamos el valor numérico para el dibujado personalizado
+        `@${user.login || 'N/A'}\n${user.cargo || 'Sin cargo'}`,
+        `${user.nombre || 'N/A'}\nCI: ${user.cedula || 'N/A'}`,
+        `${user.correo || 'N/A'}\n${sucursalTxt}`,
+        `${primerPerfil.perfil || 'Sin Perfil'}\n${domTag}`,
+        `${totpTxt}\n${exp.label || 'Sin venc.'}`,
+        estatusTxt,
       ];
     });
 
     autoTable(doc, {
-      startY: 25,
-      head: [['#', 'Nombre Completo', 'Cédula', 'Correo', 'Perfil Principal', 'Estatus']],
+      startY: 29,
+      margin: { left: margin, right: margin, bottom: 18 },
+      head: [['#', 'Usuario / Cargo', 'Nombre / Cédula', 'Correo / Sede', 'Perfil / Dominio', '2FA / Vigencia', 'Estatus']],
       body: tableData,
       theme: 'grid',
       styles: {
         font: 'helvetica',
-        fontSize: 8,
-        cellPadding: 3,
+        fontSize: 7.3,
+        cellPadding: 2.4,
         valign: 'middle',
-        lineColor: [238, 238, 238],
-        lineWidth: 0.1,
-        textColor: [97, 97, 97]
+        lineColor: C_BORDER,
+        lineWidth: 0.2,
+        textColor: C_INK,
       },
       headStyles: {
-        fillColor: [255, 255, 255],
-        textColor: [100, 181, 246],
+        fillColor: C_PRIMARY,
+        textColor: [255, 255, 255],
         fontStyle: 'bold',
         halign: 'left',
-        lineWidth: 0,
-        lineColor: [255, 255, 255]
+        fontSize: 7.5,
+      },
+      alternateRowStyles: {
+        fillColor: C_BG,
       },
       columnStyles: {
-        0: { cellWidth: 10, halign: 'center' },
-        5: { cellWidth: 20, halign: 'center' }
+        0: { cellWidth: 8, halign: 'center' },
+        1: { cellWidth: 27, fontStyle: 'bold' },
+        2: { cellWidth: 34 },
+        3: { cellWidth: 36 },
+        4: { cellWidth: 31 },
+        5: { cellWidth: 24 },
+        6: { cellWidth: 18, halign: 'center' },
       },
       didParseCell: (data) => {
-        // Limpiar el texto de la celda de estatus para dibujar el checkbox
-        if (data.section === 'body' && data.column.index === 5) {
-          data.cell.text = [];
+        if (data.section === 'body' && data.column.index === 6) {
+          const val = String(data.cell.raw || '');
+          data.cell.styles.fontStyle = 'bold';
+          if (val === 'Activo') data.cell.styles.textColor = C_SUCCESS;
+          else if (val === 'Bloqueado') data.cell.styles.textColor = C_DANGER;
+          else data.cell.styles.textColor = C_WARN;
         }
       },
-      didDrawCell: (data) => {
-        // Dibujar Checkbox personalizado para el estatus
-        if (data.section === 'body' && data.column.index === 5) {
-          const estatus = data.cell.raw as number;
-          const dim = 4;
-          const cx = data.cell.x + (data.cell.width / 2) - (dim / 2);
-          const cy = data.cell.y + (data.cell.height / 2) - (dim / 2);
-
-          if (estatus === 1) {
-            doc.setFillColor(165, 214, 167); // Green 200
-            doc.setDrawColor(165, 214, 167);
-            doc.roundedRect(cx, cy, dim, dim, 1, 1, 'FD');
-            doc.setDrawColor(255, 255, 255);
-            doc.setLineWidth(0.6);
-            doc.line(cx + 1, cy + 2, cx + 1.8, cy + 3);
-            doc.line(cx + 1.8, cy + 3, cx + 3.2, cy + 1.2);
-          } else {
-            doc.setDrawColor(224, 224, 224); // Grey 300
-            doc.setFillColor(250, 250, 250); // Almost white
-            doc.roundedRect(cx, cy, dim, dim, 1, 1, 'FD');
-          }
-        }
-      }
     });
 
     // ==========================================
-    // PAGINAS DE DETALLE DE USUARIO (Estilo Premium)
+    // PAGINAS DE DETALLE INDIVIDUAL + QR POR USUARIO
     // ==========================================
-    this.rowData.forEach(user => {
+    for (const user of this.rowData) {
       doc.addPage();
+      drawHeaderBar(`Ficha @${user.login || 'usuario'}`);
 
-      // Encabezado de la página de detalle
-      doc.setFontSize(16);
-      doc.setTextColor(100, 181, 246);
+      // Cabecera de ficha
+      doc.setFillColor(...C_BG);
+      doc.setDrawColor(...C_BORDER);
+      doc.roundedRect(margin, 21, contentW, 28, 3, 3, 'FD');
+
       doc.setFont('helvetica', 'bold');
-      doc.text('Detalle Individual del Usuario', pageWidth / 2, 20, { align: 'center' });
+      doc.setFontSize(15);
+      doc.setTextColor(...C_PRIMARY);
+      doc.text(`@${(user.login || 'SIN_LOGIN').toLowerCase()}`, margin + 6, 32);
 
-      // Login del usuario como cabecera principal
-      doc.setFontSize(20);
-      doc.setTextColor(97, 97, 97);
-      doc.text((user.login || 'Sin Login').toUpperCase(), pageWidth / 2, 35, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.setTextColor(...C_INK);
+      doc.text(String(user.nombre || 'Sin Nombre'), margin + 6, 40);
 
-      doc.setDrawColor(224, 224, 224);
-      doc.setLineWidth(0.3);
-      doc.line(20, 40, pageWidth - 20, 40);
+      const estadoLabel = user.bloqueo ? 'BLOQUEADO' : (this.isUserActive(user) ? 'ACTIVO' : 'INACTIVO');
+      const estadoColor = user.bloqueo ? C_DANGER : (this.isUserActive(user) ? C_SUCCESS : C_WARN);
+      doc.setFillColor(...estadoColor);
+      doc.roundedRect(pageWidth - margin - 58, 26, 26, 7.5, 2, 2, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(255, 255, 255);
+      doc.text(estadoLabel, pageWidth - margin - 45, 31, { align: 'center' });
 
-      let y = 50; // Posición Y inicial
+      // Mini QR de verificación individual
+      try {
+        const userQr = await QRCode.toDataURL(
+          JSON.stringify({
+            doc: docId,
+            login: user.login || '',
+            cedula: user.cedula || '',
+            estatus: estadoLabel,
+            apps: (user.Aplicacion || []).length,
+          }),
+          { width: 140, margin: 1, color: { dark: '#2c2e3e', light: '#ffffff' } }
+        );
+        doc.addImage(userQr, 'PNG', pageWidth - margin - 26, 23, 23, 23);
+      } catch {
+        // continuar si falla QR individual
+      }
 
-      // --- Función auxiliar para dibujar campo-valor ---
-      const drawField = (label, value, yPos, isBold = false) => {
-        doc.setFontSize(10);
-        doc.setTextColor(117, 117, 117);
+      let y = 58;
+      const drawField = (label: string, value: any, yPos: number, isBold = false) => {
+        doc.setFontSize(9);
+        doc.setTextColor(...C_MUTED);
         doc.setFont('helvetica', 'bold');
-        doc.text(label, 20, yPos);
+        doc.text(label, margin, yPos);
 
-        doc.setFontSize(10);
-        doc.setTextColor(97, 97, 97);
+        doc.setTextColor(...C_INK);
         doc.setFont('helvetica', isBold ? 'bold' : 'normal');
 
-        let textValue = value || 'N/A';
+        let textValue: any = value || 'N/A';
         if (Array.isArray(textValue)) {
-          textValue = textValue.map(v => (typeof v === 'object' ? (v.name || v.descripcion || JSON.stringify(v)) : v)).join(', ');
+          textValue = textValue.map((v) => (typeof v === 'object' ? (v.name || v.descripcion || JSON.stringify(v)) : v)).join(', ');
         } else if (typeof textValue === 'object') {
           textValue = textValue.name || textValue.descripcion || JSON.stringify(textValue);
         } else {
           textValue = String(textValue);
         }
-        doc.text(textValue, 60, yPos);
+        doc.text(textValue, margin + 46, yPos);
       };
 
-      // --- Detalles del Usuario ---
-      drawField('Nombre Completo:', user.nombre, y, true);
-      y += 8;
-      drawField('Cédula:', user.cedula, y);
-      y += 8;
-      drawField('Correo:', user.correo, y);
-      y += 8;
-      drawField('Cargo:', user.cargo, y);
-      y += 8;
-      drawField('Sucursal:', user.sucursal, y);
-      y += 8;
-      drawField('Dirección (Regional):', user.direccion, y);
-      y += 8;
-      drawField('Estatus:', user.estatus === 1 ? 'Activo' : 'Inactivo', y);
-      y += 15;
+      drawField('Nombre Completo:', user.nombre, y, true); y += 7;
+      drawField('Cédula / ID:', user.cedula, y); y += 7;
+      drawField('Correo Electrónico:', user.correo, y); y += 7;
+      drawField('Cargo / Rol:', user.cargo, y); y += 7;
+      drawField('Sucursal:', user.sucursal, y); y += 7;
+      drawField('Regional / Dirección:', user.direccion, y); y += 7;
+      drawField('Seguridad 2FA (TOTP):', this.tieneTotpActivo(user) ? 'Habilitado' : 'No configurado', y); y += 12;
 
-      // --- Aplicaciones y Perfiles ---
-      doc.setFontSize(12);
-      doc.setTextColor(100, 181, 246);
+      doc.setFontSize(11);
+      doc.setTextColor(...C_PRIMARY);
       doc.setFont('helvetica', 'bold');
-      doc.text('Aplicaciones y Perfiles Asignados', 20, y);
-      y += 5;
+      doc.text('Aplicaciones y Perfiles Asignados', margin, y);
+      y += 4;
 
       if (user.Aplicacion && user.Aplicacion.length > 0) {
-        const appTableData = user.Aplicacion.map(app => [
+        const appTableData = user.Aplicacion.map((app) => [
           app.nombre || 'N/A',
           app.perfil || 'N/A',
-          app.traza || 'N/A'
+          app.traza || 'N/A',
         ]);
 
         autoTable(doc, {
           startY: y,
+          margin: { left: margin, right: margin, bottom: 18 },
           head: [['Aplicación', 'Perfil Asignado', 'Nivel de Traza']],
           body: appTableData,
-          theme: 'striped',
-          headStyles: { fillColor: [100, 181, 246], textColor: 255, fontStyle: 'bold' },
-          styles: { fontSize: 9, cellPadding: 2.5 },
-          margin: { left: 20, right: 20 }
+          theme: 'grid',
+          headStyles: { fillColor: C_INFO, textColor: 255, fontStyle: 'bold', fontSize: 8.5 },
+          alternateRowStyles: { fillColor: C_BG },
+          styles: { fontSize: 8.5, cellPadding: 2.5, lineColor: C_BORDER, textColor: C_INK },
         });
+        y = ((doc as any).lastAutoTable?.finalY || y) + 10;
       } else {
-        doc.setFontSize(10);
-        doc.setTextColor(158, 158, 158);
+        doc.setFontSize(9.5);
+        doc.setTextColor(...C_MUTED);
         doc.setFont('helvetica', 'italic');
-        doc.text('Este usuario no tiene aplicaciones o perfiles asignados.', 20, y);
+        doc.text('Este usuario no tiene aplicaciones o perfiles asignados.', margin, y + 6);
+        y += 14;
       }
 
-    });
+      // Dominios del usuario (si existen en el registro/token)
+      const userDom = user.Dominio || user.dominio;
+      const userDomSistemas = Array.isArray(userDom?.sistemas_autorizados) ? userDom.sistemas_autorizados : [];
+      if (userDom?.modo || userDomSistemas.length > 0) {
+        if (y > pageHeight - 50) {
+          doc.addPage();
+          drawHeaderBar(`Ficha @${user.login || 'usuario'} (Dominios)`);
+          y = 24;
+        }
+        doc.setFontSize(10.5);
+        doc.setTextColor(...C_PRIMARY);
+        doc.setFont('helvetica', 'bold');
+        doc.text(`Gobernanza de Dominio (${userDom?.modo || 'FEDERADO'})`, margin, y);
+        y += 4;
 
-
-    // ==========================================
-    // PAGINACIÓN FINAL
-    // ==========================================
-    const pageCount = (doc as any).internal.getNumberOfPages();
-    for (let i = 1; i <= pageCount; i++) { // Corregido: totalPages -> pageCount
-      doc.setPage(i);
-      doc.setFontSize(8);
-      doc.setTextColor(200);
-      doc.text(`${i} / ${pageCount}`, pageWidth - 14, pageHeight - 10, { align: 'right' });
+        if (userDomSistemas.length > 0) {
+          autoTable(doc, {
+            startY: y,
+            margin: { left: margin, right: margin, bottom: 18 },
+            head: [['Sistema Autorizado', 'Acceso', 'Contexto']],
+            body: userDomSistemas.map((s: any) => [
+              s.id || 'N/A',
+              s.acceso || 'N/A',
+              Array.isArray(s.contexto) ? s.contexto.join(', ') : (s.contexto || 'N/A'),
+            ]),
+            theme: 'grid',
+            headStyles: { fillColor: C_PRIMARY, textColor: 255, fontStyle: 'bold', fontSize: 8 },
+            alternateRowStyles: { fillColor: C_BG },
+            styles: { fontSize: 8, cellPadding: 2.2, lineColor: C_BORDER, textColor: C_INK },
+          });
+        }
+      }
     }
 
-    const fileName = `Reporte_Usuarios_${new Date().toISOString().slice(0, 10)}.pdf`;
+    // ==========================================
+    // PIE DE PÁGINA CORPORATIVO EN TODAS LAS PÁGINAS
+    // ==========================================
+    const pageCount = (doc as any).internal.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.setDrawColor(...C_BORDER);
+      doc.setLineWidth(0.3);
+      doc.line(margin, pageHeight - 13, pageWidth - margin, pageHeight - 13);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(...C_MUTED);
+      doc.text(`CONFIDENCIAL  •  Sandra Security Architecture L7  •  ${docId}`, margin, pageHeight - 8);
+      doc.text(`Página ${i} de ${pageCount}`, pageWidth - margin, pageHeight - 8, { align: 'right' });
+    }
+
+    const fileName = `Reporte_Usuarios_${now.toISOString().slice(0, 10)}.pdf`;
     /* Reemplaza doc.save(fileName) por esto: */
     // 1. Obtener el binario como string dataURI
     const pdfDataUri = doc.output('datauristring');

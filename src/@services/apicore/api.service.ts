@@ -2695,6 +2695,51 @@ export class ApiService {
     });
   }
 
+  /**
+   * Consulta pulsos históricos en pulses_raw (SQLite WAL)
+   * Endpoint Go: POST /v1/api/ibs/history/pulses
+   */
+  IBSHistoryPulses(payload: { target?: string; hours?: number; limit?: number } = {}): Observable<any> {
+    const url = this._resolveUrl('ibs/history/pulses');
+    return this.http.post<any>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Consulta transiciones/incidentes históricos (SQLite WAL)
+   * Endpoint Go: POST /v1/api/ibs/history/transitions
+   */
+  IBSHistoryTransitions(payload: { target?: string; days?: number; limit?: number } = {}): Observable<any> {
+    const url = this._resolveUrl('ibs/history/transitions');
+    return this.http.post<any>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Consulta rollups horarios de disponibilidad y latencia SLA (SQLite WAL)
+   * Endpoint Go: POST /v1/api/ibs/history/hourly
+   */
+  IBSHistoryHourly(payload: { target?: string; days?: number } = {}): Observable<any> {
+    const url = this._resolveUrl('ibs/history/hourly');
+    return this.http.post<any>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Purga registros vencidos y ejecuta wal_checkpoint(TRUNCATE)
+   * Endpoint Go: POST /v1/api/ibs/history/purge
+   */
+  IBSHistoryPurge(payload: { raw_days?: number; transitions_days?: number; hourly_days?: number } = {}): Observable<any> {
+    const url = this._resolveUrl('ibs/history/purge');
+    return this.http.post<any>(url, payload, this.httpOptions);
+  }
+
+  /**
+   * Genera respaldo consistente en caliente con VACUUM INTO
+   * Endpoint Go: POST /v1/api/ibs/history/backup
+   */
+  IBSHistoryBackup(): Observable<any> {
+    const url = this._resolveUrl('ibs/history/backup');
+    return this.http.post<any>(url, {}, this.httpOptions);
+  }
+
   // =========================================================================
   // Módulo Configuración sandra.ini (CRUD + Recarga en Caliente)
   // =========================================================================

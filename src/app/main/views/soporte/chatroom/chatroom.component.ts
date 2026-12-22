@@ -217,18 +217,57 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
                     const prevHistoryMap = new Map<string, Message[]>();
                     this.users.forEach((u) => prevHistoryMap.set(u.id, u.history));
 
-                    this.users = rawList.map((u: any) => {
-                        const name = u?.name || u?.Name || u?.login || u?.userName || 'Usuario';
-                        const id = u?.id || u?.ID || name;
-                        return {
-                            id,
-                            name,
-                            mac_address: u?.mac_address || u?.mac || 'WEB',
-                            remote_addr: u?.remote_addr || u?.ip || '',
-                            status: u?.status || 'online',
-                            history: prevHistoryMap.get(id) || [],
-                        };
-                    });
+                    const selfKeys = new Set(
+                        [
+                            this.Token?.Usuario?.usuario,
+                            this.Token?.Usuario?.login,
+                            this.Token?.Usuario?.nombre,
+                            this.Token?.Usuario?.id,
+                            this.Token?.Usuario?.cedula,
+                            this.loginService?.Usuario?.login,
+                            this.currentUserName,
+                        ]
+                            .map((v) => String(v || '').trim().toLowerCase())
+                            .filter((v) => v.length > 0 && v !== 'admin')
+                    );
+
+                    const isSelfUser = (u: any, mappedName: string, mappedId: string): boolean => {
+                        const candidates = [
+                            mappedId,
+                            mappedName,
+                            u?.login,
+                            u?.userName,
+                            u?.usuario,
+                            u?.nombre,
+                            u?.cedula,
+                        ]
+                            .map((v) => String(v || '').trim().toLowerCase())
+                            .filter(Boolean);
+                        return candidates.some((c) => selfKeys.has(c));
+                    };
+
+                    this.users = rawList
+                        .map((u: any) => {
+                            const name = u?.name || u?.Name || u?.login || u?.userName || 'Usuario';
+                            const id = u?.id || u?.ID || name;
+                            return {
+                                raw: u,
+                                user: {
+                                    id,
+                                    name,
+                                    mac_address: u?.mac_address || u?.mac || 'WEB',
+                                    remote_addr: u?.remote_addr || u?.ip || '',
+                                    status: u?.status || 'online',
+                                    history: prevHistoryMap.get(id) || [],
+                                } as User,
+                            };
+                        })
+                        .filter(({ raw, user }) => !isSelfUser(raw, user.name, user.id))
+                        .map(({ user }) => user);
+
+                    if (this.activeUser && !this.users.some((u) => u.id === this.activeUser?.id)) {
+                        this.activeUser = null;
+                    }
 
                     if (prevHistoryMap.size === 0) {
                         this.loadStoredHistory();
