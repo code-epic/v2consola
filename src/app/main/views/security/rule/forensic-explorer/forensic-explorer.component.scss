@@ -1224,3 +1224,240 @@
 
 /* Dropdowns con appendTo="body" deben quedar por encima de los modales */
 body > .ng-dropdown-panel { z-index: 2000 !important; }
+
+/* =========================================================================
+   EDITORES VISUALES DE POLÍTICAS IBS (ibs_allowlist.json & ibs_rbac.json)
+   ========================================================================= */
+.ibs-policy-editor-box {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1.05rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  &::-webkit-scrollbar-track {
+    background: #faf9fe;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: #d8d0ee;
+    border-radius: 999px;
+    &:hover {
+      background: #b8aadf;
+    }
+  }
+}
+
+.ibs-banner-orb {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+
+  &.orb-shield {
+    background: #efeafc;
+    color: #6e5fa8;
+    border: 1px solid #dfd6f7;
+  }
+  &.orb-rbac {
+    background: #e6f6ee;
+    color: #217347;
+    border: 1px solid #c3ead5;
+  }
+}
+
+.ibs-subcard {
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #ece7f8;
+  box-shadow: 0 2px 8px rgba(91, 83, 125, 0.03);
+
+  .ibs-subcard-head {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #4b3d85;
+    margin-bottom: 0.7rem;
+    padding-bottom: 0.45rem;
+    border-bottom: 1px dashed #ece7f8;
+
+    i {
+      color: #6e5fa8;
+      font-size: 0.84rem;
+    }
+  }
+}
+
+.ibs-input-ico-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+
+  > i {
+    position: absolute;
+    left: 0.72rem;
+    color: #8c82ad;
+    font-size: 0.8rem;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .form-control {
+    padding-left: 2.05rem;
+  }
+}
+
+.ibs-policy-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  background: #faf9fe;
+  border: 1px solid #e6e0f5;
+}
+
+.ibs-policy-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ibs-chk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.38rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid #dfd8f3;
+  background: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #4b465c;
+  cursor: pointer;
+  margin: 0;
+  transition: all 0.15s ease;
+
+  input {
+    accent-color: #6e5fa8;
+  }
+
+  &.active {
+    background: #f2eefb;
+    border-color: #6e5fa8;
+    color: #4b3d85;
+  }
+}
+
+.ibs-proto-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.ibs-proto-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid #e2dcf3;
+  background: #faf9fe;
+  font-size: 0.75rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #5a5472;
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &.selected {
+    background: #6e5fa8;
+    border-color: #6e5fa8;
+    color: #ffffff;
+  }
+}
+
+.ibs-domain-map-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+  }
+
+  .map-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.5rem 0.65rem;
+    border-radius: 8px;
+    background: #faf9fe;
+    border: 1px solid #e6e0f5;
+
+    span {
+      font-size: 0.69rem;
+      font-weight: 700;
+      color: #6e5fa8;
+    }
+  }
+}
+
+.ibs-rbac-roles-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ibs-rbac-role-card {
+  padding: 0.8rem 0.9rem;
+  border-radius: 10px;
+  background: #faf9fe;
+  border: 1px solid #e6e0f5;
+  border-left: 3px solid #8b7ce8;
+
+  &.role-accent-observador { border-left-color: #64748b; }
+  &.role-accent-operador_noc { border-left-color: #3b82f6; }
+  &.role-accent-editor_reglas { border-left-color: #2d9d66; }
+  &.role-accent-administrador { border-left-color: #d97706; }
+
+  .role-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.55rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px dashed #ece8f7;
+
+    strong {
+      font-size: 0.84rem;
+      color: #2f2a45;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .role-tag {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 0.12rem 0.45rem;
+      border-radius: 999px;
+      background: #f2eefb;
+      color: #6e5fa8;
+    }
+  }
+}

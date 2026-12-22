@@ -3,6 +3,9 @@
     <!-- content-header component -->
     <app-content-header [contentHeader]="contentHeader"></app-content-header>
 
+    @if (isInitialLoading) {
+      <app-sandra-skeleton variant="stats-table" [rows]="6" label="Cargando monitoreo de red y sockets..."></app-sandra-skeleton>
+    } @else {
     <div class="monitor-wrapper" [class.detailed-view]="isDetailedView">
 
       <!-- BACKGROUND ZONES -->
@@ -238,8 +241,9 @@
         </div>
       </div>
     }
+}
 
-  </div>
+</div>
 </div>
 
 @if (broadcastModalVisible) {

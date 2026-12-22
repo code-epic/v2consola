@@ -8,6 +8,7 @@ import { NgbModule, NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { CoreDirectivesModule } from '@core/directives/directives';
 import { CorePipesModule } from '@core/pipes/pipes.module';
 import { NgxDatatableModule, ColumnMode } from '@swimlane/ngx-datatable';
+import { SandraSkeletonComponent } from 'app/shared/components/sandra-skeleton/sandra-skeleton.component';
 import Swal from 'sweetalert2';
 
 declare var feather: any;
@@ -125,6 +126,7 @@ const MOCK_COMMENTS: ForumComment[] = [
         CoreDirectivesModule,
         CorePipesModule,
         NgxDatatableModule,
+        SandraSkeletonComponent,
     ]
 })
 export class ForumsComponent implements OnInit {

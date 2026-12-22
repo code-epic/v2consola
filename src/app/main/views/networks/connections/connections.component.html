@@ -324,8 +324,11 @@
                     @if (getDriverMeta(row.driver); as dm) {
                       <span class="badge-engine-mini">{{ dm.engineTag }}</span>
                     }
-                    @if (row.surl) {
-                      <span class="badge-dsn-mini" [title]="'DSN extra: ' + row.surl">DSN+</span>
+                    @if (row.surl || (row.driver !== 'puenteurl' && row.url)) {
+                      <span class="badge-dsn-mini" [title]="'DSN extra: ' + (row.surl || row.url)">DSN+</span>
+                    }
+                    @if (row.sslmode) {
+                      <span class="badge-dsn-mini" [title]="'SSL Mode: ' + row.sslmode">SSL:{{ row.sslmode }}</span>
                     }
                   </div>
                   <span class="text-muted font-small-1 text-truncate">
@@ -876,7 +879,7 @@
           </div>
           <div class="row g-2">
             @if (showBaseDatos) {
-              <div class="col-md-6 col-12 form-group">
+              <div class="col-md-5 col-12 form-group">
                 <label class="form-label-formal">{{ lbd }} <span class="text-danger ml-25">*</span></label>
                 <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('basedatos')">
                   <div class="input-group-prepend">
@@ -890,11 +893,11 @@
                 }
               </div>
 
-              <div class="col-md-6 col-12 form-group">
+              <div class="col-md-3 col-12 form-group">
                 <label class="form-label-formal">
                   Puerto TCP <span class="text-danger ml-25">*</span>
                   @if (activeDriverMeta?.defaultPort) {
-                    <small class="text-muted ml-50">(Estándar: {{ activeDriverMeta?.defaultPort }})</small>
+                    <small class="text-muted ml-25">({{ activeDriverMeta?.defaultPort }})</small>
                   }
                 </label>
                 <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('puerto')">
@@ -909,9 +912,23 @@
                 }
               </div>
 
+              <div class="col-md-4 col-12 form-group">
+                <label class="form-label-formal">
+                  Modo SSL / TLS <small class="text-muted ml-25">(<code>sslmode</code>)</small>
+                </label>
+                <div class="conn-select-with-icon">
+                  <span class="select-ico-prefix"><span [data-feather]="'shield'" [size]="14"></span></span>
+                  <ng-select [items]="sslModeOptions"
+                    formControlName="sslmode" bindLabel="label" bindValue="id"
+                    [clearable]="true" [searchable]="false" placeholder="Automático / Por defecto"
+                    class="custom-select-formal">
+                  </ng-select>
+                </div>
+              </div>
+
               <div class="col-12 form-group mb-0">
                 <label class="form-label-formal">
-                  Parámetros Extra DSN (<code>surl</code>)
+                  Parámetros Extra DSN (<code>url</code> / <code>surl</code>)
                   <small class="text-muted ml-50">Opcional · Query string fusionado en BuildDSN</small>
                 </label>
                 <div class="input-group-pastel" [class.input-invalid]="isFieldInvalid('surl')">
@@ -1076,6 +1093,9 @@
             @if (getDriverMeta(hotConnRow.driver); as dm) {
               <span class="badge-engine-mini">{{ dm.engineTag }}</span>
             }
+            @if (hotConnRow.sslmode || hotConnSslModeCtrl.value) {
+              <span class="badge-dsn-mini">SSL: {{ hotConnSslModeCtrl.value || hotConnRow.sslmode }}</span>
+            }
           </div>
           <code class="hot-conn-endpoint">{{ hotConnRow.host }}:{{ hotConnRow.puerto || getDriverMeta(hotConnRow.driver)?.defaultPort }} / {{ hotConnRow.basedatos }}</code>
         </div>
@@ -1116,7 +1136,7 @@
           </div>
         </div>
 
-        <div class="col-12 form-group mb-0">
+        <div class="col-12 form-group">
           <label class="form-label-formal">Clave de Acceso <span class="text-danger ml-25">*</span></label>
           <div class="input-group-pastel" [class.input-invalid]="hotConnPassCtrl.invalid && hotConnPassCtrl.touched">
             <div class="input-group-prepend">
@@ -1133,6 +1153,18 @@
                 <span [data-feather]="hotConnShowPass ? 'eye' : 'eye-off'" [size]="14"></span>
               </span>
             </div>
+          </div>
+        </div>
+
+        <div class="col-12 form-group mb-0">
+          <label class="form-label-formal">Modo SSL / TLS <small class="text-muted ml-25">(<code>sslmode</code>)</small></label>
+          <div class="conn-select-with-icon">
+            <span class="select-ico-prefix"><span [data-feather]="'shield'" [size]="14"></span></span>
+            <ng-select [items]="hotConnSslModeOptions"
+              [formControl]="hotConnSslModeCtrl" bindLabel="label" bindValue="id"
+              [clearable]="true" [searchable]="false" placeholder="Automático / Por defecto"
+              class="custom-select-formal">
+            </ng-select>
           </div>
         </div>
       </div>

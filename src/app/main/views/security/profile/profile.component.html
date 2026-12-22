@@ -196,10 +196,7 @@
           </div>
 
           @if (isLoading) {
-            <div class="prof-state-card">
-              <div class="spinner-border text-primary mb-2" style="width: 2.6rem; height: 2.6rem;" role="status"></div>
-              <h6 class="font-weight-bold mb-0">Cargando aplicaciones y perfiles...</h6>
-            </div>
+            <app-sandra-skeleton variant="cards" [count]="6" label="Cargando aplicaciones y perfiles..."></app-sandra-skeleton>
           } @else if (filteredAppGroups.length === 0) {
             <div class="prof-state-card">
               <div class="empty-orb mb-2"><i class="fa fa-layers"></i></div>

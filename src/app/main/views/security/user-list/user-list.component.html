@@ -170,6 +170,9 @@
     <!-- VISTA TABLA MODERNA CON ACCIONES PROPORCIONALES                       -->
     <!-- ===================================================================== -->
     @if (displayMode === 'table') {
+      @if (isLoading && usuariosPaginados.length === 0) {
+        <app-sandra-skeleton variant="table" [rows]="7" label="Cargando usuarios..."></app-sandra-skeleton>
+      } @else {
       <div class="ul-table-card">
         <ngx-datatable
           [rows]="usuariosPaginados"
@@ -311,8 +314,12 @@
           </ngx-datatable-column>
         </ngx-datatable>
       </div>
+      }
     } @else {
       <!-- VISTA TARJETAS PROPORCIONALES -->
+      @if (isLoading && usuariosPaginados.length === 0) {
+        <app-sandra-skeleton variant="cards" [count]="6" label="Cargando usuarios..."></app-sandra-skeleton>
+      } @else {
       <div class="ul-cards-grid">
         @for (row of usuariosPaginados; track row.login || row.cedula || $index) {
           @let cardExp = getUserExpirationInfo(row);
@@ -402,6 +409,7 @@
           </article>
         }
       </div>
+      }
     }
 
     <!-- ===================================================================== -->

@@ -190,7 +190,7 @@
               <span [data-feather]="'map'" [size]="15" class="mr-50"></span>
               Mapa de Entrada JSON
             </button>
-            <button type="button" class="hero-tab-btn"
+            <button *sandraPriv="'abrir_laboratorio'; route: 'tools/applications'" type="button" class="hero-tab-btn"
               [class.active]="activeSection === 'laboratorio'"
               (click)="setSection('laboratorio')">
               <span [data-feather]="'terminal'" [size]="15" class="mr-50"></span>
@@ -206,13 +206,13 @@
 
           <div class="d-flex align-items-center flex-wrap gap-1">
             @if (xAPI.entorno != 'produccion' && canWriteDominio) {
-              <a [routerLink]="['/tools/applications/update-api', xAPI.funcion || rutaURL, urlControl]"
+              <a *sandraPriv="'modificar_api'; route: 'tools/applications'" [routerLink]="['/tools/applications/update-api', xAPI.funcion || rutaURL, urlControl]"
                 class="btn-hero-outline">
                 <span [data-feather]="'edit-3'" [size]="14" class="mr-50"></span>
                 Editar Configuración
               </a>
             }
-            <button type="button" class="btn-hero-primary"
+            <button *sandraPriv="'abrir_laboratorio'; route: 'tools/applications'" type="button" class="btn-hero-primary"
               (click)="ModalProbar(ModalProbarApi, xAPI)">
               <span [data-feather]="'play-circle'" [size]="14" class="mr-50"></span>
               Modal de Pruebas
@@ -270,7 +270,7 @@
                       <span [data-feather]="'download'" [size]="12"></span>
                       <span>Descargar .md</span>
                     </button>
-                    <button type="button" class="btn-md-action btn-md-pdf" (click)="generarPdfDescripcion()"
+                    <button *sandraPriv="'generar_pdf'; route: 'tools/applications'" type="button" class="btn-md-action btn-md-pdf" (click)="generarPdfDescripcion()"
                       title="Generar documento PDF">
                       <span [data-feather]="'file-text'" [size]="12"></span>
                       <span>Generar PDF</span>
@@ -559,7 +559,7 @@
                 </div>
 
                 <div class="vertical-btn-stack">
-                  <button type="button" class="btn-control-lively btn-lively-sky"
+                  <button *sandraPriv="'abrir_laboratorio'; route: 'tools/applications'" type="button" class="btn-control-lively btn-lively-sky"
                     (click)="setSection('laboratorio')">
                     <span class="btn-icon-box"><span [data-feather]="'terminal'" [size]="16"></span></span>
                     <div class="btn-text-box">
@@ -568,7 +568,7 @@
                     </div>
                   </button>
 
-                  <button type="button" class="btn-control-lively btn-lively-emerald"
+                  <button *sandraPriv="'abrir_laboratorio'; route: 'tools/applications'" type="button" class="btn-control-lively btn-lively-emerald"
                     (click)="ModalProbar(ModalProbarApi, xAPI)">
                     <span class="btn-icon-box"><span [data-feather]="'play-circle'" [size]="16"></span></span>
                     <div class="btn-text-box">
@@ -578,7 +578,7 @@
                   </button>
 
                   @if (xAPI.entorno != 'produccion' && canWriteDominio) {
-                    <a [routerLink]="['/tools/applications/update-api', xAPI.funcion || rutaURL, urlControl]"
+                    <a *sandraPriv="'modificar_api'; route: 'tools/applications'" [routerLink]="['/tools/applications/update-api', xAPI.funcion || rutaURL, urlControl]"
                       class="btn-control-lively btn-lively-amber">
                       <span class="btn-icon-box"><span [data-feather]="'edit'" [size]="16"></span></span>
                       <div class="btn-text-box">
@@ -1079,7 +1079,7 @@
             <span [data-feather]="'download'" [size]="13"></span>
             <span>Descargar .md</span>
           </button>
-          <button type="button" class="btn-md-action btn-md-pdf" (click)="generarPdfDescripcion()" title="Generar PDF">
+          <button *sandraPriv="'generar_pdf'; route: 'tools/applications'" type="button" class="btn-md-action btn-md-pdf" (click)="generarPdfDescripcion()" title="Generar PDF">
             <span [data-feather]="'file-text'" [size]="13"></span>
             <span>Generar PDF</span>
           </button>
@@ -1105,7 +1105,7 @@
             <span [data-feather]="'download'" [size]="15"></span>
             <span class="ml-50">Descargar .md</span>
           </button>
-          <button type="button" class="btn-modal-pastel btn-modal-success" (click)="generarPdfDescripcion()">
+          <button *sandraPriv="'generar_pdf'; route: 'tools/applications'" type="button" class="btn-modal-pastel btn-modal-success" (click)="generarPdfDescripcion()">
             <span [data-feather]="'file-text'" [size]="15"></span>
             <span class="ml-50">Generar PDF</span>
           </button>

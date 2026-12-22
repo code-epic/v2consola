@@ -21,6 +21,7 @@ import { ContentHeaderComponent } from "app/layout/components/content-header/con
 import { CoreDirectivesModule } from "@core/directives/directives"
 import { CorePipesModule } from "@core/pipes/pipes.module"
 import { DominioService } from "@services/seguridad/dominio.service"
+import { SandraSkeletonComponent } from "app/shared/components/sandra-skeleton/sandra-skeleton.component"
 
 
 
@@ -126,6 +127,7 @@ export interface ProfileAppGroup {
         ContentHeaderComponent,
         CoreDirectivesModule,
         CorePipesModule,
+        SandraSkeletonComponent,
     ]
 })
 export class ProfileComponent implements OnInit {

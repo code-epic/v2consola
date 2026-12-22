@@ -176,6 +176,9 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
   public hotConnRow: any = null;
   public hotConnUserCtrl = new FormControl('', [Validators.required]);
   public hotConnPassCtrl = new FormControl('', [Validators.required]);
+  public hotConnSslModeCtrl = new FormControl('');
+  public hotConnSslModeOptions: Array<{ id: string; label: string }> = [];
+  public sslModeOptions: Array<{ id: string; label: string }> = [];
   public hotConnShowPass: boolean = false;
   public isHotConnecting: boolean = false;
   public hotConnFeedback: {
@@ -205,8 +208,8 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
       engineTag: 'lib/pq',
       dbLabel: 'Base de Datos',
       dbPlaceholder: 'Ej: sandra_prod',
-      surlHint: 'Opcional · sslmode=disable por defecto',
-      supportsSurl: false,
+      surlHint: 'Ej: connect_timeout=10&search_path=public',
+      supportsSurl: true,
     },
     {
       id: 'mysql',
@@ -216,8 +219,8 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
       engineTag: 'go-sql-driver',
       dbLabel: 'Base de Datos',
       dbPlaceholder: 'Ej: banca_core',
-      surlHint: 'Opcional · tcp(host:3306)/db',
-      supportsSurl: false,
+      surlHint: 'Ej: parseTime=true&charset=utf8mb4',
+      supportsSurl: true,
     },
     {
       id: 'sqlserver',
@@ -322,6 +325,65 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
 
   public get activeDriverMeta() {
     return this.getDriverMeta(this.loginForm?.get('driver')?.value);
+  }
+
+  public getSslModeOptions(driverId: any): Array<{ id: string; label: string }> {
+    const canonical = this.canonicalizeDriverId(driverId);
+    switch (canonical) {
+      case 'postgres':
+        return [
+          { id: '', label: 'Automático (require → fallback disable)' },
+          { id: 'disable', label: 'disable · Sin SSL' },
+          { id: 'require', label: 'require · SSL obligatorio' },
+          { id: 'verify-ca', label: 'verify-ca · Verificar CA' },
+          { id: 'verify-full', label: 'verify-full · Verificar CA + Host' },
+        ];
+      case 'sqlserver':
+        return [
+          { id: '', label: 'Por defecto (encrypt=disable)' },
+          { id: 'disable', label: 'disable · Sin cifrado' },
+          { id: 'require', label: 'require · encrypt=true (TrustServerCertificate)' },
+          { id: 'verify-ca', label: 'verify-ca · encrypt=true (Verificar CA)' },
+          { id: 'verify-full', label: 'verify-full · encrypt=true (Verificar CA)' },
+        ];
+      case 'mysql':
+        return [
+          { id: '', label: 'Por defecto del driver' },
+          { id: 'disable', label: 'disable · tls=false' },
+          { id: 'prefer', label: 'prefer · tls=preferred' },
+          { id: 'require', label: 'require · tls=skip-verify' },
+          { id: 'verify-ca', label: 'verify-ca · tls=skip-verify' },
+          { id: 'verify-full', label: 'verify-full · tls=true' },
+        ];
+      case 'oracle':
+        return [
+          { id: '', label: 'Por defecto (sin parámetro SSL)' },
+          { id: 'disable', label: 'disable · SSL=disable' },
+          { id: 'require', label: 'require · SSL=enable (sin verificar)' },
+          { id: 'verify-ca', label: 'verify-ca · SSL=enable (verificar)' },
+          { id: 'verify-full', label: 'verify-full · SSL=enable (verificar)' },
+        ];
+      case 'rethinkdb':
+        return [
+          { id: '', label: 'Por defecto (Sin TLS)' },
+          { id: 'require', label: 'require · TLSv1.2+ (InsecureSkipVerify)' },
+          { id: 'verify-ca', label: 'verify-ca · TLSv1.2+ (Verificar CA)' },
+          { id: 'verify-full', label: 'verify-full · TLSv1.2+ (Verificar CA)' },
+        ];
+      case 'mongodb':
+        return [
+          { id: '', label: 'Por defecto' },
+          { id: 'disable', label: 'disable' },
+          { id: 'require', label: 'require' },
+          { id: 'verify-full', label: 'verify-full' },
+        ];
+      default:
+        return [
+          { id: '', label: 'Por defecto' },
+          { id: 'disable', label: 'disable' },
+          { id: 'require', label: 'require' },
+        ];
+    }
   }
   public passwordTextType: boolean = false;
 
@@ -540,6 +602,7 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
       ],
       url: ['', [sinCaracteresPeligrososValidator]],
       surl: ['', [Validators.maxLength(512), surlSeguroValidator]],
+      sslmode: [''],
       estatus: [true, [Validators.required]],
       driver: [null, [Validators.required]],
       clave: [
@@ -692,6 +755,7 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
     }
 
     const meta = this.getDriverMeta(e);
+    this.sslModeOptions = this.getSslModeOptions(e);
     this.lbd = meta ? meta.dbLabel : e === 'oracle19c' ? 'Oracle SID / Servicio' : 'Base de Datos';
 
     // Autocompletar puerto por defecto del driver si está vacío o al crear nueva conexión
@@ -1265,6 +1329,7 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
         basedatos: '',
         url: '',
         surl: '',
+        sslmode: '',
         estatus: true,
         driver: null,
         clave: '',
@@ -1340,7 +1405,8 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
       usuario: data.usuario || '',
       basedatos: data.basedatos || '',
       url: data.url || '',
-      surl: data.surl || data.SUrl || '',
+      surl: canonicalDriver !== 'puenteurl' ? (data.surl || data.SUrl || data.url || '') : '',
+      sslmode: data.sslmode || data.SSLMode || '',
       estatus: estatusResolved,
       driver: canonicalDriver,
       clave: data.clave || '',
@@ -1502,8 +1568,10 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
     if (!row?.id || !this.supportsHotPool(row?.driver)) return;
     (document.activeElement as HTMLElement)?.blur();
     this.hotConnRow = row;
+    this.hotConnSslModeOptions = this.getSslModeOptions(row?.driver);
     this.hotConnUserCtrl.setValue(String(row.usuario || '').trim());
     this.hotConnPassCtrl.setValue('');
+    this.hotConnSslModeCtrl.setValue(String(row.sslmode || row.SSLMode || '').trim());
     this.hotConnUserCtrl.markAsUntouched();
     this.hotConnPassCtrl.markAsUntouched();
     this.hotConnShowPass = false;
@@ -1530,11 +1598,16 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
     this.hotConnFeedback = null;
     this.cdr.detectChanges();
 
+    const canonicalDriver = this.canonicalizeDriverId(this.hotConnRow.driver) || this.hotConnRow.driver;
+    const surlVal = String(this.hotConnRow.surl || this.hotConnRow.SUrl || this.hotConnRow.url || '').trim();
     const payload = {
       ...this.hotConnRow,
-      driver: this.canonicalizeDriverId(this.hotConnRow.driver) || this.hotConnRow.driver,
+      driver: canonicalDriver,
       usuario: String(this.hotConnUserCtrl.value || '').trim(),
       clave: String(this.hotConnPassCtrl.value || ''),
+      sslmode: String(this.hotConnSslModeCtrl.value || '').trim(),
+      url: canonicalDriver !== 'puenteurl' ? surlVal : String(this.hotConnRow.url || '').trim(),
+      surl: surlVal,
     };
 
     this.conexionesService
@@ -1584,12 +1657,14 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
 
   private prepararObjetoConexion(): any {
     const raw = { ...this.loginForm.getRawValue() };
+    const canonicalDriver = this.canonicalizeDriverId(raw.driver) || String(raw.driver || '').trim();
     raw.id = String(raw.id || '').trim();
     raw.usuario = String(raw.usuario || '').trim();
     raw.basedatos = String(raw.basedatos || '').trim();
     raw.puerto = String(raw.puerto || '').trim();
-    raw.url = String(raw.url || '').trim();
     raw.surl = String(raw.surl || '').trim();
+    raw.url = canonicalDriver === 'puenteurl' ? String(raw.url || '').trim() : raw.surl;
+    raw.sslmode = String(raw.sslmode || '').trim();
     raw.descripcion = String(raw.descripcion || '').trim();
     raw.aplicacion = this.resolverAplicacionValor(raw.aplicacion);
     return raw;
@@ -1639,6 +1714,9 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
       upsert: true,
     };
 
+    const wasEdit = this.isEditMode;
+    const isLiveActive = wasEdit && this.liveMap.has(payload.id.toLowerCase()) && this.supportsHotPool(payload.driver) && payload.estatus === true;
+
     this.apiService
       .ExecColeccion(obj)
       .pipe(takeUntil(this._unsubscribeAll))
@@ -1649,13 +1727,28 @@ export class ConnectionsComponent implements OnInit, OnDestroy {
           this.utilservice.AlertMini(
             'top-end',
             'success',
-            this.isEditMode
+            wasEdit
               ? `Conexión "${payload.id}" actualizada correctamente.`
               : `Conexión "${data?.UpsertedID || payload.id}" registrada correctamente.`,
             3000,
           );
           this.LimpiarForm();
-          this.CargarListaConexiones(true, false);
+          if (isLiveActive) {
+            this.conexionesService
+              .EvaluarConexion(payload, 'establecerconexion')
+              .pipe(takeUntil(this._unsubscribeAll))
+              .subscribe({
+                next: () => {
+                  this.utilservice.AlertMini('top-end', 'info', `Pool en caliente "${payload.id}" actualizado (swap atómico).`, 2800);
+                  this.CargarListaConexiones(true, false);
+                },
+                error: () => {
+                  this.CargarListaConexiones(true, false);
+                },
+              });
+          } else {
+            this.CargarListaConexiones(true, false);
+          }
         },
         error: () => {
           this.isSaving = false;

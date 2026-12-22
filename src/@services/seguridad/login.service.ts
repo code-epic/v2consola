@@ -191,7 +191,7 @@ export class LoginService {
     // Fallback: si falla la criptografía (crypto.subtle no disponible),
     // hacemos el POST sin X-Device-Context (el servidor lo tolera)
     const cryptoPromise = this.sha256
-      .EncryptDeviceContext(deviceContext, environment.Hash.slice(-32))
+      .EncryptDeviceContext(deviceContext, environment.publicAppId.slice(-32))
       .catch((cryptoErr) => {
         console.warn(
           "[LoginService] crypto.subtle falló, continuando sin device context:",
@@ -205,7 +205,7 @@ export class LoginService {
         "X-Skip-Interceptor": "true",
         "Content-Type": "application/json",
         "X-Timestamp": timestamp,
-        "Web-API-key": environment.Hash,
+        "Web-API-key": environment.publicAppId,
       };
       if (ctx) headers["X-Device-Context"] = ctx;
       return { headers: new HttpHeaders(headers) };

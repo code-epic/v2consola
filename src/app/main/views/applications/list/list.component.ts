@@ -28,6 +28,7 @@ import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration, ChartData } from 'chart.js';
 import Swal from 'sweetalert2';
 import { DominioService } from '@services/seguridad/dominio.service';
+import { SandraSkeletonComponent } from 'app/shared/components/sandra-skeleton/sandra-skeleton.component';
 
 import {
   ApiService,
@@ -92,6 +93,7 @@ export interface GitOpTelemetryState {
     NgSelectModule,
     NgxDatatableModule,
     BaseChartDirective,
+    SandraSkeletonComponent,
   ],
 })
 export class ListComponent implements OnInit, OnDestroy {

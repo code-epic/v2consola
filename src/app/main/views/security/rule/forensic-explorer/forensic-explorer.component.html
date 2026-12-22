@@ -158,6 +158,16 @@
       <button
         type="button"
         class="cat-pill"
+        [class.active]="categoriaActiva === 'ibs'"
+        (click)="cambiarCategoria('ibs')">
+        <i class="fa fa-heartbeat"></i>
+        <span>Políticas IBS</span>
+        <span class="cat-count">{{ conteoPorCategoria['ibs'] }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="cat-pill"
         [class.active]="categoriaActiva === 'json'"
         (click)="cambiarCategoria('json')">
         <i class="fa fa-file-code-o"></i>
@@ -192,9 +202,8 @@
       </div>
 
       @if (isLoadingList && archivos.length === 0) {
-        <div class="sidebar-empty-state">
-          <div class="spinner-border spinner-border-sm text-primary mb-1" role="status"></div>
-          <p class="mb-0">Escaneando ./forensic...</p>
+        <div class="p-1">
+          <app-sandra-skeleton variant="form" label="Escaneando ./forensic..."></app-sandra-skeleton>
         </div>
       } @else if (archivosFiltrados.length === 0) {
         <div class="sidebar-empty-state">
@@ -243,9 +252,8 @@
     <!-- PANEL DERECHO: INSPECTOR Y EDITOR EN CALIENTE -->
     <main class="forensic-workspace-card">
       @if (isLoadingFile && !selectedFile) {
-        <div class="workspace-empty">
-          <div class="spinner-border text-primary mb-2" role="status"></div>
-          <h5>Analizando archivo forense...</h5>
+        <div class="p-2 w-100">
+          <app-sandra-skeleton variant="detail" label="Analizando archivo forense..."></app-sandra-skeleton>
         </div>
       } @else if (!selectedFile) {
         <div class="workspace-empty">
@@ -304,13 +312,24 @@
               </button>
             </div>
 
-            <button
-              type="button"
-              class="btn-forensic btn-forensic-primary btn-sm"
-              (click)="abrirModalAgregarItem()">
-              <i class="fa fa-plus"></i>
-              <span>Agregar</span>
-            </button>
+            @if (isIbsPolicyFileName(selectedFile.nombre)) {
+              <button
+                type="button"
+                class="btn-forensic btn-forensic-soft btn-sm"
+                (click)="irAMonitorIbs()"
+                title="Abrir Monitor NOC IBS">
+                <i class="fa fa-heartbeat"></i>
+                <span>Monitor NOC IBS</span>
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="btn-forensic btn-forensic-primary btn-sm"
+                (click)="abrirModalAgregarItem()">
+                <i class="fa fa-plus"></i>
+                <span>Agregar</span>
+              </button>
+            }
 
             @if (!esArchivoProtegido(selectedFile)) {
               <button
@@ -368,6 +387,229 @@
 
         <!-- VISTA 1: INSPECTOR VISUAL DE REGLAS Y ELEMENTOS -->
         @if (vistaInspector === 'visual') {
+          @if (isIbsAllowlistFile) {
+            <!-- EDITOR ESTRUCTURADO: CONTROL DE DESTINOS (ALLOWLIST / ANTI-SSRF) -->
+            <div class="ibs-policy-editor-box">
+              <div class="ibs-policy-banner">
+                <div class="d-flex align-items-center" style="gap: 0.75rem;">
+                  <span class="ibs-banner-orb orb-shield"><i class="fa fa-shield"></i></span>
+                  <div>
+                    <h6 class="mb-25 font-weight-bold">Control de Destinos (Allowlist / Anti-SSRF)</h6>
+                    <small class="text-muted">Restringe IPs, subredes CIDR, puertos y protocolos permitidos para ProbeTarget y PortDiscoveryScanner.</small>
+                  </div>
+                </div>
+                <button type="button" class="btn-forensic btn-forensic-primary btn-sm" (click)="guardarIbsAllowlist()" [disabled]="isSavingFile">
+                  <i class="fa" [ngClass]="isSavingFile ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                  <span>{{ isSavingFile ? 'Guardando...' : 'Guardar Allowlist' }}</span>
+                </button>
+              </div>
+
+              <div class="ibs-subcard">
+                <div class="ibs-subcard-head">
+                  <i class="fa fa-lock"></i>
+                  <span>Reglas de Protección Anti-SSRF</span>
+                </div>
+                <div class="ibs-policy-switches">
+                  <label class="ibs-chk-pill" [class.active]="ibsAllowlistForm.enforce">
+                    <input type="checkbox" [(ngModel)]="ibsAllowlistForm.enforce" />
+                    <i class="fa fa-shield"></i>
+                    <span>Enforce Anti-SSRF</span>
+                  </label>
+                  <label class="ibs-chk-pill" [class.active]="ibsAllowlistForm.block_metadata_ips">
+                    <input type="checkbox" [(ngModel)]="ibsAllowlistForm.block_metadata_ips" />
+                    <i class="fa fa-cloud"></i>
+                    <span>Bloquear Metadata Cloud (169.254.169.254)</span>
+                  </label>
+                  <label class="ibs-chk-pill" [class.active]="ibsAllowlistForm.allow_loopback">
+                    <input type="checkbox" [(ngModel)]="ibsAllowlistForm.allow_loopback" />
+                    <i class="fa fa-desktop"></i>
+                    <span>Permitir Loopback (127.0.0.1)</span>
+                  </label>
+                  <label class="ibs-chk-pill" [class.active]="ibsAllowlistForm.allow_private_ips">
+                    <input type="checkbox" [(ngModel)]="ibsAllowlistForm.allow_private_ips" />
+                    <i class="fa fa-sitemap"></i>
+                    <span>Permitir IPs Privadas (RFC1918)</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="ibs-subcard">
+                <div class="ibs-subcard-head">
+                  <i class="fa fa-server"></i>
+                  <span>Destinos, Subredes CIDR y Puertos Autorizados</span>
+                </div>
+                <div class="row">
+                  <div class="col-md-6 mb-1">
+                    <label class="forensic-field-label">Hosts / IPs Permitidas (separados por coma)</label>
+                    <div class="ibs-input-ico-box">
+                      <i class="fa fa-globe"></i>
+                      <input type="text" class="form-control forensic-input font-monospace"
+                        [(ngModel)]="ibsAllowlistForm.allowed_hosts_text"
+                        placeholder="10.112.2.50, as400.bdt.com.ve" />
+                    </div>
+                  </div>
+                  <div class="col-md-6 mb-1">
+                    <label class="forensic-field-label">Subredes CIDR Permitidas (separadas por coma)</label>
+                    <div class="ibs-input-ico-box">
+                      <i class="fa fa-sitemap"></i>
+                      <input type="text" class="form-control forensic-input font-monospace"
+                        [(ngModel)]="ibsAllowlistForm.allowed_cidrs_text"
+                        placeholder="10.112.0.0/16" />
+                    </div>
+                  </div>
+                  <div class="col-12">
+                    <label class="forensic-field-label">Puertos / Rangos Permitidos (separados por coma)</label>
+                    <div class="ibs-input-ico-box">
+                      <i class="fa fa-plug"></i>
+                      <input type="text" class="form-control forensic-input font-monospace"
+                        [(ngModel)]="ibsAllowlistForm.allowed_ports_text"
+                        placeholder="21, 22, 23, 1433, 1521, 3306, 5432, 9001-9060, 27017" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ibs-subcard">
+                <div class="ibs-subcard-head justify-content-between">
+                  <div class="d-flex align-items-center" style="gap: 0.45rem;">
+                    <i class="fa fa-exchange"></i>
+                    <span>Protocolos de Sondeo Permitidos ({{ ibsAllowlistForm.allowed_protocols.length }})</span>
+                  </div>
+                </div>
+                <div class="ibs-proto-chips">
+                  @for (proto of ibsProtocolsCatalog; track proto) {
+                    <button type="button" class="ibs-proto-chip"
+                      [class.selected]="ibsAllowlistForm.allowed_protocols.includes(proto)"
+                      (click)="toggleIbsProtocol(proto)">
+                      <i class="fa" [ngClass]="ibsAllowlistForm.allowed_protocols.includes(proto) ? 'fa-check-circle' : 'fa-circle-o'"></i>
+                      <span>{{ proto }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            </div>
+          } @else if (isIbsRbacFile) {
+            <!-- EDITOR ESTRUCTURADO: RBAC DE MONITOREO IBS -->
+            <div class="ibs-policy-editor-box">
+              <div class="ibs-policy-banner">
+                <div class="d-flex align-items-center" style="gap: 0.75rem;">
+                  <span class="ibs-banner-orb orb-rbac"><i class="fa fa-users"></i></span>
+                  <div>
+                    <h6 class="mb-25 font-weight-bold">Control de Acceso por Roles (IBS RBAC)</h6>
+                    <small class="text-muted">Mapea los alcances del dominio JWT y asigna usuarios, perfiles y roles de aplicación.</small>
+                  </div>
+                </div>
+                <button type="button" class="btn-forensic btn-forensic-primary btn-sm" (click)="guardarIbsRbac()" [disabled]="isSavingFile">
+                  <i class="fa" [ngClass]="isSavingFile ? 'fa-spinner fa-spin' : 'fa-save'"></i>
+                  <span>{{ isSavingFile ? 'Guardando...' : 'Guardar RBAC' }}</span>
+                </button>
+              </div>
+
+              <div class="ibs-subcard">
+                <div class="ibs-subcard-head justify-content-between">
+                  <div class="d-flex align-items-center" style="gap: 0.45rem;">
+                    <i class="fa fa-sliders"></i>
+                    <span>Modo de Aplicación &amp; Sistema de Dominio</span>
+                  </div>
+                  @if (ibsRbacForm.updated_at) {
+                    <small class="text-muted font-monospace">{{ ibsRbacForm.updated_at }}</small>
+                  }
+                </div>
+
+                <div class="ibs-policy-switches mb-1">
+                  <label class="ibs-chk-pill" [class.active]="ibsRbacForm.enforce">
+                    <input type="checkbox" [(ngModel)]="ibsRbacForm.enforce" />
+                    <i class="fa fa-shield"></i>
+                    <span>Enforce RBAC</span>
+                  </label>
+                  <label class="ibs-chk-pill" [class.active]="ibsRbacForm.audit_only">
+                    <input type="checkbox" [(ngModel)]="ibsRbacForm.audit_only" />
+                    <i class="fa fa-eye"></i>
+                    <span>Solo Auditoría (audit_only)</span>
+                  </label>
+                </div>
+
+                <div class="row">
+                  <div class="col-md-4 mb-1 mb-md-0">
+                    <label class="forensic-field-label">Sistema de Dominio (<code>domain_system_id</code>)</label>
+                    <div class="ibs-input-ico-box">
+                      <i class="fa fa-cube"></i>
+                      <input type="text" class="form-control forensic-input font-monospace"
+                        [(ngModel)]="ibsRbacForm.domain_system_id"
+                        placeholder="sandra.app.consola" />
+                    </div>
+                  </div>
+                  <div class="col-md-8">
+                    <label class="forensic-field-label">Mapeo Alcance Dominio → Rol IBS</label>
+                    <div class="ibs-domain-map-grid">
+                      <div class="map-cell">
+                        <span><i class="fa fa-eye mr-25"></i>SOLO_LECTURA</span>
+                        <select class="form-control form-control-sm forensic-input" [(ngModel)]="ibsRbacForm.dominio_acceso_map.SOLO_LECTURA">
+                          @for (rk of ibsRbacRoleKeys; track rk) { <option [value]="rk">{{ rk }}</option> }
+                        </select>
+                      </div>
+                      <div class="map-cell">
+                        <span><i class="fa fa-user-plus mr-25"></i>DELEGADO</span>
+                        <select class="form-control form-control-sm forensic-input" [(ngModel)]="ibsRbacForm.dominio_acceso_map.DELEGADO">
+                          @for (rk of ibsRbacRoleKeys; track rk) { <option [value]="rk">{{ rk }}</option> }
+                        </select>
+                      </div>
+                      <div class="map-cell">
+                        <span><i class="fa fa-pencil mr-25"></i>LECTURA_ESCRITURA</span>
+                        <select class="form-control form-control-sm forensic-input" [(ngModel)]="ibsRbacForm.dominio_acceso_map.LECTURA_ESCRITURA">
+                          @for (rk of ibsRbacRoleKeys; track rk) { <option [value]="rk">{{ rk }}</option> }
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ibs-subcard">
+                <div class="ibs-subcard-head">
+                  <i class="fa fa-id-badge"></i>
+                  <span>Definición de Roles NOC ({{ ibsRbacRoleKeys.length }})</span>
+                </div>
+                <div class="ibs-rbac-roles-grid">
+                  @for (rk of ibsRbacRoleKeys; track rk) {
+                    <div class="ibs-rbac-role-card" [ngClass]="'role-accent-' + rk">
+                      <div class="role-card-head">
+                        <span class="d-inline-flex align-items-center" style="gap: 0.4rem;">
+                          <i class="fa" [ngClass]="rk === 'administrador' ? 'fa-star' : (rk === 'editor_reglas' ? 'fa-pencil-square-o' : (rk === 'operador_noc' ? 'fa-wrench' : 'fa-eye'))"></i>
+                          <strong>{{ rk }}</strong>
+                        </span>
+                        <span class="role-tag">ROL IBS</span>
+                      </div>
+                      <div class="mb-50">
+                        <label class="forensic-field-label mb-25">Usuarios (coma)</label>
+                        <div class="ibs-input-ico-box">
+                          <i class="fa fa-user"></i>
+                          <input type="text" class="form-control form-control-sm forensic-input font-monospace"
+                            [(ngModel)]="ibsRbacForm.roles[rk].users_text" placeholder="root, xterm" />
+                        </div>
+                      </div>
+                      <div class="mb-50">
+                        <label class="forensic-field-label mb-25">Perfiles (coma)</label>
+                        <div class="ibs-input-ico-box">
+                          <i class="fa fa-address-card-o"></i>
+                          <input type="text" class="form-control form-control-sm forensic-input"
+                            [(ngModel)]="ibsRbacForm.roles[rk].profiles_text" placeholder="Administrador, Operador" />
+                        </div>
+                      </div>
+                      <div>
+                        <label class="forensic-field-label mb-25">App Roles (coma)</label>
+                        <div class="ibs-input-ico-box">
+                          <i class="fa fa-tag"></i>
+                          <input type="text" class="form-control form-control-sm forensic-input font-monospace"
+                            [(ngModel)]="ibsRbacForm.roles[rk].app_roles_text" [placeholder]="rk" />
+                        </div>
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+            </div>
+          } @else {
           <div class="rules-toolbar">
             <div class="rules-search-input">
               <i class="fa fa-search"></i>
@@ -475,6 +717,7 @@
                 </ngb-pagination>
               </div>
             }
+          }
           }
         }
 
@@ -762,6 +1005,16 @@
   </div>
 
   <div class="forensic-modal-body">
+    <div class="d-flex align-items-center flex-wrap mb-1" style="gap: 0.45rem;">
+      <small class="text-muted font-weight-bold mr-50">Plantillas rápidas IBS:</small>
+      <button type="button" class="btn-forensic btn-forensic-soft btn-sm" (click)="aplicarPlantillaIbsEnCrear('allowlist')">
+        <i class="fa fa-shield"></i> ibs_allowlist.json (Anti-SSRF)
+      </button>
+      <button type="button" class="btn-forensic btn-forensic-soft btn-sm" (click)="aplicarPlantillaIbsEnCrear('rbac')">
+        <i class="fa fa-users"></i> ibs_rbac.json (Roles NOC)
+      </button>
+    </div>
+
     <div class="row mb-2">
       <div class="col-md-7 mb-1 mb-md-0">
         <label class="forensic-field-label">Nombre del Archivo</label>

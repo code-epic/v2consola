@@ -1935,7 +1935,7 @@ export class FunctionsComponent implements OnInit, OnDestroy {
       contenido: 'Importar Funciones',
       cantidad: 0,
       estatus: 0,
-      usuario: environment.Hash,
+      usuario: environment.publicAppId,
     };
 
     this.xAPI = {} as IAPICore;  

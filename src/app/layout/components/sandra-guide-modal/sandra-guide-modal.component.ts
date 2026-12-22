@@ -29,6 +29,9 @@ import {
 })
 export class SandraGuideModalComponent implements OnInit, OnDestroy {
   public searchTerm: string = '';
+  public selectedCategory: string = 'ALL';
+  public moduleSearchTerm: string = '';
+  public moduleToneFilter: string = 'ALL';
   private _sub?: Subscription;
 
   constructor(
@@ -40,9 +43,37 @@ export class SandraGuideModalComponent implements OnInit, OnDestroy {
     this._sub = this.guideService.state$.subscribe((st) => {
       if (st.isOpen) {
         this.searchTerm = '';
+        this.selectedCategory = 'ALL';
+        this.moduleSearchTerm = '';
+        this.moduleToneFilter = 'ALL';
       }
       this.cdr.detectChanges();
     });
+  }
+
+  private normalizeText(val: string): string {
+    return (val || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+  }
+
+  public get globalCategories(): string[] {
+    const set = new Set<string>();
+    for (const t of this.guideService.topics) {
+      if (t.category) set.add(t.category);
+    }
+    return Array.from(set);
+  }
+
+  public clearGlobalFilters(): void {
+    this.searchTerm = '';
+    this.selectedCategory = 'ALL';
+  }
+
+  public clearModuleFilters(): void {
+    this.moduleSearchTerm = '';
+    this.moduleToneFilter = 'ALL';
   }
 
   ngOnDestroy(): void {
@@ -67,27 +98,55 @@ export class SandraGuideModalComponent implements OnInit, OnDestroy {
     return mod.topics.find((t) => t.id === this.state.activeTopicId) || mod.topics[0];
   }
 
-  public get filteredTopics(): SandraGuideTopic[] {
-    const q = (this.searchTerm || '')
-      .trim()
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
-    if (!q) return this.guideService.topics;
+  public get filteredModuleTopics(): SandraModuleSubTopic[] {
+    const mod = this.activeModuleGuide;
+    if (!mod) return [];
+    const q = this.normalizeText(this.moduleSearchTerm.trim());
+    if (!q) return mod.topics;
+    return mod.topics.filter((sub) => {
+      const hay = this.normalizeText([
+        sub.shortTitle,
+        sub.title,
+        sub.badge,
+        sub.summary,
+        sub.actionTip,
+        ...(sub.fields || []).map((f) => `${f.name} ${f.meaning} ${f.example || ''}`),
+        ...(sub.examples || []).map((e) => `${e.title} ${e.code} ${e.note || ''}`),
+        ...(sub.points || []).map((p) => `${p.label} ${p.desc}`),
+      ].join(' '));
+      return hay.includes(q);
+    });
+  }
 
+  public get filteredModulePoints() {
+    const pts = this.activeModuleSubTopic?.points || [];
+    const tone = this.moduleToneFilter;
+    const q = this.normalizeText(this.moduleSearchTerm.trim());
+    return pts.filter((p) => {
+      if (tone !== 'ALL' && (p.tone || 'info') !== tone) return false;
+      if (!q) return true;
+      return this.normalizeText(`${p.label} ${p.desc}`).includes(q);
+    });
+  }
+
+  public get filteredTopics(): SandraGuideTopic[] {
+    const q = this.normalizeText(this.searchTerm.trim());
     return this.guideService.topics.filter((t) => {
-      const hay = [
+      if (this.selectedCategory !== 'ALL' && t.category !== this.selectedCategory) {
+        return false;
+      }
+      if (!q) return true;
+      const hay = this.normalizeText([
         t.shortTitle,
         t.title,
         t.category,
         t.badge,
         t.summary,
+        t.actionTip,
         ...(t.keywords || []),
-      ]
-        .join(' ')
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '');
+        ...(t.steps || []),
+        ...(t.points || []).map((p) => `${p.label} ${p.desc}`),
+      ].join(' '));
       return hay.includes(q);
     });
   }

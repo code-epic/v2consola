@@ -747,6 +747,13 @@ $matte-rose-text: #824e4e;
     align-items: center;
     justify-content: space-between;
     gap: 0.6rem;
+    min-width: 0;
+
+    > .d-flex:first-child {
+      flex: 1 1 0%;
+      min-width: 0;
+      overflow: hidden;
+    }
 
     .app-project-tag {
       display: block;
@@ -756,14 +763,20 @@ $matte-rose-text: #824e4e;
       letter-spacing: 0.05em;
       color: $matte-text-muted;
       margin-bottom: 1px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .app-title-matte {
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-weight: 700;
       color: $matte-text-main;
       margin: 0;
       width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
 
@@ -820,6 +833,8 @@ $matte-rose-text: #824e4e;
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 0.5rem;
+      min-width: 0;
       font-size: 0.76rem;
       padding-bottom: 0.4rem;
       border-bottom: 1px dashed #f0f3f7;
@@ -834,6 +849,8 @@ $matte-rose-text: #824e4e;
         font-weight: 500;
         display: inline-flex;
         align-items: center;
+        flex-shrink: 0;
+        white-space: nowrap;
       }
 
       .meta-value {
@@ -841,6 +858,12 @@ $matte-rose-text: #824e4e;
         font-weight: 600;
         display: inline-flex;
         align-items: center;
+        justify-content: flex-end;
+        min-width: 0;
+        max-width: 62%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .meta-value-mono {
@@ -852,6 +875,11 @@ $matte-rose-text: #824e4e;
         padding: 0.1rem 0.45rem;
         border-radius: 4px;
         border: 1px solid $matte-border;
+        min-width: 0;
+        max-width: 62%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
 
       .lang-chip {
@@ -873,10 +901,19 @@ $matte-rose-text: #824e4e;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
     font-size: 0.75rem;
     font-weight: 600;
     color: $matte-text-secondary;
     transition: all 0.18s ease;
+
+    .footer-action-text {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
 
     .footer-arrow-box {
       width: 24px;

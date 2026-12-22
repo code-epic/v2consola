@@ -45,10 +45,7 @@
 
       <!-- Loading State -->
       @if (loading) {
-        <div class="state-card">
-          <div class="spinner-border text-primary" role="status"></div>
-          <p class="state-text">Cargando métricas de sensores...</p>
-        </div>
+        <app-sandra-skeleton variant="stats-table" [rows]="6" label="Cargando métricas de sensores..."></app-sandra-skeleton>
       }
 
       <!-- Empty State -->

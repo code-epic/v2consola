@@ -583,6 +583,28 @@ export const SANDRA_MODULE_GUIDES: Record<string, SandraModuleGuide> = {
         ],
         actionTip: 'Presiona ESC en cualquier momento para cerrar el modal o guía abierta sin perder el contexto del tablero.',
       },
+      {
+        id: 'histeresis',
+        shortTitle: 'Histéresis (Anti-Flapping)',
+        icon: 'shield',
+        badge: 'ESTABILIDAD SRE',
+        title: 'Histéresis: Estabilización de Estados y Prevención de Falsas Alarmas',
+        summary:
+          'La histéresis en el monitor IBS evita el efecto rebote (flapping) ante micro-cortes o picos aislados de red: exige acumulación de fallos consecutivos antes de confirmar una caída o abrir el Circuit Breaker.',
+        fields: [
+          { name: 'consecutive_failures', meaning: 'Cantidad de sondeos fallidos seguidos acumulados por el canal antes de escalar severidad.', example: '3 fallos seguidos' },
+          { name: 'red_cycles', meaning: 'Ciclos completos en estado ROJO confirmados tras superar la ventana de tolerancia.', example: '2 ciclos ROJO' },
+          { name: 'failure_threshold', meaning: 'Umbral de fallos consecutivos configurado en targets.json para activar el Circuit Breaker.', example: '3' },
+          { name: 'circuit_breaker_backoff_ms', meaning: 'Tiempo de enfriamiento en el que se pausa el sondeo agresivo cuando el CB está abierto.', example: '30000 ms' },
+        ],
+        points: [
+          { label: 'Anti-Flapping en Red', desc: 'Un único timeout aislado marca advertencia sin disparar alarma crítica ni abrir el circuito de inmediato.', tone: 'yellow' },
+          { label: 'Confirmación en Inspector', desc: 'En el Inspector de Canal la métrica «Fallos / Ciclos Rojo» muestra exactamente la histéresis acumulada en tiempo real.', tone: 'info' },
+          { label: 'Disparo de Circuit Breaker', desc: 'Al alcanzar failure_threshold, el canal entra en CB abierto y protege los prestart jobs del AS/400 contra saturación.', tone: 'red' },
+          { label: 'Recuperación Limpia', desc: 'Al responder correctamente en L4 y L7, consecutive_failures vuelve a 0 y el canal retorna a VERDE.', tone: 'green' },
+        ],
+        actionTip: 'Abre el Inspector de cualquier canal en el NOC para revisar su contador «Fallos / Ciclos Rojo» y confirmar si está en caída real o en histéresis transitoria.',
+      },
     ],
   },
 

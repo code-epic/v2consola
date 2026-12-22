@@ -18,7 +18,7 @@
               </a>
 
               @if (canViewCacheRam) {
-                <a routerLink="/tools/applications/api-cache" class="btn-pastel-back" ngbTooltip="Ir al Monitor de Caché RAM">
+                <a *sandraPriv="'monitor_api'; route: 'tools/applications'" routerLink="/tools/applications/api-cache" class="btn-pastel-back" ngbTooltip="Ir al Monitor de Caché RAM">
                   <span [data-feather]="'cpu'" [size]="13"></span>
                   <span>Caché RAM</span>
                 </a>

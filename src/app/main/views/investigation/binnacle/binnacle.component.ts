@@ -7,6 +7,7 @@ import { CoreCommonModule } from "@core/common.module";
 import { CoreDirectivesModule } from "@core/directives/directives";
 import { CorePipesModule } from "@core/pipes/pipes.module";
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
+import { SandraSkeletonComponent } from "app/shared/components/sandra-skeleton/sandra-skeleton.component";
 import { ApiService, IAPICore } from "@services/apicore/api.service";
 import { environment } from "environments/environment";
 import { DominioService } from "@services/seguridad/dominio.service";
@@ -28,6 +29,7 @@ import { UtilService } from "@services/util/util.service";
     CoreDirectivesModule,
     CorePipesModule,
     ContentHeaderComponent,
+    SandraSkeletonComponent,
   ]
 })
 export class BinnacleComponent implements OnInit {

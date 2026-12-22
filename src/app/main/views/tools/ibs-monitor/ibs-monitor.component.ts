@@ -16,8 +16,8 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { NgbModal, NgbModule } from '@ng-bootstrap/ng-bootstrap';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { CodemirrorModule } from '@ctrl/ngx-codemirror';
-import { Subject, Subscription } from 'rxjs';
-import { takeUntil } from 'rxjs/operators';
+import { Subject, Subscription, forkJoin, of } from 'rxjs';
+import { catchError, takeUntil } from 'rxjs/operators';
 import Swal from 'sweetalert2';
 
 import {
@@ -407,10 +407,142 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
       ],
       actionTip: 'Pasa el cursor sobre cualquier chip inferior para resaltar esa curva, haz clic para ocultarla/mostrarla, o pulsa «Pausar» para inspeccionar un pico.',
     },
+    {
+      id: 'multi-protocol',
+      shortTitle: 'Protocolos L4 / L7',
+      icon: 'globe',
+      badge: 'MULTI-PROTOCOLO',
+      title: 'Sondeo Multi-Protocolo sin Romper AS/400',
+      summary:
+        'Además del framing EBCDIC clásico (ECHO0001 → ECHO0000), el motor soporta sondeos L7 no intrusivos para transferencia de archivos, terminales y bases de datos.',
+      points: [
+        {
+          label: 'ebcdic_echo (AS/400)',
+          desc: 'Trama EBCDIC con cabecera Big-Endian de 2 bytes. Si el socket conecta pero no devuelve ECHO0000, clasifica ORANGE (MSGW / INVALID_FRAME).',
+          tone: 'green',
+        },
+        {
+          label: 'ftp / sftp / ssh / telnet / tcp',
+          desc: 'Valida banner 220 (FTP), SSH-2.0 (SSH/SFTP sin intentos de login), negociación IAC (Telnet) o solo handshake TCP/TLS sin ruido en auth.log.',
+          tone: 'info',
+        },
+        {
+          label: 'postgres / mysql / mssql / mongodb / oracle',
+          desc: 'Sondeo wire-protocol L7 sin credenciales (SSLRequest, Handshake v10, TDS Prelogin, OP_MSG hello, TNS Connect).',
+          tone: 'yellow',
+        },
+        {
+          label: 'db_driver (Pool Sandra)',
+          desc: 'Ejecuta PingContext real usando un driver_id registrado en Sandra (ej. DLCAR, MGDBA) sin duplicar contraseñas en targets.json.',
+          tone: 'green',
+        },
+      ],
+      actionTip: 'Usa los modelos rápidos al crear un canal para autocompletar puerto, dominio, etiquetas y protocolo.',
+    },
+    {
+      id: 'security-policies',
+      shortTitle: 'Allowlist & RBAC',
+      icon: 'lock',
+      badge: 'SEGURIDAD ZERO-TRUST',
+      title: 'Guía de Reglas: Allowlist Anti-SSRF y RBAC NOC',
+      summary:
+        'Las políticas ibs_allowlist.json e ibs_rbac.json protegen el motor contra escaneos no autorizados (SSRF) y controlan quién puede operar, editar o auditar canales.',
+      points: [
+        {
+          label: 'ibs_allowlist.json (Anti-SSRF)',
+          desc: 'Si enforce=true, ProbeTarget y el escáner solo conectan a hosts, subredes CIDR, puertos/rangos y protocolos explícitamente autorizados. block_metadata_ips bloquea 169.254.169.254.',
+          tone: 'red',
+        },
+        {
+          label: 'Heredar Reglas Activas',
+          desc: 'Desde el modal de Políticas de Seguridad puedes pulsar «Heredar canales activos» para incorporar automáticamente hosts, puertos y protocolos ya configurados en el monitor.',
+          tone: 'info',
+        },
+        {
+          label: 'ibs_rbac.json (Roles & Dominio)',
+          desc: 'Mapea el alcance del JWT (SOLO_LECTURA → observador, DELEGADO → operador_noc, LECTURA_ESCRITURA → editor_reglas) y asigna usuarios, perfiles y app_roles.',
+          tone: 'green',
+        },
+        {
+          label: 'audit_only (Modo Observación)',
+          desc: 'Cuando audit_only=true, las acciones fuera de rol se registran en auditoría sin bloquear la operación mientras afinas los permisos.',
+          tone: 'yellow',
+        },
+      ],
+      actionTip: 'Puedes editar y aplicar en caliente tanto ibs_allowlist.json como ibs_rbac.json directamente desde el botón de escudo en la cabecera del NOC.',
+    },
+    {
+      id: 'histeresis',
+      shortTitle: 'Histéresis (Anti-Flapping)',
+      icon: 'sliders',
+      badge: 'ESTABILIDAD SRE',
+      title: 'Histéresis: Estabilización de Estados y Anti-Flapping',
+      summary:
+        'La histéresis impide que un micro-corte aislado dispare falsas alarmas o cambios bruscos de color (flapping). El motor exige fallos consecutivos antes de confirmar baja y abrir el Circuit Breaker.',
+      points: [
+        {
+          label: '¿Qué es la Histéresis?',
+          desc: 'Es la memoria de transición del canal: en vez de reaccionar a un solo pulso perdido, evalúa la tendencia mediante consecutive_failures y red_cycles.',
+          tone: 'info',
+        },
+        {
+          label: 'Fallos / Ciclos Rojo (Inspector)',
+          desc: 'En el detalle de cada canal (Fallos / Ciclos Rojo), ves cuántos fallos seguidos lleva frente a los ciclos ROJO confirmados tras superar failure_threshold.',
+          tone: 'yellow',
+        },
+        {
+          label: 'Protección de Prestart Jobs (CB)',
+          desc: 'Cuando la histéresis confirma caída sostenida, el Circuit Breaker se abre durante circuit_breaker_backoff_ms para no agotar jobs del AS/400.',
+          tone: 'red',
+        },
+        {
+          label: 'Recuperación Automática',
+          desc: 'Cuando el canal vuelve a responder OK en L4 y L7, el contador de histéresis se reinicia a 0 y restablece el semáforo en VERDE.',
+          tone: 'green',
+        },
+      ],
+      actionTip: 'Ajusta failure_threshold y circuit_breaker_backoff_ms en la configuración de targets.json si tu red tiene latencias intermitentes.',
+    },
   ];
+
+  public helpSearchTerm: string = '';
+  public helpToneFilter: string = 'ALL';
 
   public get currentHelpTopic() {
     return this.nocHelpTopics.find((t) => t.id === this.activeHelpTopic) || this.nocHelpTopics[0];
+  }
+
+  public get filteredHelpTopics() {
+    const q = (this.helpSearchTerm || '').trim().toLowerCase();
+    if (!q) return this.nocHelpTopics;
+    return this.nocHelpTopics.filter((t) => {
+      const hay = [
+        t.shortTitle,
+        t.title,
+        t.badge,
+        t.summary,
+        t.actionTip,
+        ...(t.points || []).map((p) => `${p.label} ${p.desc}`),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  public get filteredHelpPoints() {
+    const pts = this.currentHelpTopic?.points || [];
+    const q = (this.helpSearchTerm || '').trim().toLowerCase();
+    return pts.filter((p) => {
+      if (this.helpToneFilter !== 'ALL' && (p.tone || 'info') !== this.helpToneFilter) return false;
+      if (!q) return true;
+      return `${p.label} ${p.desc}`.toLowerCase().includes(q);
+    });
+  }
+
+  public clearHelpFilters(): void {
+    this.helpSearchTerm = '';
+    this.helpToneFilter = 'ALL';
   }
 
   public abrirGuiaNoc(topicId: string = 'noc', event?: Event): void {
@@ -509,9 +641,13 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
   public ruleFiles: IBSRuleFileSummary[] = [];
   public ruleSearchTerm: string = '';
   public isLoadingRulesList: boolean = false;
+  public rulesListError: string = '';
   public selectedRuleFile: string = 'targets.json';
   public activeRuleRead: IBSRuleReadResponse | null = null;
   public isLoadingRuleRead: boolean = false;
+  public ruleReadError: string = '';
+  private activeRuleReadSub?: Subscription;
+  private ruleReadCache = new Map<string, IBSRuleReadResponse>();
   public ruleEditorMode: 'visual' | 'json' = 'visual';
   public ruleJsonText: string = '';
   public ruleTargetSearch: string = '';
@@ -548,6 +684,142 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
   public targetForm: IBSTargetConfig = this.crearTargetVacio();
   public targetTagsText: string = '';
   public isSavingTarget: boolean = false;
+  public targetFormSubmitted: boolean = false;
+  public targetFormErrors: Record<string, string> = {};
+  public registeredDrivers: Array<{ id: string; label: string; host?: string; port?: number; driver?: string }> = [];
+  public isLoadingDriversList: boolean = false;
+
+  public readonly protocolCatalog: Array<{
+    id: string;
+    label: string;
+    group: string;
+    defaultPort: number;
+    defaultDomain: string;
+    defaultTags: string[];
+    hint: string;
+    badge: string;
+  }> = [
+    {
+      id: 'ebcdic_echo',
+      label: 'AS/400 EBCDIC Echo (Estándar)',
+      group: 'AS/400 & Mainframe',
+      defaultPort: 8471,
+      defaultDomain: 'Core Bancario',
+      defaultTags: ['AS400', 'IBS'],
+      hint: 'Trama L7 2B Big-Endian (ECHO0001 → ECHO0000)',
+      badge: 'EBCDIC',
+    },
+    {
+      id: 'tcp',
+      label: 'TCP Puro (Solo L4 / TLS)',
+      group: 'Red & Transferencia',
+      defaultPort: 80,
+      defaultDomain: 'Infraestructura',
+      defaultTags: ['TCP', 'L4'],
+      hint: 'Valida únicamente handshake TCP (+ TLS si está activo)',
+      badge: 'TCP',
+    },
+    {
+      id: 'ftp',
+      label: 'FTP (Banner 220)',
+      group: 'Red & Transferencia',
+      defaultPort: 21,
+      defaultDomain: 'Transferencias',
+      defaultTags: ['FTP', 'TRANSFER'],
+      hint: 'Lee banner ASCII 220 y envía QUIT limpio',
+      badge: 'FTP',
+    },
+    {
+      id: 'telnet',
+      label: 'Telnet (IAC / Banner)',
+      group: 'Red & Transferencia',
+      defaultPort: 23,
+      defaultDomain: 'Infraestructura',
+      defaultTags: ['TELNET'],
+      hint: 'Valida negociación IAC (0xFF) o banner ASCII',
+      badge: 'TELNET',
+    },
+    {
+      id: 'ssh',
+      label: 'SSH (Banner RFC 4253)',
+      group: 'Red & Transferencia',
+      defaultPort: 22,
+      defaultDomain: 'Infraestructura',
+      defaultTags: ['SSH'],
+      hint: 'Lee banner SSH- sin intentar autenticación (sin ruido en auth.log)',
+      badge: 'SSH',
+    },
+    {
+      id: 'sftp',
+      label: 'SFTP (Subsistema SSH)',
+      group: 'Red & Transferencia',
+      defaultPort: 22,
+      defaultDomain: 'Transferencias',
+      defaultTags: ['SFTP', 'B2B'],
+      hint: 'Verifica demonio SSH/SFTP en L7 sin credenciales',
+      badge: 'SFTP',
+    },
+    {
+      id: 'postgres',
+      label: 'PostgreSQL (Wire SSLRequest)',
+      group: 'Bases de Datos (Wire L7)',
+      defaultPort: 5432,
+      defaultDomain: 'Bases de datos',
+      defaultTags: ['POSTGRES', 'DB'],
+      hint: 'Envía SSLRequest 8B (S/N) sin usuario ni clave',
+      badge: 'PGSQL',
+    },
+    {
+      id: 'mysql',
+      label: 'MySQL / MariaDB (Handshake)',
+      group: 'Bases de Datos (Wire L7)',
+      defaultPort: 3306,
+      defaultDomain: 'Bases de datos',
+      defaultTags: ['MYSQL', 'DB'],
+      hint: 'Lee Initial Handshake Packet v10',
+      badge: 'MYSQL',
+    },
+    {
+      id: 'mssql',
+      label: 'SQL Server (TDS Prelogin)',
+      group: 'Bases de Datos (Wire L7)',
+      defaultPort: 1433,
+      defaultDomain: 'Bases de datos',
+      defaultTags: ['MSSQL', 'DB'],
+      hint: 'Envía TDS 7.x PRELOGIN (0x12) sin credenciales',
+      badge: 'MSSQL',
+    },
+    {
+      id: 'mongodb',
+      label: 'MongoDB (OP_MSG hello)',
+      group: 'Bases de Datos (Wire L7)',
+      defaultPort: 27017,
+      defaultDomain: 'Bases de datos',
+      defaultTags: ['MONGODB', 'DB'],
+      hint: 'Envía OP_MSG { hello: 1 } sin credenciales',
+      badge: 'MONGO',
+    },
+    {
+      id: 'oracle',
+      label: 'Oracle (TNS Listener)',
+      group: 'Bases de Datos (Wire L7)',
+      defaultPort: 1521,
+      defaultDomain: 'Bases de datos',
+      defaultTags: ['ORACLE', 'TNS'],
+      hint: 'Envía paquete TNS CONNECT (ACCEPT/REFUSE)',
+      badge: 'ORACLE',
+    },
+    {
+      id: 'db_driver',
+      label: 'Driver Registrado Sandra (Pool)',
+      group: 'Pool Autenticado Sandra',
+      defaultPort: 5432,
+      defaultDomain: 'Bases de datos',
+      defaultTags: ['DB_DRIVER', 'POOL'],
+      hint: 'Ejecuta PingContext real usando un driver_id de Sandra',
+      badge: 'DB_DRIVER',
+    },
+  ];
 
   // Modal Nuevo Archivo JSON en ./rules_ibs/
   public newFileName: string = '';
@@ -555,6 +827,170 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
   public newFileAutoStart: boolean = true;
   public newFileWsBroadcast: boolean = true;
   public isCreatingFile: boolean = false;
+
+  // Modal de Políticas de Seguridad (forensic/ibs_allowlist.json & ibs_rbac.json)
+  public securityPolicyTab: 'allowlist' | 'rbac' = 'allowlist';
+  public isLoadingSecurityPolicies: boolean = false;
+  public ibsAllowlistPolicy: any = null;
+  public ibsRbacPolicy: any = null;
+  public ibsAllowlistError: string = '';
+  public ibsRbacError: string = '';
+  public readonly ibsRbacRoleKeys: string[] = [
+    'observador',
+    'operador_noc',
+    'editor_reglas',
+    'administrador',
+  ];
+  public readonly ibsProtocolsCatalog: string[] = [
+    'ebcdic_echo',
+    'tcp_only',
+    'tls_handshake',
+    'ftp',
+    'sftp',
+    'ssh',
+    'telnet',
+    'postgres',
+    'mysql',
+    'mongodb',
+    'mssql',
+    'oracle',
+    'db_driver',
+  ];
+  public isSavingSecurityPolicy: boolean = false;
+  public ibsAllowlistEdit = {
+    enforce: true,
+    block_metadata_ips: true,
+    allow_loopback: false,
+    allow_private_ips: false,
+    allowed_hosts_text: '',
+    allowed_cidrs_text: '',
+    allowed_ports_text: '',
+    allowed_protocols: [] as string[],
+  };
+  public ibsRbacEdit = {
+    enforce: true,
+    audit_only: false,
+    domain_system_id: 'sandra.app.consola',
+    dominio_acceso_map: {
+      SOLO_LECTURA: 'observador',
+      DELEGADO: 'operador_noc',
+      LECTURA_ESCRITURA: 'editor_reglas',
+    },
+    roles: {
+      observador: { users_text: '', profiles_text: 'Observador, Auditor', app_roles_text: 'observador' },
+      operador_noc: { users_text: '', profiles_text: 'Operador NOC, Operador', app_roles_text: 'operador_noc' },
+      editor_reglas: { users_text: '', profiles_text: 'Editor IBS, Programador', app_roles_text: 'editor_reglas' },
+      administrador: { users_text: 'root, xterm', profiles_text: 'Administrador', app_roles_text: 'administrador' },
+    } as Record<string, { users_text: string; profiles_text: string; app_roles_text: string }>,
+    updated_at: '',
+  };
+
+  // Modelos rápidos, códigos sugeridos y autocompletados de dominio/etiquetas
+  public selectedChannelPresetId: string = '';
+  public channelCodeSuggestions: Array<{ code: string; title: string; badge: string; tone: string }> = [];
+  public readonly channelPresets: Array<{
+    id: string;
+    label: string;
+    faIcon: string;
+    tone: 'violet' | 'mint' | 'sky' | 'amber';
+    name: string;
+    title: string;
+    domain: string;
+    protocol: string;
+    port: number;
+    tags: string[];
+    sla_green_ms: number;
+    sla_yellow_ms: number;
+    driver_id?: string;
+  }> = [
+    {
+      id: 'ibs-core',
+      label: 'AS/400 Core',
+      faIcon: 'fa-microchip',
+      tone: 'violet',
+      name: 'IBS-CORE-01',
+      title: 'Core Bancario AS/400',
+      domain: 'Core Bancario',
+      protocol: 'ebcdic_echo',
+      port: 8471,
+      tags: ['AS400', 'IBS', 'CORE'],
+      sla_green_ms: 250,
+      sla_yellow_ms: 900,
+    },
+    {
+      id: 'ibs-atm',
+      label: 'Red ATM',
+      faIcon: 'fa-credit-card',
+      tone: 'amber',
+      name: 'IBS-ATM',
+      title: 'Red de Cajeros Automáticos (ATM)',
+      domain: 'Red de Cajeros (ATM)',
+      protocol: 'ebcdic_echo',
+      port: 8472,
+      tags: ['AS400', 'ATM', 'CRITICO'],
+      sla_green_ms: 200,
+      sla_yellow_ms: 800,
+    },
+    {
+      id: 'sftp-b2b',
+      label: 'SFTP B2B',
+      faIcon: 'fa-exchange',
+      tone: 'mint',
+      name: 'SFTP-B2B',
+      title: 'Servidor SFTP B2B',
+      domain: 'Transferencias',
+      protocol: 'sftp',
+      port: 22,
+      tags: ['SFTP', 'B2B', 'TRANSFER'],
+      sla_green_ms: 200,
+      sla_yellow_ms: 800,
+    },
+    {
+      id: 'pg-dlcar',
+      label: 'PostgreSQL Driver',
+      faIcon: 'fa-database',
+      tone: 'sky',
+      name: 'PG-DLCAR',
+      title: 'PostgreSQL DLCAR',
+      domain: 'Bases de datos',
+      protocol: 'db_driver',
+      driver_id: 'DLCAR',
+      port: 5432,
+      tags: ['DB_DRIVER', 'POSTGRES', 'DB'],
+      sla_green_ms: 150,
+      sla_yellow_ms: 600,
+    },
+    {
+      id: 'ftp-pagos',
+      label: 'FTP Lotes',
+      faIcon: 'fa-cloud-upload',
+      tone: 'mint',
+      name: 'FTP-BATCH',
+      title: 'Servidor FTP Compensación',
+      domain: 'Transferencias',
+      protocol: 'ftp',
+      port: 21,
+      tags: ['FTP', 'TRANSFER'],
+      sla_green_ms: 200,
+      sla_yellow_ms: 800,
+    },
+    {
+      id: 'oracle-core',
+      label: 'Oracle TNS',
+      faIcon: 'fa-server',
+      tone: 'amber',
+      name: 'ORA-CORE',
+      title: 'Listener Oracle Principal',
+      domain: 'Bases de datos',
+      protocol: 'oracle',
+      port: 1521,
+      tags: ['ORACLE', 'TNS', 'DB'],
+      sla_green_ms: 180,
+      sla_yellow_ms: 700,
+    },
+  ];
+  public domainSuggestions: string[] = [];
+  public tagSuggestions: string[] = [];
 
   // Perfil Configurable, Compartido y Heredado
   public profile: IBSDashboardProfile = this.cloneProfile(DEFAULT_BASE_PROFILE);
@@ -1969,58 +2405,88 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
   // CRUD EN CALIENTE DE ./rules_ibs/* (CON TITLE Y DOMAIN)
   // =========================================================================
 
-  public cargarListaReglas(selectFirstIfEmpty: boolean = true): void {
+  public cargarListaReglas(selectFirstIfEmpty: boolean = true, forceRead: boolean = false): void {
     this.isLoadingRulesList = true;
+    this.rulesListError = '';
     this.apiService.IBSRulesList(this.ruleSearchTerm, 20).subscribe({
       next: (res) => {
         this.isLoadingRulesList = false;
         this.rulesListResponse = res;
-        this.ruleFiles = res?.archivos || [];
+        if (Array.isArray(res?.archivos)) {
+          this.ruleFiles = res.archivos;
+        }
 
         if (this.ruleFiles.length > 0) {
           const exists = this.ruleFiles.some((f) => f.nombre === this.selectedRuleFile);
-          if (!exists && selectFirstIfEmpty) {
+          if (!exists || (selectFirstIfEmpty && !this.selectedRuleFile)) {
             this.selectedRuleFile = this.ruleFiles[0].nombre;
           }
           if (this.selectedRuleFile) {
-            this.leerArchivoRegla(this.selectedRuleFile);
+            this.leerArchivoRegla(this.selectedRuleFile, forceRead);
           }
+        } else {
+          this.selectedRuleFile = '';
+          this.activeRuleRead = null;
         }
         this.cdr.detectChanges();
       },
-      error: () => {
+      error: (err) => {
         this.isLoadingRulesList = false;
+        this.rulesListError =
+          err?.error?.msj || err?.error?.error || 'No se pudo consultar la lista de perfiles de reglas.';
         this.cdr.detectChanges();
       },
     });
   }
 
-  public leerArchivoRegla(archivo: string): void {
+  private applyRuleReadResponse(res: IBSRuleReadResponse): void {
+    this.activeRuleRead = res;
+    const cfg = res?.config || { targets: [] };
+    this.visualConfig = {
+      auto_start: cfg.auto_start !== false,
+      interval_ms: Number(cfg.interval_ms || 5000),
+      ws_broadcast_enabled: cfg.ws_broadcast_enabled !== false,
+    };
+    try {
+      this.ruleJsonText = JSON.stringify(JSON.parse(res.contenido), null, 2);
+    } catch {
+      this.ruleJsonText = res?.contenido || JSON.stringify(cfg, null, 2);
+    }
+  }
+
+  public leerArchivoRegla(archivo: string, forceRefresh: boolean = false): void {
     if (!archivo) return;
+    if (this.activeRuleReadSub) {
+      this.activeRuleReadSub.unsubscribe();
+      this.activeRuleReadSub = undefined;
+    }
+
     this.selectedRuleFile = archivo;
-    this.isLoadingRuleRead = true;
+    this.ruleReadError = '';
     this.isDirtyJson = false;
 
-    this.apiService.IBSRulesRead(archivo).subscribe({
+    const cached = !forceRefresh ? this.ruleReadCache.get(archivo) : undefined;
+    if (cached) {
+      this.isLoadingRuleRead = false;
+      this.applyRuleReadResponse(cached);
+      this.cdr.detectChanges();
+      return;
+    }
+
+    this.isLoadingRuleRead = true;
+    this.cdr.detectChanges();
+
+    this.activeRuleReadSub = this.apiService.IBSRulesRead(archivo).subscribe({
       next: (res) => {
         this.isLoadingRuleRead = false;
-        this.activeRuleRead = res;
-        const cfg = res?.config || { targets: [] };
-        this.visualConfig = {
-          auto_start: cfg.auto_start !== false,
-          interval_ms: Number(cfg.interval_ms || 5000),
-          ws_broadcast_enabled: cfg.ws_broadcast_enabled !== false,
-        };
-        try {
-          this.ruleJsonText = JSON.stringify(JSON.parse(res.contenido), null, 2);
-        } catch {
-          this.ruleJsonText = res?.contenido || JSON.stringify(cfg, null, 2);
-        }
+        this.ruleReadCache.set(archivo, res);
+        this.applyRuleReadResponse(res);
         this.cdr.detectChanges();
       },
       error: (err) => {
         this.isLoadingRuleRead = false;
-        this.utilservice.AlertMini('top-end', 'error', err?.error?.error || `No se pudo leer ${archivo}`, 3200);
+        this.ruleReadError = err?.error?.msj || err?.error?.error || `No se pudo leer ${archivo}`;
+        this.utilservice.AlertMini('top-end', 'error', this.ruleReadError, 3200);
         this.cdr.detectChanges();
       },
     });
@@ -2085,10 +2551,10 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
       next: (res) => {
         this.isSavingRule = false;
         this.isDirtyJson = false;
+        this.ruleReadCache.delete(archivo);
         this.registrarEvento('INFO', archivo, res?.message || 'Archivo guardado y recargado en caliente', 'RULES');
         this.utilservice.AlertMini('top-end', 'success', res?.message || `${archivo} actualizado en caliente`, 2600);
-        this.leerArchivoRegla(archivo);
-        this.cargarListaReglas(false);
+        this.cargarListaReglas(false, true);
         this.cargarSaludIBS(true);
         this.cdr.detectChanges();
       },
@@ -2187,94 +2653,688 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
       name: '',
       title: '',
       domain: 'Core Bancario',
+      protocol: 'ebcdic_echo',
+      driver_id: '',
       host: '',
       port: 8471,
       tls: false,
-      sla_green_ms: 300,
-      sla_yellow_ms: 1000,
-      l4_timeout_ms: 2000,
-      l7_timeout_ms: 4000,
+      tls_insecure_skip_verify: false,
+      echo_request: '',
+      echo_expected: '',
+      sla_green_ms: 200,
+      sla_yellow_ms: 800,
+      l4_timeout_ms: 1500,
+      l7_timeout_ms: 2000,
       enabled: true,
       tags: ['AS400', 'IBS'],
     };
   }
 
+  public getProtocolMeta(proto?: string) {
+    const key = String(proto || 'ebcdic_echo').trim().toLowerCase() || 'ebcdic_echo';
+    return this.protocolCatalog.find((p) => p.id === key) || this.protocolCatalog[0];
+  }
+
+  public getProtocolIcon(proto?: string): string {
+    const key = String(proto || 'ebcdic_echo').trim().toLowerCase();
+    if (key === 'ebcdic_echo') return 'cpu';
+    if (key === 'tcp') return 'activity';
+    if (key === 'ftp' || key === 'sftp') return 'upload-cloud';
+    if (key === 'ssh' || key === 'telnet') return 'terminal';
+    return 'database';
+  }
+
+  private cargarDriversRegistrados(): void {
+    if (this.registeredDrivers.length > 0 || this.isLoadingDriversList) return;
+    this.isLoadingDriversList = true;
+    this.apiService.ListarConexionesActivas({ ping: false, detalle: false }).subscribe({
+      next: (resp) => {
+        this.isLoadingDriversList = false;
+        const lista = Array.isArray(resp?.conexiones) ? resp.conexiones : [];
+        this.registeredDrivers = lista
+          .filter((c) => Boolean(c?.id))
+          .map((c) => ({
+            id: String(c.id).trim(),
+            label: `${c.id} · ${String(c.driver || c.tipo || 'DB').toUpperCase()} (${c.host || 'localhost'}:${c.puerto || ''})`,
+            host: c.host,
+            port: Number(c.puerto || 0) || undefined,
+            driver: c.driver,
+          }));
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.isLoadingDriversList = false;
+      },
+    });
+  }
+
+  public onProtocolChange(proto: string): void {
+    const clean = String(proto || 'ebcdic_echo').trim().toLowerCase();
+    this.targetForm.protocol = clean;
+    const meta = this.getProtocolMeta(clean);
+    if (!this.isEditingTarget) {
+      const knownPorts = this.protocolCatalog.map((p) => p.defaultPort);
+      if (!this.targetForm.port || knownPorts.includes(Number(this.targetForm.port))) {
+        this.targetForm.port = meta.defaultPort;
+      }
+      const knownDomains = this.protocolCatalog.map((p) => p.defaultDomain);
+      if (!this.targetForm.domain || knownDomains.includes(this.targetForm.domain)) {
+        this.targetForm.domain = meta.defaultDomain;
+      }
+      this.targetTagsText = meta.defaultTags.join(', ');
+      this.targetForm.tags = [...meta.defaultTags];
+    }
+    if (clean === 'db_driver') {
+      this.cargarDriversRegistrados();
+    } else {
+      this.targetForm.driver_id = '';
+      delete this.targetFormErrors['driver_id'];
+    }
+    if (this.targetFormSubmitted) {
+      this.validarTargetForm();
+    }
+  }
+
+  public onDriverIdChange(driverId: any): void {
+    const id = typeof driverId === 'string' ? driverId.trim() : String(driverId?.id || '').trim();
+    this.targetForm.driver_id = id;
+    const found = this.registeredDrivers.find((d) => d.id.toLowerCase() === id.toLowerCase());
+    if (found && !this.isEditingTarget) {
+      if (found.host && !this.targetForm.host?.trim()) {
+        this.targetForm.host = found.host;
+      }
+      if (found.port) {
+        this.targetForm.port = found.port;
+      }
+    }
+    if (this.targetFormSubmitted) {
+      this.validarTargetForm();
+    }
+  }
+
+  public validarTargetForm(): boolean {
+    const errs: Record<string, string> = {};
+    const name = String(this.targetForm.name || '').trim();
+    const host = String(this.targetForm.host || '').trim();
+    const port = Number(this.targetForm.port);
+    const proto = String(this.targetForm.protocol || 'ebcdic_echo').trim().toLowerCase();
+    const driverId = String(this.targetForm.driver_id || '').trim();
+    const slaG = Number(this.targetForm.sla_green_ms);
+    const slaY = Number(this.targetForm.sla_yellow_ms);
+    const l4 = Number(this.targetForm.l4_timeout_ms);
+    const l7 = Number(this.targetForm.l7_timeout_ms);
+
+    const reName = /^[A-Za-z0-9_.-]{2,64}$/;
+    if (!name) {
+      errs['name'] = 'El código del canal es obligatorio.';
+    } else if (!reName.test(name)) {
+      errs['name'] = 'Use 2–64 caracteres alfanuméricos, guión, punto o guión bajo (sin espacios).';
+    }
+
+    if (!host) {
+      errs['host'] = 'El host o dirección IP es obligatorio.';
+    } else if (/\s/.test(host) || /^https?:\/\//i.test(host)) {
+      errs['host'] = 'Ingrese solo IP o hostname válido sin espacios ni http://.';
+    }
+
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      errs['port'] = 'El puerto debe estar entre 1 y 65535.';
+    }
+
+    if (proto === 'db_driver') {
+      if (!driverId) {
+        errs['driver_id'] = 'Indique el driver_id registrado en Sandra.';
+      } else if (!reName.test(driverId)) {
+        errs['driver_id'] = 'driver_id inválido (solo letras, números, _, ., -).';
+      }
+    }
+
+    if (!Number.isFinite(slaG) || slaG < 10) {
+      errs['sla_green_ms'] = 'Mínimo 10 ms.';
+    }
+    if (!Number.isFinite(slaY) || slaY <= slaG) {
+      errs['sla_yellow_ms'] = 'Debe ser mayor que SLA Verde.';
+    }
+    if (!Number.isFinite(l4) || l4 < 100) {
+      errs['l4_timeout_ms'] = 'Mínimo 100 ms.';
+    }
+    if (!Number.isFinite(l7) || l7 < 100) {
+      errs['l7_timeout_ms'] = 'Mínimo 100 ms.';
+    }
+
+    this.targetFormErrors = errs;
+    return Object.keys(errs).length === 0;
+  }
+
+  private reconstruirSugerenciasCanales(): void {
+    const domSet = new Set<string>([
+      'Core Bancario',
+      'Red de Cajeros (ATM)',
+      'Transferencias',
+      'Pagos',
+      'Bases de datos',
+      'Infraestructura',
+      'Canales B2B',
+      'Tarjetas',
+    ]);
+    const tagSet = new Set<string>([
+      'AS400',
+      'IBS',
+      'ATM',
+      'CORE',
+      'B2B',
+      'SFTP',
+      'FTP',
+      'SSH',
+      'TELNET',
+      'DB',
+      'POSTGRES',
+      'MYSQL',
+      'ORACLE',
+      'MSSQL',
+      'MONGODB',
+      'DB_DRIVER',
+      'TLS',
+      'CRITICO',
+    ]);
+
+    for (const s of this.services || []) {
+      const dom = String(s?.target?.domain || '').trim();
+      if (dom) domSet.add(dom);
+      for (const tg of s?.target?.tags || []) {
+        if (String(tg).trim()) tagSet.add(String(tg).trim());
+      }
+    }
+    for (const t of this.activeRuleRead?.targets || []) {
+      const dom = String(t?.domain || '').trim();
+      if (dom) domSet.add(dom);
+      for (const tg of t?.tags || []) {
+        if (String(tg).trim()) tagSet.add(String(tg).trim());
+      }
+    }
+
+    this.domainSuggestions = Array.from(domSet);
+    this.tagSuggestions = Array.from(tagSet);
+
+    const codeMap = new Map<string, { code: string; title: string; badge: string; tone: string }>();
+    for (const p of this.channelPresets) {
+      codeMap.set(p.name, {
+        code: p.name,
+        title: p.title,
+        badge: this.getProtocolMeta(p.protocol).badge,
+        tone: p.tone,
+      });
+    }
+    for (const s of this.services || []) {
+      const n = String(s?.target?.name || s?.service || '').trim();
+      if (n && !codeMap.has(n)) {
+        codeMap.set(n, {
+          code: n,
+          title: String(s?.target?.title || s?.target?.domain || 'Canal activo'),
+          badge: this.getProtocolMeta(s?.target?.protocol).badge,
+          tone: 'violet',
+        });
+      }
+    }
+    for (const t of this.activeRuleRead?.targets || []) {
+      const n = String(t?.name || '').trim();
+      if (n && !codeMap.has(n)) {
+        codeMap.set(n, {
+          code: n,
+          title: String(t?.title || t?.domain || 'Canal en perfil'),
+          badge: this.getProtocolMeta(t?.protocol).badge,
+          tone: 'mint',
+        });
+      }
+    }
+    this.channelCodeSuggestions = Array.from(codeMap.values());
+  }
+
+  public onChannelCodeSelect(val: any): void {
+    const code = typeof val === 'string' ? val.trim() : String(val?.code || '').trim();
+    this.targetForm.name = code;
+    const presetMatch = this.channelPresets.find((p) => p.name.toLowerCase() === code.toLowerCase());
+    if (presetMatch && !this.isEditingTarget) {
+      this.aplicarModeloCanal(presetMatch.id);
+    }
+    if (this.targetFormSubmitted) {
+      this.validarTargetForm();
+    }
+  }
+
+  public aplicarModeloCanal(presetId: string): void {
+    const preset = this.channelPresets.find((p) => p.id === presetId);
+    if (!preset) return;
+    this.selectedChannelPresetId = preset.id;
+    if (!this.isEditingTarget) {
+      this.targetForm.name = preset.name;
+    }
+    this.targetForm.title = preset.title;
+    this.targetForm.domain = preset.domain;
+    this.targetForm.protocol = preset.protocol;
+    this.targetForm.port = preset.port;
+    this.targetForm.driver_id = preset.driver_id || '';
+    this.targetForm.sla_green_ms = preset.sla_green_ms;
+    this.targetForm.sla_yellow_ms = preset.sla_yellow_ms;
+    this.targetForm.tags = [...preset.tags];
+    this.targetTagsText = preset.tags.join(', ');
+    if (preset.protocol === 'db_driver') {
+      this.cargarDriversRegistrados();
+    }
+    if (this.targetFormSubmitted) {
+      this.validarTargetForm();
+    }
+  }
+
+  public aplicarCodigoSugerido(code: string): void {
+    if (this.isEditingTarget) return;
+    this.targetForm.name = code;
+    if (this.targetFormSubmitted) {
+      this.validarTargetForm();
+    }
+  }
+
   public abrirModalCrearTarget(archivo?: string): void {
     this.isEditingTarget = false;
+    this.selectedChannelPresetId = '';
+    this.targetFormSubmitted = false;
+    this.targetFormErrors = {};
     this.modalTargetArchivo = archivo || this.selectedRuleFile || 'targets.json';
     this.targetForm = this.crearTargetVacio();
     this.targetTagsText = 'AS400, IBS';
+    this.reconstruirSugerenciasCanales();
+    this.cargarDriversRegistrados();
     this.openTargetModal();
   }
 
   public abrirModalEditarTarget(target: IBSTargetConfig | IBSServiceHealth, archivo?: string): void {
     this.isEditingTarget = true;
+    this.targetFormSubmitted = false;
+    this.targetFormErrors = {};
     this.modalTargetArchivo = archivo || this.selectedRuleFile || 'targets.json';
     const rawTarget: any = (target as IBSServiceHealth)?.target || target;
     const existing = (this.activeRuleRead?.targets || []).find(
       (t) => t.name.toLowerCase() === (rawTarget?.name || '').toLowerCase(),
     );
     const src: any = existing || rawTarget;
+    const proto = String(src.protocol || 'ebcdic_echo').trim().toLowerCase() || 'ebcdic_echo';
     this.targetForm = {
       name: src.name || src.service || '',
       title: src.title || '',
       domain: src.domain || 'General',
+      protocol: proto,
+      driver_id: src.driver_id || '',
       host: src.host || '',
       port: Number(src.port || 8471),
       tls: Boolean(src.tls),
-      sla_green_ms: Number(src.sla_green_ms || 300),
-      sla_yellow_ms: Number(src.sla_yellow_ms || 1000),
-      l4_timeout_ms: Number(src.l4_timeout_ms || 2000),
-      l7_timeout_ms: Number(src.l7_timeout_ms || 4000),
+      tls_insecure_skip_verify: Boolean(src.tls_insecure_skip_verify),
+      echo_request: src.echo_request || '',
+      echo_expected: src.echo_expected || '',
+      sla_green_ms: Number(src.sla_green_ms || 200),
+      sla_yellow_ms: Number(src.sla_yellow_ms || 800),
+      l4_timeout_ms: Number(src.l4_timeout_ms || 1500),
+      l7_timeout_ms: Number(src.l7_timeout_ms || 2000),
       enabled: src.enabled !== false,
       tags: Array.isArray(src.tags) ? [...src.tags] : [],
     };
     this.targetTagsText = (this.targetForm.tags || []).join(', ');
+    this.reconstruirSugerenciasCanales();
+    this.cargarDriversRegistrados();
     this.openTargetModal();
+  }
+
+  public irAConfigurarPoliticasForenses(): void {
+    this.modalService.dismissAll('navigate-forensic');
+    this.router.navigate(['/security/rules']);
+  }
+
+  public abrirModalPoliticasSeguridad(modal: any): void {
+    this.securityPolicyTab = 'allowlist';
+    this.cargarPoliticasSeguridadIbs();
+    this.modalService.dismissAll('switch-modal');
+    this.modalService.open(modal, this.getModalBaseOptions('lg'));
+  }
+
+  private splitCsvList(val: string): string[] {
+    return (val || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  private syncAllowlistEditFromPolicy(data: any): void {
+    if (!data) return;
+    this.ibsAllowlistEdit = {
+      enforce: data?.enforce !== false,
+      block_metadata_ips: data?.block_metadata_ips !== false,
+      allow_loopback: Boolean(data?.allow_loopback),
+      allow_private_ips: Boolean(data?.allow_private_ips),
+      allowed_hosts_text: Array.isArray(data?.allowed_hosts) ? data.allowed_hosts.join(', ') : '',
+      allowed_cidrs_text: Array.isArray(data?.allowed_cidrs) ? data.allowed_cidrs.join(', ') : '',
+      allowed_ports_text: Array.isArray(data?.allowed_ports) ? data.allowed_ports.join(', ') : '',
+      allowed_protocols: Array.isArray(data?.allowed_protocols) ? [...data.allowed_protocols] : [],
+    };
+  }
+
+  private syncRbacEditFromPolicy(data: any): void {
+    if (!data) return;
+    const rolesSrc = data?.roles || {};
+    const rolesOut: Record<string, { users_text: string; profiles_text: string; app_roles_text: string }> = {};
+    for (const rk of this.ibsRbacRoleKeys) {
+      const r = rolesSrc[rk] || {};
+      rolesOut[rk] = {
+        users_text: Array.isArray(r.users) ? r.users.join(', ') : '',
+        profiles_text: Array.isArray(r.profiles) ? r.profiles.join(', ') : '',
+        app_roles_text: Array.isArray(r.app_roles) ? r.app_roles.join(', ') : '',
+      };
+    }
+    this.ibsRbacEdit = {
+      enforce: data?.enforce !== false,
+      audit_only: Boolean(data?.audit_only),
+      domain_system_id: String(data?.domain_system_id || 'sandra.app.consola'),
+      dominio_acceso_map: {
+        SOLO_LECTURA: data?.dominio_acceso_map?.SOLO_LECTURA || 'observador',
+        DELEGADO: data?.dominio_acceso_map?.DELEGADO || 'operador_noc',
+        LECTURA_ESCRITURA: data?.dominio_acceso_map?.LECTURA_ESCRITURA || 'editor_reglas',
+      },
+      roles: rolesOut,
+      updated_at: String(data?.updated_at || ''),
+    };
+  }
+
+  public cargarPoliticasSeguridadIbs(): void {
+    this.isLoadingSecurityPolicies = true;
+    this.ibsAllowlistError = '';
+    this.ibsRbacError = '';
+
+    forkJoin({
+      allowlist: this.apiService.ForensicRead('ibs_allowlist.json').pipe(
+        catchError((err) => {
+          this.ibsAllowlistError =
+            err?.error?.msj || err?.error?.error || 'No se encontró ibs_allowlist.json en políticas forenses.';
+          return of(null);
+        }),
+      ),
+      rbac: this.apiService.ForensicRead('ibs_rbac.json').pipe(
+        catchError((err) => {
+          this.ibsRbacError =
+            err?.error?.msj || err?.error?.error || 'No se encontró ibs_rbac.json en políticas forenses.';
+          return of(null);
+        }),
+      ),
+    }).subscribe(({ allowlist, rbac }) => {
+      this.isLoadingSecurityPolicies = false;
+      try {
+        this.ibsAllowlistPolicy = allowlist?.contenido ? JSON.parse(allowlist.contenido) : null;
+        if (this.ibsAllowlistPolicy) this.syncAllowlistEditFromPolicy(this.ibsAllowlistPolicy);
+      } catch {
+        this.ibsAllowlistPolicy = null;
+        this.ibsAllowlistError = 'El archivo ibs_allowlist.json contiene JSON inválido.';
+      }
+      try {
+        this.ibsRbacPolicy = rbac?.contenido ? JSON.parse(rbac.contenido) : null;
+        if (this.ibsRbacPolicy) this.syncRbacEditFromPolicy(this.ibsRbacPolicy);
+      } catch {
+        this.ibsRbacPolicy = null;
+        this.ibsRbacError = 'El archivo ibs_rbac.json contiene JSON inválido.';
+      }
+      this.cdr.detectChanges();
+    });
+  }
+
+  public toggleIbsAllowlistProto(proto: string): void {
+    const idx = this.ibsAllowlistEdit.allowed_protocols.indexOf(proto);
+    if (idx >= 0) {
+      this.ibsAllowlistEdit.allowed_protocols.splice(idx, 1);
+    } else {
+      this.ibsAllowlistEdit.allowed_protocols.push(proto);
+    }
+  }
+
+  public heredarCanalesEnAllowlist(): void {
+    const hostsSet = new Set<string>(this.splitCsvList(this.ibsAllowlistEdit.allowed_hosts_text));
+    const portsSet = new Set<string>(this.splitCsvList(this.ibsAllowlistEdit.allowed_ports_text));
+    const protosSet = new Set<string>(this.ibsAllowlistEdit.allowed_protocols || []);
+
+    const sources: IBSTargetConfig[] = [
+      ...(this.services || []).map((s) => s?.target).filter(Boolean) as IBSTargetConfig[],
+      ...(this.activeRuleRead?.targets || []),
+    ];
+
+    let added = 0;
+    for (const t of sources) {
+      const h = String(t?.host || '').trim();
+      const p = t?.port ? String(t.port).trim() : '';
+      const pr = String(t?.protocol || 'ebcdic_echo').trim().toLowerCase();
+      if (h && !hostsSet.has(h)) {
+        hostsSet.add(h);
+        added++;
+      }
+      if (p && !portsSet.has(p)) {
+        portsSet.add(p);
+      }
+      if (pr && !protosSet.has(pr)) {
+        protosSet.add(pr);
+      }
+    }
+
+    this.ibsAllowlistEdit.allowed_hosts_text = Array.from(hostsSet).join(', ');
+    this.ibsAllowlistEdit.allowed_ports_text = Array.from(portsSet).join(', ');
+    this.ibsAllowlistEdit.allowed_protocols = Array.from(protosSet);
+    this.utilservice.AlertMini(
+      'top-end',
+      'info',
+      `Reglas heredadas de ${sources.length} canal(es) activos (${added} host(s) nuevos).`,
+      2600,
+    );
+  }
+
+  public crearPlantillaAllowlist(): void {
+    this.ibsAllowlistPolicy = {
+      enforce: true,
+      block_metadata_ips: true,
+      allow_loopback: false,
+      allow_private_ips: false,
+      allowed_hosts: ['10.112.2.50', 'as400.bdt.com.ve'],
+      allowed_cidrs: ['10.112.0.0/16'],
+      allowed_ports: ['21', '22', '23', '1433', '1521', '3306', '5432', '8471', '9001-9060', '27017'],
+      allowed_protocols: [
+        'ebcdic_echo',
+        'tcp_only',
+        'tls_handshake',
+        'ftp',
+        'sftp',
+        'telnet',
+        'postgres',
+        'mysql',
+        'mongodb',
+        'mssql',
+        'oracle',
+        'db_driver',
+      ],
+    };
+    this.ibsAllowlistError = '';
+    this.syncAllowlistEditFromPolicy(this.ibsAllowlistPolicy);
+    this.heredarCanalesEnAllowlist();
+  }
+
+  public guardarAllowlistEnCaliente(): void {
+    const payload = {
+      enforce: Boolean(this.ibsAllowlistEdit.enforce),
+      block_metadata_ips: Boolean(this.ibsAllowlistEdit.block_metadata_ips),
+      allow_loopback: Boolean(this.ibsAllowlistEdit.allow_loopback),
+      allow_private_ips: Boolean(this.ibsAllowlistEdit.allow_private_ips),
+      allowed_hosts: this.splitCsvList(this.ibsAllowlistEdit.allowed_hosts_text),
+      allowed_cidrs: this.splitCsvList(this.ibsAllowlistEdit.allowed_cidrs_text),
+      allowed_ports: this.splitCsvList(this.ibsAllowlistEdit.allowed_ports_text),
+      allowed_protocols: [...this.ibsAllowlistEdit.allowed_protocols],
+    };
+    this.isSavingSecurityPolicy = true;
+    this.apiService
+      .ForensicEdit('ibs_allowlist.json', { contenido: JSON.stringify(payload, null, 2) })
+      .subscribe({
+        next: (resp) => {
+          this.isSavingSecurityPolicy = false;
+          this.ibsAllowlistPolicy = payload;
+          this.ibsAllowlistError = '';
+          this.utilservice.AlertMini(
+            'top-end',
+            'success',
+            resp?.msj || 'ibs_allowlist.json guardado y recargado en caliente',
+            2800,
+          );
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.isSavingSecurityPolicy = false;
+          this.utilservice.AlertMini(
+            'top-end',
+            'error',
+            err?.error?.msj || err?.error?.error || 'Error guardando ibs_allowlist.json',
+            3500,
+          );
+          this.cdr.detectChanges();
+        },
+      });
+  }
+
+  public crearPlantillaRbac(): void {
+    this.ibsRbacPolicy = {
+      enforce: true,
+      audit_only: false,
+      domain_system_id: 'sandra.app.consola',
+      dominio_acceso_map: {
+        SOLO_LECTURA: 'observador',
+        DELEGADO: 'operador_noc',
+        LECTURA_ESCRITURA: 'editor_reglas',
+      },
+      roles: {
+        observador: { users: [], profiles: ['Observador', 'Auditor'], app_roles: ['observador'] },
+        operador_noc: { users: [], profiles: ['Operador NOC', 'Operador'], app_roles: ['operador_noc'] },
+        editor_reglas: { users: [], profiles: ['Editor IBS', 'Programador'], app_roles: ['editor_reglas'] },
+        administrador: { users: ['root', 'xterm'], profiles: ['Administrador'], app_roles: ['administrador'] },
+      },
+      updated_at: new Date().toISOString(),
+    };
+    this.ibsRbacError = '';
+    this.syncRbacEditFromPolicy(this.ibsRbacPolicy);
+  }
+
+  public guardarRbacEnCaliente(): void {
+    const rolesPayload: Record<string, any> = {};
+    for (const rk of this.ibsRbacRoleKeys) {
+      const r = this.ibsRbacEdit.roles[rk] || { users_text: '', profiles_text: '', app_roles_text: '' };
+      rolesPayload[rk] = {
+        users: this.splitCsvList(r.users_text),
+        profiles: this.splitCsvList(r.profiles_text),
+        app_roles: this.splitCsvList(r.app_roles_text),
+      };
+    }
+    const payload = {
+      enforce: Boolean(this.ibsRbacEdit.enforce),
+      audit_only: Boolean(this.ibsRbacEdit.audit_only),
+      domain_system_id: (this.ibsRbacEdit.domain_system_id || 'sandra.app.consola').trim(),
+      dominio_acceso_map: { ...this.ibsRbacEdit.dominio_acceso_map },
+      roles: rolesPayload,
+      updated_at: new Date().toISOString(),
+    };
+    this.isSavingSecurityPolicy = true;
+    this.apiService
+      .ForensicEdit('ibs_rbac.json', { contenido: JSON.stringify(payload, null, 2) })
+      .subscribe({
+        next: (resp) => {
+          this.isSavingSecurityPolicy = false;
+          this.ibsRbacPolicy = payload;
+          this.ibsRbacEdit.updated_at = payload.updated_at;
+          this.ibsRbacError = '';
+          this.utilservice.AlertMini(
+            'top-end',
+            'success',
+            resp?.msj || 'ibs_rbac.json guardado y recargado en caliente',
+            2800,
+          );
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.isSavingSecurityPolicy = false;
+          this.utilservice.AlertMini(
+            'top-end',
+            'error',
+            err?.error?.msj || err?.error?.error || 'Error guardando ibs_rbac.json',
+            3500,
+          );
+          this.cdr.detectChanges();
+        },
+      });
   }
 
   private openTargetModal(): void {
     if (this.modalTargetTemplate) {
       this.modalService.dismissAll('switch-modal');
-      this.modalService.open(this.modalTargetTemplate, this.getModalBaseOptions('lg'));
+      const opts = this.getModalBaseOptions('xl');
+      opts.windowClass = 'fondo-modal ibs-studio-modal ibs-modal-wide';
+      this.modalService.open(this.modalTargetTemplate, opts);
     }
   }
 
   public guardarTargetModal(): void {
-    if (!this.targetForm.name?.trim() || !this.targetForm.host?.trim() || !this.targetForm.port) {
-      this.utilservice.AlertMini('top-end', 'warning', 'Código de Canal, Host y Puerto son obligatorios', 2600);
+    this.targetFormSubmitted = true;
+    if (!this.validarTargetForm()) {
+      this.utilservice.AlertMini('top-end', 'warning', 'Revise los campos marcados en rojo antes de guardar.', 2800);
+      this.cdr.detectChanges();
       return;
     }
 
-    const tags = (this.targetTagsText || '')
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
+    const tags = Array.isArray(this.targetForm.tags) && this.targetForm.tags.length > 0
+      ? this.targetForm.tags.map((t) => String(t).trim()).filter(Boolean)
+      : (this.targetTagsText || '')
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean);
 
+    const proto = String(this.targetForm.protocol || 'ebcdic_echo').trim().toLowerCase() || 'ebcdic_echo';
     const payload: IBSTargetConfig = {
       name: this.targetForm.name.trim(),
       title: (this.targetForm.title || '').trim(),
       domain: (this.targetForm.domain || 'General').trim(),
+      protocol: proto,
       host: this.targetForm.host.trim(),
       port: Number(this.targetForm.port),
-      tls: Boolean(this.targetForm.tls),
-      sla_green_ms: Number(this.targetForm.sla_green_ms || 300),
-      sla_yellow_ms: Number(this.targetForm.sla_yellow_ms || 1000),
-      l4_timeout_ms: Number(this.targetForm.l4_timeout_ms || 2000),
-      l7_timeout_ms: Number(this.targetForm.l7_timeout_ms || 4000),
+      sla_green_ms: Number(this.targetForm.sla_green_ms || 200),
+      sla_yellow_ms: Number(this.targetForm.sla_yellow_ms || 800),
+      l4_timeout_ms: Number(this.targetForm.l4_timeout_ms || 1500),
+      l7_timeout_ms: Number(this.targetForm.l7_timeout_ms || 2000),
       enabled: this.targetForm.enabled !== false,
       tags,
     };
+
+    if (this.targetForm.tls) {
+      payload.tls = true;
+      if (this.targetForm.tls_insecure_skip_verify) {
+        payload.tls_insecure_skip_verify = true;
+      }
+    }
+    if (proto === 'db_driver' && this.targetForm.driver_id?.trim()) {
+      payload.driver_id = this.targetForm.driver_id.trim();
+    }
+    if (proto === 'ebcdic_echo') {
+      if (this.targetForm.echo_request?.trim()) {
+        payload.echo_request = this.targetForm.echo_request.trim();
+      }
+      if (this.targetForm.echo_expected?.trim()) {
+        payload.echo_expected = this.targetForm.echo_expected.trim();
+      }
+    }
 
     this.isSavingTarget = true;
     this.apiService.IBSRulesAddTarget(this.modalTargetArchivo, { target: payload }).subscribe({
       next: (res) => {
         this.isSavingTarget = false;
         this.modalService.dismissAll();
+        this.ruleReadCache.delete(this.modalTargetArchivo);
         this.registrarEvento('INFO', payload.name, `Target guardado en ${this.modalTargetArchivo}`, 'RULES');
         this.utilservice.AlertMini('top-end', 'success', res?.message || `Target ${payload.name} guardado`, 2500);
-        this.leerArchivoRegla(this.modalTargetArchivo);
-        this.cargarListaReglas(false);
+        this.cargarListaReglas(false, true);
         this.cargarSaludIBS(true);
         this.cdr.detectChanges();
       },
@@ -2302,10 +3362,10 @@ export class IbsMonitorComponent implements OnInit, OnDestroy {
       this.ngZone.run(() => {
         this.apiService.IBSRulesDeleteTarget(this.selectedRuleFile, { name: targetName }).subscribe({
           next: (res) => {
+            this.ruleReadCache.delete(this.selectedRuleFile);
             this.registrarEvento('INFO', targetName, `Canal eliminado de ${this.selectedRuleFile}`, 'RULES');
             this.utilservice.AlertMini('top-end', 'success', res?.message || `Canal ${targetName} eliminado`, 2500);
-            this.leerArchivoRegla(this.selectedRuleFile);
-            this.cargarListaReglas(false);
+            this.cargarListaReglas(false, true);
             this.cargarSaludIBS(true);
           },
           error: (err) => {

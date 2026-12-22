@@ -135,11 +135,7 @@
 
         <!-- Thread List -->
         @if (loading) {
-          <div class="text-center py-3">
-            <div class="spinner-border text-primary" role="status">
-              <span class="visually-hidden">Cargando...</span>
-            </div>
-          </div>
+          <app-sandra-skeleton variant="table" [rows]="6" label="Cargando hilos de comunicación..."></app-sandra-skeleton>
         }
 
         @if (!loading && filteredThreads().length === 0) {

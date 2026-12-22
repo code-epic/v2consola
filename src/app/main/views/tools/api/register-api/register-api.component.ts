@@ -57,7 +57,7 @@ export class RegisterApiComponent implements OnInit {
 
   // public
   public contentHeader: object;
-  public ruta: string = environment.apiUrl + environment.API + environment.Hash;
+  public ruta: string = environment.apiUrl + environment.API + environment.publicAppId;
   public ListaAplicaciones;
 
   public driversID = "";

@@ -13,6 +13,7 @@ import { NgSelectModule } from '@ng-select/ng-select';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
 import { CoreDirectivesModule } from '@core/directives/directives';
 import { CorePipesModule } from '@core/pipes/pipes.module';
+import { SandraSkeletonComponent } from 'app/shared/components/sandra-skeleton/sandra-skeleton.component';
 
 
 
@@ -32,7 +33,8 @@ import { CorePipesModule } from '@core/pipes/pipes.module';
     NgSelectModule,
     ContentHeaderComponent,
     CoreDirectivesModule,
-    CorePipesModule
+    CorePipesModule,
+    SandraSkeletonComponent
 ]
 })
 

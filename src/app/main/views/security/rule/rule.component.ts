@@ -9,6 +9,7 @@ import { CoreDirectivesModule } from '@core/directives/directives';
 import { CorePipesModule } from '@core/pipes/pipes.module';
 import { ForensicExplorerComponent } from './forensic-explorer/forensic-explorer.component';
 import { IniConfigComponent } from './ini-config/ini-config.component';
+import { SandraSkeletonComponent } from 'app/shared/components/sandra-skeleton/sandra-skeleton.component';
 import { ApiService, IAPICore, IConfiguracion } from '@services/apicore/api.service';
 import { UtilService } from '@services/util/util.service';
 import { DominioService } from '@services/seguridad/dominio.service';
@@ -37,6 +38,7 @@ import jwt_decode from "jwt-decode";
         CorePipesModule,
         ForensicExplorerComponent,
         IniConfigComponent,
+        SandraSkeletonComponent,
     ]
 })
 export class RuleComponent implements OnInit {

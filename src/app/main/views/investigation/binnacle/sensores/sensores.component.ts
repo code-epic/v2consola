@@ -16,6 +16,7 @@ import { CoreCommonModule } from "@core/common.module";
 import { CoreDirectivesModule } from "@core/directives/directives";
 import { CorePipesModule } from "@core/pipes/pipes.module";
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
+import { SandraSkeletonComponent } from "app/shared/components/sandra-skeleton/sandra-skeleton.component";
 import { ApiService, IAPICore } from "@services/apicore/api.service";
 import { ChartConfiguration, ChartData } from "chart.js";
 import { BaseChartDirective } from "ng2-charts";
@@ -66,6 +67,7 @@ export interface AppTelemetria {
     CorePipesModule,
     ContentHeaderComponent,
     BaseChartDirective,
+    SandraSkeletonComponent,
   ],
 })
 export class SensoresComponent implements OnInit {

@@ -40,13 +40,13 @@
 
       <div class="flow-actions-group">
         @if (canViewCacheRam) {
-          <a routerLink="/tools/applications/api-cache" class="btn-flow-link" ngbTooltip="Monitorear, graficar y liberar APIs en memoria caché RAM">
+          <a *sandraPriv="'monitor_api'; route: 'tools/applications'" routerLink="/tools/applications/api-cache" class="btn-flow-link" ngbTooltip="Monitorear, graficar y liberar APIs en memoria caché RAM">
             <span [data-feather]="'cpu'" [size]="13"></span>
             <span>Caché RAM</span>
           </a>
         }
         @if (canViewMonitorApi) {
-          <a routerLink="/tools/applications/api-monitor" class="btn-flow-link btn-flow-accent" ngbTooltip="Monitor inmersivo de sensores y telemetría API en streaming">
+          <a *sandraPriv="'monitor_api'; route: 'tools/applications'" routerLink="/tools/applications/api-monitor" class="btn-flow-link btn-flow-accent" ngbTooltip="Monitor inmersivo de sensores y telemetría API en streaming">
             <span [data-feather]="'activity'" [size]="13"></span>
             <span>Monitor API</span>
           </a>
@@ -321,10 +321,7 @@
 
     <!-- Estado de Carga -->
     @if (isLoadingApps) {
-      <div class="matte-loading-box text-center py-3 my-2">
-        <span class="spinner-border spinner-border-sm text-primary mr-50" role="status"></span>
-        <span class="text-muted font-weight-bold font-small-3">Cargando aplicaciones...</span>
-      </div>
+      <app-sandra-skeleton [variant]="viewMode === 'grid' ? 'cards' : 'table'" [count]="6" [rows]="6" label="Cargando aplicaciones y drivers..."></app-sandra-skeleton>
     }
 
     <!-- Estado Vacío -->

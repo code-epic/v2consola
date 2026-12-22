@@ -54,7 +54,7 @@
             <span [data-feather]="'activity'" [size]="13"></span>
             <span>NOC</span>
           </button>
-          <button type="button" [class.active]="activeTab === 'rules'" (click)="activeTab = 'rules'; cargarListaReglas(false)" ngbTooltip="Archivos y canales en ./rules_ibs" container="body">
+          <button type="button" [class.active]="activeTab === 'rules'" (click)="activeTab = 'rules'; cargarListaReglas(false)" ngbTooltip="Perfiles y canales de monitoreo" container="body">
             <span [data-feather]="'sliders'" [size]="13"></span>
             <span>Reglas ({{ ruleFiles.length }})</span>
           </button>
@@ -102,7 +102,7 @@
               </button>
             }
             <button type="button" class="btn-cmd-icon" (click)="recargarEnCaliente()" [disabled]="isReloading"
-              ngbTooltip="Recarga en caliente (./rules_ibs)" container="body">
+              ngbTooltip="Recarga en caliente de reglas" container="body">
               <span [data-feather]="'zap'" [size]="14"></span>
             </button>
             <button type="button" class="btn-cmd-icon" (click)="cargarEstadoIBS(); cargarSaludIBS(false)" [disabled]="isLoadingHealth"
@@ -117,6 +117,10 @@
             <button type="button" class="btn-cmd-icon" (click)="toggleFullscreen()"
               [ngbTooltip]="isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa NOC'" container="body">
               <span [data-feather]="isFullscreen ? 'minimize-2' : 'maximize-2'" [size]="14"></span>
+            </button>
+            <button type="button" class="btn-cmd-icon" (click)="abrirModalPoliticasSeguridad(modalIbsSecurityTemplate)"
+              ngbTooltip="Reglas de Rol (RBAC) y Listas Blancas (Anti-SSRF)" container="body">
+              <span [data-feather]="'shield'" [size]="14"></span>
             </button>
             <button type="button" class="btn-cmd-icon btn-help-trigger" (click)="abrirGuiaNoc('noc', $event)"
               ngbTooltip="Guía rápida NOC y glosario interactivo" container="body">
@@ -1172,7 +1176,7 @@
           <aside class="rules-sidebar-card">
             <div class="sidebar-head">
               <div>
-                <h6 class="mb-0">Archivos en <code>{{ rulesListResponse?.directorio || './rules_ibs' }}</code></h6>
+                <h6 class="mb-0">Perfiles de Reglas</h6>
                 <small>{{ rulesListResponse?.total_archivos || ruleFiles.length }} archivo(s) · {{ rulesListResponse?.peso_total_humano || '0 B' }}</small>
               </div>
               <button type="button" class="btn-ibs btn-ibs-primary btn-ibs-sm" (click)="abrirModalNuevoArchivo()">
@@ -1187,25 +1191,40 @@
             </div>
 
             <div class="rules-file-list">
-              @for (file of ruleFiles; track file.nombre) {
-                <div class="rule-file-item" [class.active]="selectedRuleFile === file.nombre" (click)="leerArchivoRegla(file.nombre)">
-                  <div class="file-item-top">
-                    <span class="file-icon-box"><span [data-feather]="'file-text'" [size]="14"></span></span>
-                    <div class="file-texts">
-                      <strong>{{ file.nombre }}</strong>
-                      <small>{{ file.total_targets }} canales · {{ file.peso_humano }}</small>
-                    </div>
-                    @if (file.nombre.toLowerCase() === 'targets.json') {
-                      <span class="protected-pill">BASE</span>
-                    } @else {
-                      <button type="button" class="btn-file-del" (click)="eliminarArchivoRegla(file.nombre, $event)" ngbTooltip="Eliminar">
-                        <span [data-feather]="'trash-2'" [size]="13"></span>
-                      </button>
-                    }
-                  </div>
+              @if (isLoadingRulesList && ruleFiles.length === 0) {
+                <div class="rules-empty-side">
+                  <span class="spinner-border spinner-border-sm mr-50"></span>
+                  <span>Cargando perfiles...</span>
                 </div>
-              } @empty {
-                <div class="rules-empty-side">Sin archivos JSON en <code>./rules_ibs</code>.</div>
+              } @else if (rulesListError && ruleFiles.length === 0) {
+                <div class="rules-empty-side">
+                  <p class="text-danger mb-50">{{ rulesListError }}</p>
+                  <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" (click)="cargarListaReglas(true)">
+                    <span [data-feather]="'refresh-cw'" [size]="12"></span>
+                    <span>Reintentar</span>
+                  </button>
+                </div>
+              } @else {
+                @for (file of ruleFiles; track (file.nombre || $index)) {
+                  <div class="rule-file-item" [class.active]="selectedRuleFile === file.nombre" (click)="leerArchivoRegla(file.nombre)">
+                    <div class="file-item-top">
+                      <span class="file-icon-box"><span [data-feather]="'file-text'" [size]="14"></span></span>
+                      <div class="file-texts">
+                        <strong>{{ file.nombre }}</strong>
+                        <small>{{ file.total_targets }} canales · {{ file.peso_humano }}</small>
+                      </div>
+                      @if (file.nombre.toLowerCase() === 'targets.json') {
+                        <span class="protected-pill">BASE</span>
+                      } @else {
+                        <button type="button" class="btn-file-del" (click)="eliminarArchivoRegla(file.nombre, $event)" ngbTooltip="Eliminar">
+                          <span [data-feather]="'trash-2'" [size]="13"></span>
+                        </button>
+                      }
+                    </div>
+                  </div>
+                } @empty {
+                  <div class="rules-empty-side">Sin perfiles JSON registrados.</div>
+                }
               }
             </div>
           </aside>
@@ -1215,7 +1234,9 @@
               <div>
                 <div class="d-flex align-items-center" style="gap: 0.5rem;">
                   <h5 class="mb-0">{{ selectedRuleFile || 'Seleccione un archivo' }}</h5>
-                  @if (activeRuleRead) {
+                  @if (isLoadingRuleRead) {
+                    <span class="spinner-border spinner-border-sm text-primary"></span>
+                  } @else if (activeRuleRead) {
                     <span class="editor-meta-pill">{{ activeRuleRead.total_targets }} canales</span>
                     <span class="editor-meta-pill">{{ activeRuleRead.peso_humano }}</span>
                   }
@@ -1272,7 +1293,7 @@
               </div>
 
               <div class="targets-crud-list">
-                @for (t of filteredRuleTargets; track t.name) {
+                @for (t of filteredRuleTargets; track (t.name || '') + '-' + $index) {
                   <div class="target-crud-row" [class.is-disabled]="t.enabled === false">
                     @let ruleIcon = getServiceIconMeta(t);
                     <div class="target-main d-flex align-items-center" style="gap: 0.65rem;">
@@ -1283,7 +1304,13 @@
                         <div class="d-flex align-items-center flex-wrap" style="gap: 0.4rem;">
                           <strong>{{ t.name }}</strong>
                           <span class="dom-badge-sm">{{ t.domain || 'General' }}</span>
-                          <span class="svc-proto-badge" [class.is-tls]="t.tls">{{ t.tls ? 'TLS' : 'TCP' }}</span>
+                          <span class="svc-proto-badge">{{ getProtocolMeta(t.protocol).badge }}</span>
+                          @if (t.protocol === 'db_driver' && t.driver_id) {
+                            <span class="dom-badge-sm font-monospace">{{ t.driver_id }}</span>
+                          }
+                          @if (t.tls) {
+                            <span class="svc-proto-badge is-tls">TLS</span>
+                          }
                           @if (t.enabled === false) {
                             <span class="disabled-tag">BAJA / DESHABILITADO</span>
                           }
@@ -1319,7 +1346,7 @@
               </div>
             } @else {
               <div class="json-editor-toolbar">
-                <span class="json-hint">Edición directa de <code>./rules_ibs/{{ selectedRuleFile }}</code></span>
+                <span class="json-hint">Edición directa del perfil <code>{{ selectedRuleFile }}</code></span>
                 <div class="d-flex align-items-center" style="gap: 0.45rem;">
                   <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" (click)="formatearRuleJson()">
                     <span [data-feather]="'align-left'" [size]="13"></span>
@@ -1558,7 +1585,16 @@
 
             <div class="help-dialog-body">
               <nav class="help-topics-rail">
-                @for (topic of nocHelpTopics; track topic.id) {
+                <div class="help-search-box">
+                  <i class="fa fa-search"></i>
+                  <input type="text"
+                    [(ngModel)]="helpSearchTerm"
+                    placeholder="Filtrar tema o concepto..." />
+                  @if (helpSearchTerm) {
+                    <button type="button" class="help-clear-btn" (click)="helpSearchTerm = ''" title="Limpiar">&times;</button>
+                  }
+                </div>
+                @for (topic of filteredHelpTopics; track topic.id) {
                   <button
                     type="button"
                     class="help-topic-btn"
@@ -1567,19 +1603,35 @@
                     <span [data-feather]="topic.icon" [size]="14"></span>
                     <span>{{ topic.shortTitle }}</span>
                   </button>
+                } @empty {
+                  <small class="text-muted p-50 d-block text-center">Sin coincidencias</small>
                 }
               </nav>
 
               <div class="help-topic-content">
-                <span class="help-topic-badge">{{ currentHelpTopic.badge }}</span>
+                <div class="d-flex align-items-center justify-content-between flex-wrap mb-50" style="gap: 0.45rem;">
+                  <span class="help-topic-badge mb-0">{{ currentHelpTopic.badge }}</span>
+                  <div class="help-tone-filters">
+                    @for (tf of [{id:'ALL',label:'Todos'},{id:'green',label:'Óptimo'},{id:'yellow',label:'Alerta'},{id:'orange',label:'MSGW'},{id:'red',label:'Crítico'},{id:'info',label:'Info'}]; track tf.id) {
+                      <button type="button" class="help-tone-chip"
+                        [class.active]="helpToneFilter === tf.id"
+                        (click)="helpToneFilter = tf.id">{{ tf.label }}</button>
+                    }
+                  </div>
+                </div>
                 <h4 class="help-topic-title">{{ currentHelpTopic.title }}</h4>
                 <p class="help-topic-summary">{{ currentHelpTopic.summary }}</p>
 
                 <div class="help-points-grid">
-                  @for (pt of currentHelpTopic.points; track pt.label) {
+                  @for (pt of filteredHelpPoints; track pt.label) {
                     <div class="help-point-card" [ngClass]="'tone-' + (pt.tone || 'info')">
                       <strong>{{ pt.label }}</strong>
                       <p>{{ pt.desc }}</p>
+                    </div>
+                  } @empty {
+                    <div class="text-muted font-small-2 py-1">
+                      Sin puntos para este filtro.
+                      <button type="button" class="btn btn-link btn-sm p-0 ml-25" (click)="clearHelpFilters()">Restablecer</button>
                     </div>
                   }
                 </div>
@@ -1721,8 +1773,8 @@
     <div class="d-flex align-items-center" style="gap: 0.7rem;">
       <span class="modal-orb"><span [data-feather]="'server'" [size]="18"></span></span>
       <div>
-        <h5 class="mb-0">{{ isEditingTarget ? 'Editar Canal IBS' : 'Nuevo Canal IBS AS400' }}</h5>
-        <small>Archivo destino: <code>./rules_ibs/{{ modalTargetArchivo }}</code></small>
+        <h5 class="mb-0">{{ isEditingTarget ? 'Editar Canal / Monitor' : 'Nuevo Canal / Monitor Multi-Protocolo' }}</h5>
+        <small>Configuración de canal, protocolo L7 y umbrales SLA en caliente</small>
       </div>
     </div>
     <div class="d-flex align-items-center" style="gap: 0.45rem;">
@@ -1732,78 +1784,264 @@
   </div>
 
   <div class="ibs-modal-body ibs-modern-form">
-    <!-- Sección 1: Identidad del Servicio -->
-    <div class="ibs-form-section">
+    <!-- Barra de Modelos Rápidos (Solo en creación) -->
+    @if (!isEditingTarget) {
+      <div class="ibs-presets-banner mb-1 ibs-anim-reveal">
+        <div class="presets-head">
+          <span class="preset-head-orb"><i class="fa fa-bolt"></i></span>
+          <span>Modelos Rápidos</span>
+          <small class="text-muted">Autocompleta protocolo, puerto, dominio y SLA en 1 clic</small>
+        </div>
+        <div class="ibs-presets-strip">
+          @for (preset of channelPresets; track preset.id) {
+            <button type="button" class="ibs-preset-pill"
+              [ngClass]="['tone-' + preset.tone, selectedChannelPresetId === preset.id ? 'active' : '']"
+              (click)="aplicarModeloCanal(preset.id)"
+              [ngbTooltip]="'Cargar plantilla ' + preset.name + ' (' + preset.protocol + ')'" container="body">
+              <span class="preset-ico-badge"><i class="fa" [ngClass]="preset.faIcon"></i></span>
+              <span class="preset-label-txt">{{ preset.label }}</span>
+              <span class="preset-port-tag">:{{ preset.port }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Sección 1: Identidad & Clasificación -->
+    <div class="ibs-form-section sec-theme-violet">
       <div class="ibs-section-head">
-        <span class="sec-icon"><span [data-feather]="'tag'" [size]="13"></span></span>
-        <span>Identidad del Canal</span>
+        <span class="sec-icon"><i class="fa fa-tag"></i></span>
+        <span>1. Identidad &amp; Clasificación</span>
       </div>
-      <div class="ibs-field-grid cols-3">
-        <div class="ibs-field">
+
+      <div class="ibs-field-grid cols-12">
+        <div class="ibs-field col-span-4">
           <label class="ibs-field-label">Código del Canal <span class="req">*</span></label>
-          <input type="text" class="form-control ibs-input font-monospace" [(ngModel)]="targetForm.name" [readonly]="isEditingTarget" placeholder="Ej: IBS_CORE_01" />
+          @if (isEditingTarget) {
+            <div class="ibs-input-icon-wrap">
+              <span class="ibs-input-ico"><i class="fa fa-hashtag"></i></span>
+              <input type="text" class="form-control ibs-input has-icon font-monospace"
+                [(ngModel)]="targetForm.name" readonly />
+            </div>
+          } @else {
+            <ng-select
+              [items]="channelCodeSuggestions"
+              bindLabel="code"
+              bindValue="code"
+              [addTag]="true"
+              [clearable]="true"
+              [searchable]="true"
+              [(ngModel)]="targetForm.name"
+              (ngModelChange)="onChannelCodeSelect($event)"
+              placeholder="Escriba o elija código..."
+              class="ibs-ng-select font-monospace"
+              [class.is-invalid]="targetFormErrors['name']">
+              <ng-template ng-option-tmp let-item="item">
+                <div class="d-flex align-items-center justify-content-between">
+                  <div class="d-flex flex-column" style="min-width: 0;">
+                    <strong class="font-monospace">{{ item.code }}</strong>
+                    @if (item.title) {
+                      <small class="text-muted text-truncate">{{ item.title }}</small>
+                    }
+                  </div>
+                  @if (item.badge) {
+                    <span class="svc-proto-badge ml-50">{{ item.badge }}</span>
+                  }
+                </div>
+              </ng-template>
+            </ng-select>
+          }
+          @if (targetFormErrors['name']) {
+            <small class="ibs-field-error">{{ targetFormErrors['name'] }}</small>
+          }
         </div>
-        <div class="ibs-field span-2">
+
+        <div class="ibs-field col-span-5">
           <label class="ibs-field-label">Descripción / Título del Servicio</label>
-          <input type="text" class="form-control ibs-input" [(ngModel)]="targetForm.title" placeholder="Ej: Consulta de Saldos y Movimientos" />
+          <div class="ibs-input-icon-wrap">
+            <span class="ibs-input-ico"><span [data-feather]="'type'" [size]="14"></span></span>
+            <input type="text" class="form-control ibs-input has-icon" [(ngModel)]="targetForm.title"
+              placeholder="Ej: Servidor SFTP B2B o PostgreSQL DLCAR" />
+          </div>
+        </div>
+
+        <div class="ibs-field col-span-3">
+          <label class="ibs-field-label">Dominio / Categoría</label>
+          <ng-select
+            [items]="domainSuggestions"
+            [addTag]="true"
+            [clearable]="true"
+            [searchable]="true"
+            [(ngModel)]="targetForm.domain"
+            placeholder="Categoría..."
+            class="ibs-ng-select">
+          </ng-select>
         </div>
       </div>
-      <div class="ibs-field-grid cols-2 mt-75">
-        <div class="ibs-field">
-          <label class="ibs-field-label">Dominio Bancario</label>
-          <input type="text" class="form-control ibs-input" [(ngModel)]="targetForm.domain" placeholder="Ej: Core Bancario, Pagos, Tarjetas" />
-        </div>
-        <div class="ibs-field">
-          <label class="ibs-field-label">Etiquetas (separadas por coma)</label>
-          <input type="text" class="form-control ibs-input" [(ngModel)]="targetTagsText" placeholder="AS400, CORE, BANCA" />
-        </div>
+
+      <div class="ibs-field mt-75">
+        <label class="ibs-field-label">Etiquetas de Agrupación</label>
+        <ng-select
+          [items]="tagSuggestions"
+          [multiple]="true"
+          [addTag]="true"
+          [clearable]="true"
+          [searchable]="true"
+          [(ngModel)]="targetForm.tags"
+          placeholder="Seleccione o escriba etiquetas (AS400, SFTP, DB, CRITICO...)"
+          class="ibs-ng-select ibs-ng-select-multi">
+        </ng-select>
       </div>
     </div>
 
-    <!-- Sección 2: Conectividad de Red (L4 / TLS) -->
-    <div class="ibs-form-section">
+    <!-- Sección 2: Protocolo L7 y Conectividad de Red (L4 / TLS) -->
+    <div class="ibs-form-section sec-theme-mint">
       <div class="ibs-section-head">
-        <span class="sec-icon icon-mint"><span [data-feather]="'globe'" [size]="13"></span></span>
-        <span>Conectividad de Red (L4 / TLS)</span>
+        <span class="sec-icon icon-mint"><i class="fa fa-globe"></i></span>
+        <span>2. Protocolo L7 &amp; Conectividad de Red</span>
       </div>
-      <div class="ibs-field-grid cols-3">
-        <div class="ibs-field span-2">
+
+      <div class="ibs-field-grid cols-12">
+        <div class="ibs-field" [ngClass]="targetForm.protocol === 'db_driver' ? 'col-span-6' : 'col-span-12'">
+          <label class="ibs-field-label">Protocolo de Sondeo <span class="req">*</span></label>
+          <ng-select
+            [items]="protocolCatalog"
+            groupBy="group"
+            bindLabel="label"
+            bindValue="id"
+            [clearable]="false"
+            [searchable]="true"
+            [(ngModel)]="targetForm.protocol"
+            (ngModelChange)="onProtocolChange($event)"
+            class="ibs-ng-select">
+            <ng-template ng-option-tmp let-item="item">
+              <div class="d-flex align-items-center justify-content-between">
+                <span class="d-inline-flex align-items-center" style="gap: 0.4rem;">
+                  <span [data-feather]="getProtocolIcon(item.id)" [size]="13"></span>
+                  <span>{{ item.label }}</span>
+                </span>
+                <span class="svc-proto-badge ml-50">:{{ item.defaultPort }}</span>
+              </div>
+            </ng-template>
+          </ng-select>
+          <small class="ibs-proto-hint">{{ getProtocolMeta(targetForm.protocol).hint }}</small>
+        </div>
+
+        @if (targetForm.protocol === 'db_driver') {
+          <div class="ibs-field col-span-6 ibs-anim-reveal">
+            <label class="ibs-field-label">Driver Sandra (<code>driver_id</code>) <span class="req">*</span></label>
+            <ng-select
+              [items]="registeredDrivers"
+              bindLabel="label"
+              bindValue="id"
+              [addTag]="true"
+              [clearable]="true"
+              [searchable]="true"
+              [loading]="isLoadingDriversList"
+              [(ngModel)]="targetForm.driver_id"
+              (ngModelChange)="onDriverIdChange($event)"
+              placeholder="Seleccione o escriba driver_id (Ej: DLCAR)"
+              class="ibs-ng-select"
+              [class.is-invalid]="targetFormErrors['driver_id']">
+            </ng-select>
+            @if (targetFormErrors['driver_id']) {
+              <small class="ibs-field-error">{{ targetFormErrors['driver_id'] }}</small>
+            } @else {
+              <small class="ibs-proto-hint">Usa el pool autenticado de Sandra sin duplicar credenciales.</small>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="ibs-field-grid cols-12 mt-75">
+        <div class="ibs-field col-span-5">
           <label class="ibs-field-label">Host / Dirección IP <span class="req">*</span></label>
-          <input type="text" class="form-control ibs-input font-monospace" [(ngModel)]="targetForm.host" placeholder="Ej: 10.10.20.15" />
+          <div class="ibs-input-icon-wrap">
+            <span class="ibs-input-ico"><span [data-feather]="'server'" [size]="14"></span></span>
+            <input type="text" class="form-control ibs-input has-icon font-monospace"
+              [class.is-invalid]="targetFormErrors['host']"
+              [(ngModel)]="targetForm.host"
+              (ngModelChange)="targetFormSubmitted && validarTargetForm()"
+              placeholder="Ej: 10.112.2.50" />
+          </div>
+          @if (targetFormErrors['host']) {
+            <small class="ibs-field-error">{{ targetFormErrors['host'] }}</small>
+          }
         </div>
-        <div class="ibs-field">
-          <label class="ibs-field-label">Puerto TCP / TLS <span class="req">*</span></label>
-          <input type="number" class="form-control ibs-input font-monospace" [(ngModel)]="targetForm.port" placeholder="8471" />
+
+        <div class="ibs-field col-span-2">
+          <label class="ibs-field-label">Puerto <span class="req">*</span></label>
+          <div class="ibs-input-icon-wrap">
+            <span class="ibs-input-ico"><span [data-feather]="'link'" [size]="14"></span></span>
+            <input type="number" min="1" max="65535" class="form-control ibs-input has-icon font-monospace"
+              [class.is-invalid]="targetFormErrors['port']"
+              [(ngModel)]="targetForm.port"
+              (ngModelChange)="targetFormSubmitted && validarTargetForm()"
+              [placeholder]="getProtocolMeta(targetForm.protocol).defaultPort" />
+          </div>
+          @if (targetFormErrors['port']) {
+            <small class="ibs-field-error">{{ targetFormErrors['port'] }}</small>
+          }
+        </div>
+
+        <div class="ibs-field col-span-5">
+          <label class="ibs-field-label">Opciones de Seguridad y Estado</label>
+          <div class="ibs-switches-inline">
+            <label class="ibs-switch-tile compact" [class.checked]="targetForm.tls">
+              <input type="checkbox" [(ngModel)]="targetForm.tls" />
+              <span class="sw-track"><span class="sw-thumb"></span></span>
+              <span class="sw-texts">
+                <strong>TLS</strong>
+                <small>Handshake</small>
+              </span>
+            </label>
+            <label class="ibs-switch-tile compact" [class.checked]="targetForm.enabled">
+              <input type="checkbox" [(ngModel)]="targetForm.enabled" />
+              <span class="sw-track"><span class="sw-thumb"></span></span>
+              <span class="sw-texts">
+                <strong>Activo</strong>
+                <small>En servicio</small>
+              </span>
+            </label>
+          </div>
         </div>
       </div>
 
-      <div class="ibs-switches-grid mt-75">
-        <label class="ibs-switch-tile" [class.checked]="targetForm.tls">
-          <input type="checkbox" [(ngModel)]="targetForm.tls" />
-          <span class="sw-track"><span class="sw-thumb"></span></span>
-          <span class="sw-texts">
-            <strong>Cifrado TLS</strong>
-            <small>Valida handshake seguro sobre el puerto</small>
-          </span>
-        </label>
+      @if ((targetForm.protocol || 'ebcdic_echo') === 'ebcdic_echo') {
+        <div class="ibs-field-grid cols-2 mt-75 ibs-anim-reveal">
+          <div class="ibs-field">
+            <label class="ibs-field-label">Echo Request L7 <small class="text-muted">(Opcional)</small></label>
+            <input type="text" class="form-control ibs-input font-monospace" [(ngModel)]="targetForm.echo_request"
+              placeholder="ECHO0001 (por defecto)" />
+          </div>
+          <div class="ibs-field">
+            <label class="ibs-field-label">Echo Expected L7 <small class="text-muted">(Opcional)</small></label>
+            <input type="text" class="form-control ibs-input font-monospace" [(ngModel)]="targetForm.echo_expected"
+              placeholder="ECHO0000 (por defecto)" />
+          </div>
+        </div>
+      }
 
-        <label class="ibs-switch-tile" [class.checked]="targetForm.enabled">
-          <input type="checkbox" [(ngModel)]="targetForm.enabled" />
-          <span class="sw-track"><span class="sw-thumb"></span></span>
-          <span class="sw-texts">
-            <strong>Canal Activo (En servicio)</strong>
-            <small>Desactiva para marcar en mantenimiento / baja</small>
-          </span>
-        </label>
-      </div>
+      @if (targetForm.tls) {
+        <div class="mt-50 ibs-anim-reveal">
+          <label class="ibs-switch-tile" [class.checked]="targetForm.tls_insecure_skip_verify">
+            <input type="checkbox" [(ngModel)]="targetForm.tls_insecure_skip_verify" />
+            <span class="sw-track"><span class="sw-thumb"></span></span>
+            <span class="sw-texts">
+              <strong>Omitir verificación CA (Certificado autofirmado)</strong>
+              <small>Activa <code>tls_insecure_skip_verify</code> para entornos internos</small>
+            </span>
+          </label>
+        </div>
+      }
     </div>
 
     <!-- Sección 3: Umbrales SLA y Timeouts -->
-    <div class="ibs-form-section">
+    <div class="ibs-form-section sec-theme-amber">
       <div class="ibs-section-head justify-content-between">
         <div class="d-flex align-items-center" style="gap: 0.45rem;">
-          <span class="sec-icon icon-amber"><span [data-feather]="'clock'" [size]="13"></span></span>
-          <span>Umbrales SLA &amp; Timeouts (ms)</span>
+          <span class="sec-icon icon-amber"><i class="fa fa-clock-o"></i></span>
+          <span>3. Umbrales SLA &amp; Timeouts (ms)</span>
         </div>
         <button type="button" class="btn-help-inline" (click)="abrirGuiaNoc('latency', $event)">
           <span>¿Qué es L4 vs L7?</span>
@@ -1813,30 +2051,54 @@
         <div class="ibs-field sla-field sla-g">
           <label class="ibs-field-label">SLA Verde ≤</label>
           <div class="ibs-unit-input">
-            <input type="number" class="form-control ibs-input" [(ngModel)]="targetForm.sla_green_ms" />
+            <input type="number" min="10" class="form-control ibs-input"
+              [class.is-invalid]="targetFormErrors['sla_green_ms']"
+              [(ngModel)]="targetForm.sla_green_ms"
+              (ngModelChange)="targetFormSubmitted && validarTargetForm()" />
             <span>ms</span>
           </div>
+          @if (targetFormErrors['sla_green_ms']) {
+            <small class="ibs-field-error">{{ targetFormErrors['sla_green_ms'] }}</small>
+          }
         </div>
         <div class="ibs-field sla-field sla-y">
           <label class="ibs-field-label">SLA Amarillo ≤</label>
           <div class="ibs-unit-input">
-            <input type="number" class="form-control ibs-input" [(ngModel)]="targetForm.sla_yellow_ms" />
+            <input type="number" min="10" class="form-control ibs-input"
+              [class.is-invalid]="targetFormErrors['sla_yellow_ms']"
+              [(ngModel)]="targetForm.sla_yellow_ms"
+              (ngModelChange)="targetFormSubmitted && validarTargetForm()" />
             <span>ms</span>
           </div>
+          @if (targetFormErrors['sla_yellow_ms']) {
+            <small class="ibs-field-error">{{ targetFormErrors['sla_yellow_ms'] }}</small>
+          }
         </div>
         <div class="ibs-field sla-field sla-r">
           <label class="ibs-field-label">Timeout L4</label>
           <div class="ibs-unit-input">
-            <input type="number" class="form-control ibs-input" [(ngModel)]="targetForm.l4_timeout_ms" />
+            <input type="number" min="100" class="form-control ibs-input"
+              [class.is-invalid]="targetFormErrors['l4_timeout_ms']"
+              [(ngModel)]="targetForm.l4_timeout_ms"
+              (ngModelChange)="targetFormSubmitted && validarTargetForm()" />
             <span>ms</span>
           </div>
+          @if (targetFormErrors['l4_timeout_ms']) {
+            <small class="ibs-field-error">{{ targetFormErrors['l4_timeout_ms'] }}</small>
+          }
         </div>
         <div class="ibs-field sla-field sla-o">
           <label class="ibs-field-label">Timeout L7</label>
           <div class="ibs-unit-input">
-            <input type="number" class="form-control ibs-input" [(ngModel)]="targetForm.l7_timeout_ms" />
+            <input type="number" min="100" class="form-control ibs-input"
+              [class.is-invalid]="targetFormErrors['l7_timeout_ms']"
+              [(ngModel)]="targetForm.l7_timeout_ms"
+              (ngModelChange)="targetFormSubmitted && validarTargetForm()" />
             <span>ms</span>
           </div>
+          @if (targetFormErrors['l7_timeout_ms']) {
+            <small class="ibs-field-error">{{ targetFormErrors['l7_timeout_ms'] }}</small>
+          }
         </div>
       </div>
     </div>
@@ -1860,7 +2122,7 @@
       <span class="modal-orb orb-mint"><span [data-feather]="'file-plus'" [size]="18"></span></span>
       <div>
         <h5 class="mb-0">Nuevo Archivo de Reglas IBS</h5>
-        <small>Se creará en <code>./rules_ibs/</code> con validación atómica</small>
+        <small>Nuevo perfil de reglas de monitoreo con validación atómica</small>
       </div>
     </div>
     <div class="d-flex align-items-center" style="gap: 0.45rem;">
@@ -1917,5 +2179,243 @@
       <span [data-feather]="'check'" [size]="14"></span>
       <span>{{ isCreatingFile ? 'Creando...' : 'Crear Archivo' }}</span>
     </button>
+  </div>
+</ng-template>
+
+<!-- ========================================================================= -->
+<!-- MODAL: POLÍTICAS DE SEGURIDAD IBS (ALLOWLIST ANTI-SSRF & RBAC)            -->
+<!-- ========================================================================= -->
+<ng-template #modalIbsSecurityTemplate let-modal>
+  <div class="ibs-modal-header">
+    <div class="d-flex align-items-center" style="gap: 0.7rem;">
+      <span class="modal-orb"><span [data-feather]="'shield'" [size]="18"></span></span>
+      <div>
+        <h5 class="mb-0">Políticas de Seguridad IBS (Allowlist &amp; RBAC)</h5>
+        <small>Configuración en vivo sincronizada desde Reglas Forenses</small>
+      </div>
+    </div>
+    <div class="d-flex align-items-center" style="gap: 0.45rem;">
+      <span class="esc-kbd-hint">ESC</span>
+      <button type="button" class="btn-modal-x" (click)="modal.dismiss()">&times;</button>
+    </div>
+  </div>
+
+  <div class="ibs-modal-body ibs-modern-form">
+    <div class="d-flex align-items-center justify-content-between flex-wrap mb-1" style="gap: 0.5rem;">
+      <div class="d-flex align-items-center" style="gap: 0.45rem;">
+        <button type="button" class="btn-ibs btn-ibs-sm"
+          [ngClass]="securityPolicyTab === 'allowlist' ? 'btn-ibs-primary' : 'btn-ibs-soft'"
+          (click)="securityPolicyTab = 'allowlist'">
+          <span [data-feather]="'lock'" [size]="13"></span>
+          <span>Allowlist / Anti-SSRF (<code>ibs_allowlist.json</code>)</span>
+        </button>
+        <button type="button" class="btn-ibs btn-ibs-sm"
+          [ngClass]="securityPolicyTab === 'rbac' ? 'btn-ibs-primary' : 'btn-ibs-soft'"
+          (click)="securityPolicyTab = 'rbac'">
+          <span [data-feather]="'users'" [size]="13"></span>
+          <span>Roles &amp; Dominio (<code>ibs_rbac.json</code>)</span>
+        </button>
+      </div>
+      <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" (click)="cargarPoliticasSeguridadIbs()" [disabled]="isLoadingSecurityPolicies">
+        <span [data-feather]="'refresh-cw'" [size]="13"></span>
+        <span>Recargar</span>
+      </button>
+    </div>
+
+    @if (isLoadingSecurityPolicies) {
+      <div class="text-center py-3 text-muted">
+        <span class="spinner-border spinner-border-sm mr-50"></span>
+        <span>Consultando políticas de seguridad IBS...</span>
+      </div>
+    } @else if (securityPolicyTab === 'allowlist') {
+      @if (ibsAllowlistError && !ibsAllowlistPolicy) {
+        <div class="ibs-form-section text-center py-2">
+          <p class="text-muted mb-1">{{ ibsAllowlistError }}</p>
+          <div class="d-flex justify-content-center flex-wrap" style="gap: 0.5rem;">
+            <button type="button" class="btn-ibs btn-ibs-primary btn-ibs-sm" (click)="crearPlantillaAllowlist()">
+              <span [data-feather]="'plus'" [size]="13"></span>
+              <span>Inicializar Allowlist (Heredando Canales)</span>
+            </button>
+            <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" (click)="abrirGuiaNoc('security-policies', $event)">
+              <span [data-feather]="'help-circle'" [size]="13"></span>
+              <span>Guía de Reglas</span>
+            </button>
+          </div>
+        </div>
+      } @else {
+        <div class="ibs-form-section">
+          <div class="d-flex align-items-center justify-content-between flex-wrap mb-75" style="gap: 0.5rem;">
+            <div class="d-flex flex-wrap" style="gap: 0.45rem;">
+              <label class="ibs-chk-pill" [class.active]="ibsAllowlistEdit.enforce">
+                <input type="checkbox" [(ngModel)]="ibsAllowlistEdit.enforce" />
+                <span>Enforce Anti-SSRF</span>
+              </label>
+              <label class="ibs-chk-pill" [class.active]="ibsAllowlistEdit.block_metadata_ips">
+                <input type="checkbox" [(ngModel)]="ibsAllowlistEdit.block_metadata_ips" />
+                <span>Bloquear Metadata Cloud</span>
+              </label>
+              <label class="ibs-chk-pill" [class.active]="ibsAllowlistEdit.allow_loopback">
+                <input type="checkbox" [(ngModel)]="ibsAllowlistEdit.allow_loopback" />
+                <span>Loopback</span>
+              </label>
+              <label class="ibs-chk-pill" [class.active]="ibsAllowlistEdit.allow_private_ips">
+                <input type="checkbox" [(ngModel)]="ibsAllowlistEdit.allow_private_ips" />
+                <span>IPs Privadas</span>
+              </label>
+            </div>
+            <button type="button" class="btn-ibs btn-ibs-mint btn-ibs-sm" (click)="heredarCanalesEnAllowlist()"
+              ngbTooltip="Agrega automáticamente hosts, puertos y protocolos de los canales cargados en el NOC" container="body">
+              <span [data-feather]="'download'" [size]="13"></span>
+              <span>Heredar canales activos</span>
+            </button>
+          </div>
+
+          <div class="ibs-field-grid cols-2">
+            <div class="ibs-field">
+              <label class="ibs-field-label">Hosts / IPs Permitidas (coma)</label>
+              <input type="text" class="form-control ibs-input font-monospace"
+                [(ngModel)]="ibsAllowlistEdit.allowed_hosts_text"
+                placeholder="10.112.2.50, as400.bdt.com.ve" />
+            </div>
+            <div class="ibs-field">
+              <label class="ibs-field-label">Subredes CIDR (coma)</label>
+              <input type="text" class="form-control ibs-input font-monospace"
+                [(ngModel)]="ibsAllowlistEdit.allowed_cidrs_text"
+                placeholder="10.112.0.0/16" />
+            </div>
+          </div>
+
+          <div class="ibs-field mt-75">
+            <label class="ibs-field-label">Puertos / Rangos Permitidos (coma)</label>
+            <input type="text" class="form-control ibs-input font-monospace"
+              [(ngModel)]="ibsAllowlistEdit.allowed_ports_text"
+              placeholder="21, 22, 23, 1433, 1521, 3306, 5432, 9001-9060, 27017" />
+          </div>
+
+          <div class="ibs-field mt-75">
+            <label class="ibs-field-label">Protocolos Permitidos</label>
+            <div class="d-flex flex-wrap" style="gap: 0.35rem;">
+              @for (pr of ibsProtocolsCatalog; track pr) {
+                <button type="button" class="ibs-proto-chip"
+                  [class.selected]="ibsAllowlistEdit.allowed_protocols.includes(pr)"
+                  (click)="toggleIbsAllowlistProto(pr)">
+                  <span>{{ pr }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+      }
+    } @else {
+      @if (ibsRbacError && !ibsRbacPolicy) {
+        <div class="ibs-form-section text-center py-2">
+          <p class="text-muted mb-1">{{ ibsRbacError }}</p>
+          <div class="d-flex justify-content-center flex-wrap" style="gap: 0.5rem;">
+            <button type="button" class="btn-ibs btn-ibs-primary btn-ibs-sm" (click)="crearPlantillaRbac()">
+              <span [data-feather]="'plus'" [size]="13"></span>
+              <span>Inicializar RBAC (Plantilla Estándar)</span>
+            </button>
+            <button type="button" class="btn-ibs btn-ibs-soft btn-ibs-sm" (click)="abrirGuiaNoc('security-policies', $event)">
+              <span [data-feather]="'help-circle'" [size]="13"></span>
+              <span>Guía de Reglas</span>
+            </button>
+          </div>
+        </div>
+      } @else {
+        <div class="ibs-form-section">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-75" style="gap: 0.45rem;">
+            <div class="d-flex flex-wrap" style="gap: 0.45rem;">
+              <label class="ibs-chk-pill" [class.active]="ibsRbacEdit.enforce">
+                <input type="checkbox" [(ngModel)]="ibsRbacEdit.enforce" />
+                <span>Enforce RBAC</span>
+              </label>
+              <label class="ibs-chk-pill" [class.active]="ibsRbacEdit.audit_only">
+                <input type="checkbox" [(ngModel)]="ibsRbacEdit.audit_only" />
+                <span>Solo Auditoría (audit_only)</span>
+              </label>
+            </div>
+            @if (ibsRbacEdit.updated_at) {
+              <small class="text-muted">Actualizado: {{ ibsRbacEdit.updated_at | date:'short' }}</small>
+            }
+          </div>
+
+          <div class="ibs-field-grid cols-2 mb-75">
+            <div class="ibs-field">
+              <label class="ibs-field-label">Sistema de Dominio (<code>domain_system_id</code>)</label>
+              <input type="text" class="form-control ibs-input font-monospace"
+                [(ngModel)]="ibsRbacEdit.domain_system_id"
+                placeholder="sandra.app.consola" />
+            </div>
+            <div class="ibs-field">
+              <label class="ibs-field-label">Mapeo Dominio JWT → Rol</label>
+              <div class="ibs-field-grid cols-3">
+                <select class="form-control ibs-input" [(ngModel)]="ibsRbacEdit.dominio_acceso_map.SOLO_LECTURA" title="SOLO_LECTURA">
+                  @for (rk of ibsRbacRoleKeys; track rk) { <option [value]="rk">LECT: {{ rk }}</option> }
+                </select>
+                <select class="form-control ibs-input" [(ngModel)]="ibsRbacEdit.dominio_acceso_map.DELEGADO" title="DELEGADO">
+                  @for (rk of ibsRbacRoleKeys; track rk) { <option [value]="rk">DEL: {{ rk }}</option> }
+                </select>
+                <select class="form-control ibs-input" [(ngModel)]="ibsRbacEdit.dominio_acceso_map.LECTURA_ESCRITURA" title="LECTURA_ESCRITURA">
+                  @for (rk of ibsRbacRoleKeys; track rk) { <option [value]="rk">ESC: {{ rk }}</option> }
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="ibs-field-grid cols-2">
+            @for (rk of ibsRbacRoleKeys; track rk) {
+              <div class="im-card text-left" style="padding: 0.65rem 0.8rem;">
+                <div class="d-flex justify-content-between align-items-center mb-50">
+                  <strong class="font-monospace">{{ rk }}</strong>
+                  <span class="svc-proto-badge">ROL</span>
+                </div>
+                <div class="ibs-field mb-50">
+                  <label class="ibs-field-label mb-25">Usuarios (coma)</label>
+                  <input type="text" class="form-control ibs-input font-monospace"
+                    [(ngModel)]="ibsRbacEdit.roles[rk].users_text" placeholder="root, xterm" />
+                </div>
+                <div class="ibs-field mb-50">
+                  <label class="ibs-field-label mb-25">Perfiles (coma)</label>
+                  <input type="text" class="form-control ibs-input"
+                    [(ngModel)]="ibsRbacEdit.roles[rk].profiles_text" placeholder="Administrador, Operador" />
+                </div>
+                <div class="ibs-field">
+                  <label class="ibs-field-label mb-25">App Roles (coma)</label>
+                  <input type="text" class="form-control ibs-input font-monospace"
+                    [(ngModel)]="ibsRbacEdit.roles[rk].app_roles_text" [placeholder]="rk" />
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    }
+  </div>
+
+  <div class="ibs-modal-footer justify-content-between">
+    <div class="d-flex align-items-center flex-wrap" style="gap: 0.45rem;">
+      <button type="button" class="btn-ibs btn-ibs-soft" (click)="abrirGuiaNoc('security-policies', $event)">
+        <span [data-feather]="'book-open'" [size]="14"></span>
+        <span>Guía de Reglas</span>
+      </button>
+      <button type="button" class="btn-ibs btn-ibs-soft" (click)="irAConfigurarPoliticasForenses()">
+        <span [data-feather]="'external-link'" [size]="14"></span>
+        <span>Abrir en Reglas</span>
+      </button>
+    </div>
+    <div class="d-flex align-items-center" style="gap: 0.45rem;">
+      <button type="button" class="btn-ibs btn-ibs-soft" (click)="modal.dismiss()">Cerrar</button>
+      @if (securityPolicyTab === 'allowlist' && (!ibsAllowlistError || ibsAllowlistPolicy)) {
+        <button type="button" class="btn-ibs btn-ibs-primary" (click)="guardarAllowlistEnCaliente()" [disabled]="isSavingSecurityPolicy">
+          <span [data-feather]="'save'" [size]="14"></span>
+          <span>{{ isSavingSecurityPolicy ? 'Guardando...' : 'Guardar Allowlist' }}</span>
+        </button>
+      } @else if (securityPolicyTab === 'rbac' && (!ibsRbacError || ibsRbacPolicy)) {
+        <button type="button" class="btn-ibs btn-ibs-primary" (click)="guardarRbacEnCaliente()" [disabled]="isSavingSecurityPolicy">
+          <span [data-feather]="'save'" [size]="14"></span>
+          <span>{{ isSavingSecurityPolicy ? 'Guardando...' : 'Guardar RBAC' }}</span>
+        </button>
+      }
+    </div>
   </div>
 </ng-template>

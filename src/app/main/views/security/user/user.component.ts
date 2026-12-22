@@ -878,26 +878,30 @@ export class UserComponent implements OnInit, OnDestroy {
     this.configuracion = config;
     this.reglaActivaAppId = appId;
 
-    const epSelected =
-      this.iUser.tipoacceso === 2
-        ? config.endpoints?.directorioActivo || config.endpoints?.login || ""
-        : config.endpoints?.login || "";
-    this.iUser.endpoint = epSelected;
-    this.iUserEndpointCtrl.setValue(epSelected);
+    const usuario: any = window.sessionStorage.getItem("validator");
+    const isEditingUser = usuario != undefined;
 
-    if (config.sesion) {
-      this.iUser.duraciontiempo = this.convertirSesionAMinutos(
-        config.sesion.tiempo,
-        config.sesion.unidad,
-      );
-      this.iUserDuraciontiempoCtrl.setValue(this.iUser.duraciontiempo);
+    if (forzarAplicarTrazas || !isEditingUser) {
+      const epSelected =
+        this.iUser.tipoacceso === 2
+          ? config.endpoints?.directorioActivo || config.endpoints?.login || ""
+          : config.endpoints?.login || "";
+      this.iUser.endpoint = epSelected;
+      this.iUserEndpointCtrl.setValue(epSelected);
+
+      if (config.sesion) {
+        this.iUser.duraciontiempo = this.convertirSesionAMinutos(
+          config.sesion.tiempo,
+          config.sesion.unidad,
+        );
+        this.iUserDuraciontiempoCtrl.setValue(this.iUser.duraciontiempo);
+      }
     }
 
     this.endpointOficinas = config.endpoints?.oficinas || "";
     this.endpointEstados = config.endpoints?.estados || "";
 
-    const usuario: any = window.sessionStorage.getItem("validator");
-    if (forzarAplicarTrazas || usuario == undefined) {
+    if (forzarAplicarTrazas || !isEditingUser) {
       this.ntraza = this.getTraza(config.traza?.nivel);
       this.xtraza = this.normalizeTrazaLabel(config.traza?.nivel);
       this.iUser.nivel = this.ntraza;
@@ -974,7 +978,7 @@ export class UserComponent implements OnInit, OnDestroy {
     this.iUser.correo = usuario.correo;
     this.iUser.telefono = usuario.telefono ?? "";
     this.iUser.estatus = usuario.estatus;
-    this.iUser.endpoint = usuario.endpoint;
+    this.iUser.endpoint = (usuario.endpoint || "").toString().trim();
 
     // Mapeo de propiedades con nombres diferentes (basado en getUserApp)
     this.iUser.cargo = usuario.cargo;
@@ -988,15 +992,9 @@ export class UserComponent implements OnInit, OnDestroy {
     this.multiplesesion =
       usuario.multiplesesion != undefined ? usuario.multiplesesion : false;
 
-    // Selección automática de tipo de acceso según el prefijo del endpoint
-    const ep = (usuario.endpoint || "").toString().trim().toLowerCase();
-    if (ep.startsWith("sdr-ldaps") || ep.startsWith("sdr-ldap")) {
-      this.selTipoAcceso(2);
-    } else if (ep.startsWith("https") || ep.startsWith("http")) {
-      this.selTipoAcceso(3);
-    } else {
-      this.selTipoAcceso(1);
-    }
+    // Selección automática de tipo de acceso verificando tipoacceso y endpoint existente
+    const tipoAccesoResuelto = this.resolveTipoAccesoFromUsuario(usuario);
+    this.selTipoAcceso(tipoAccesoResuelto);
 
     // Mapeo de propiedades anidadas en 'firmadigital'
     if (usuario.firmadigital) {
@@ -1153,9 +1151,43 @@ export class UserComponent implements OnInit, OnDestroy {
     modal.close();
   }
 
+  private resolveTipoAccesoFromUsuario(usuario: any): number {
+    const ep = (usuario?.endpoint || "").toString().trim().toLowerCase();
+    const rawTipo = (usuario?.tipoacceso ?? "").toString().trim().toUpperCase();
+
+    if (
+      ep.startsWith("sdr-ldaps") ||
+      ep.startsWith("sdr-ldap") ||
+      ep.startsWith("ldaps://") ||
+      ep.startsWith("ldap://")
+    ) {
+      return 2;
+    }
+    if (ep.startsWith("https") || ep.startsWith("http")) {
+      return 3;
+    }
+
+    if (rawTipo === "2" || rawTipo.includes("LDAP")) {
+      return 2;
+    }
+    if (rawTipo === "3" || rawTipo === "AD" || rawTipo.includes("ACTIVE DIRECTORY")) {
+      return 3;
+    }
+
+    // Si existe un endpoint configurado aunque no coincida con prefijos estándar, preservarlo bajo AD (3)
+    if (ep.length > 0) {
+      return 3;
+    }
+
+    return 1;
+  }
+
   selTipoAcceso(e) {
     const val = typeof e === "object" && e !== null ? e.id : e;
     this.iUser.tipoacceso = val;
+    if (this.iUserTipoaccesoCtrl && this.iUserTipoaccesoCtrl.value !== val) {
+      this.iUserTipoaccesoCtrl.setValue(val, { emitEvent: false });
+    }
     switch (val) {
       case 1:
         this.property = true;
@@ -1199,7 +1231,12 @@ export class UserComponent implements OnInit, OnDestroy {
           this.lstEndPoint.push({ name: "Crear Nuevo", id: "CN" });
         } else {
           this.bEndPoint = true;
-          this.iUser.endpoint = "";
+          if (
+            window.sessionStorage.getItem("validator") == undefined &&
+            !this.iUser.endpoint
+          ) {
+            this.iUser.endpoint = "";
+          }
         }
       },
       (error) => {

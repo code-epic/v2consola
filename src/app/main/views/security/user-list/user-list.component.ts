@@ -15,6 +15,7 @@ import { IPrivilegioMenu, LoginService } from '@services/seguridad/login.service
 import { DominioService } from '@services/seguridad/dominio.service';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
+import { SandraSkeletonComponent } from 'app/shared/components/sandra-skeleton/sandra-skeleton.component';
 import { CoreDirectivesModule } from '@core/directives/directives';
 import { CorePipesModule } from '@core/pipes/pipes.module';
 
@@ -34,6 +35,7 @@ import { CorePipesModule } from '@core/pipes/pipes.module';
         ContentHeaderComponent,
         CoreDirectivesModule,
         CorePipesModule,
+        SandraSkeletonComponent,
     ]
 })
 export class UserListComponent implements OnInit, OnDestroy {
@@ -1101,7 +1103,7 @@ export class UserListComponent implements OnInit, OnDestroy {
       subject: 'Documento de Caución y Normas de Usuario',
       author: 'Sandra Server Security Module',
       keywords: '',
-      creator: 'Sandra Server - ' + environment.Hash
+      creator: 'Sandra Server - ' + environment.publicAppId
     });
 
     // Inyectar JavaScript para notificar al usuario sobre las restricciones (Refuerzo visual)

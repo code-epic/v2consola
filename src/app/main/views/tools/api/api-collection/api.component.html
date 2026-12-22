@@ -30,7 +30,7 @@
 
       <div class="flow-actions-group">
         @if (canWriteDominio) {
-          <a *sandraPriv="'nuevaApi'; route: 'tools/applications'" [routerLink]="'/tools/applications/register-api/Registrar/' + urlControl" class="btn-flow-link btn-flow-accent" ngbTooltip="Registrar un nuevo endpoint">
+          <a *sandraPriv="'nueva_api'; route: 'tools/applications'" [routerLink]="'/tools/applications/register-api/Registrar/' + urlControl" class="btn-flow-link btn-flow-accent" ngbTooltip="Registrar un nuevo endpoint">
             <span [data-feather]="'plus'" [size]="13"></span>
             <span>Nueva API</span>
           </a>
@@ -45,7 +45,7 @@
             <span>Importar</span>
           </button>
         }
-        <button *sandraPriv="'imprimir'; route: 'tools/applications'" type="button" class="btn-flow-link" (click)="ListadoApis()" ngbTooltip="Generar catálogo técnico en PDF">
+        <button *sandraPriv="'generar_pdf'; route: 'tools/applications'" type="button" class="btn-flow-link" (click)="ListadoApis()" ngbTooltip="Generar catálogo técnico en PDF">
           <span [data-feather]="'file-text'" [size]="13"></span>
           <span>PDF</span>
         </button>
@@ -227,9 +227,15 @@
                     </div>
                     <div class="detail-card-body">
                       <div class="description-content">
-                        <div class="description-text">
-                          {{ row.descripcion ? (row.descripcion | uppercase) : 'NO HAY DESCRIPCIÓN DISPONIBLE PARA ESTE ENDPOINT.' }}
+                        <div class="description-text md-rendered-body"
+                          [innerHTML]="(row.descripcion || 'NO HAY DESCRIPCIÓN DISPONIBLE PARA ESTE ENDPOINT.') | sandraMarkdown">
                         </div>
+                        @if (row.observaciones) {
+                          <div class="mt-75 pt-50 border-top">
+                            <small class="text-muted font-weight-bold d-block mb-25">Observaciones:</small>
+                            <div class="description-text md-rendered-body" [innerHTML]="row.observaciones | sandraMarkdown"></div>
+                          </div>
+                        }
                       </div>
                     </div>
                   </div>
@@ -303,11 +309,11 @@
                 <span class="table-header-title">Descripción</span>
               </div>
             </ng-template>
-            <ng-template let-descripcion="value" ngx-datatable-cell-template>
+            <ng-template let-row="row" let-descripcion="value" ngx-datatable-cell-template>
               <div class="d-flex align-items-center w-100 min-w-0">
                 <span class="font-weight-bold text-slate text-truncate d-block w-100 font-small-2"
-                  [title]="(descripcion || 'SIN DESCRIPCIÓN') | uppercase">
-                  {{ descripcion ? ((descripcion.length > 70 ? (descripcion.slice(0, 70) + '...') : descripcion) | uppercase) : 'SIN DESCRIPCIÓN' }}
+                  [title]="resumenDescripcionTabla(descripcion, row?.observaciones)">
+                  {{ resumenDescripcionTabla(descripcion, row?.observaciones) }}
                 </span>
               </div>
             </ng-template>
@@ -337,14 +343,14 @@
             </ng-template>
             <ng-template ngx-datatable-cell-template let-row="row">
               <div class="api-row-actions">
-                <button [routerLink]="'/tools/applications/api-details/' + row.funcion + '/' + urlControl"
+                <button *sandraPriv="'abrir_laboratorio'; route: 'tools/applications'" [routerLink]="'/tools/applications/api-details/' + row.funcion + '/' + urlControl"
                   type="button"
                   class="btn btn-formal-icon btn-action-lab"
                   ngbTooltip="Abrir en Laboratorio API" placement="top" container="body">
                   <span [data-feather]="'play'" [size]="14"></span>
                 </button>
                 @if (canWriteDominio) {
-                  <button *sandraPriv="'editar'; route: 'tools/applications'" [routerLink]="'/tools/applications/update-api/' + row.funcion + '/' + urlControl"
+                  <button *sandraPriv="'modificar_api'; route: 'tools/applications'" [routerLink]="'/tools/applications/update-api/' + row.funcion + '/' + urlControl"
                     type="button"
                     class="btn btn-formal-icon btn-action-edit"
                     ngbTooltip="Editar configuración" placement="top" container="body">
@@ -713,7 +719,7 @@
                     <span [data-feather]="'download'" [size]="12"></span>
                   </button>
                   @if (canWriteDominio) {
-                    <button type="button" class="history-icon-btn accent" (click)="reimportarDesdeBackup(exp.nombre)" ngbTooltip="Re-importar directo (merge)">
+                    <button *sandraPriv="'importar'; route: 'tools/applications'" type="button" class="history-icon-btn accent" (click)="reimportarDesdeBackup(exp.nombre)" ngbTooltip="Re-importar directo (merge)">
                       <span [data-feather]="'upload-cloud'" [size]="12"></span>
                     </button>
                     <button type="button" class="history-icon-btn danger" (click)="eliminarExport(exp.nombre)" ngbTooltip="Eliminar archivo">

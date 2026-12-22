@@ -2,12 +2,13 @@ import { Component, OnInit, OnDestroy, ViewEncapsulation, HostListener, AfterVie
 import { CommonModule } from '@angular/common';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Subject, forkJoin, of, timer } from 'rxjs';
-import { catchError, takeUntil } from 'rxjs/operators';
+import { catchError, finalize, takeUntil, timeout } from 'rxjs/operators';
 import { ApiService } from '@services/apicore/api.service';
 import { SessionService, ConnectionStatus } from '@services/util/session.service';
 import { UtilService } from '@services/util/util.service';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
 import { SandraPrivilegeDirective } from '@core/directives/sandra-privilege.directive';
+import { SandraSkeletonComponent } from 'app/shared/components/sandra-skeleton/sandra-skeleton.component';
 import * as feather from 'feather-icons';
 
 export interface Client {
@@ -35,7 +36,7 @@ export interface NetworkMessage {
     styleUrls: ['./monitoreo.component.scss'],
     encapsulation: ViewEncapsulation.None,
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, ContentHeaderComponent, SandraPrivilegeDirective]
+    imports: [CommonModule, ReactiveFormsModule, ContentHeaderComponent, SandraPrivilegeDirective, SandraSkeletonComponent]
 })
 export class MonitoreoComponent implements OnInit, OnDestroy, AfterViewInit {
     private readonly destroy$ = new Subject<void>();
@@ -55,6 +56,8 @@ export class MonitoreoComponent implements OnInit, OnDestroy, AfterViewInit {
     public broadcastTitleCtrl = new FormControl('');
     public broadcastMsgCtrl = new FormControl('');
     public isSendingBroadcast = false;
+    private _isInitialLoading = signal<boolean>(true);
+    get isInitialLoading() { return this._isInitialLoading(); }
 
     private _isDetailedView = signal(false);
     get isDetailedView() { return this._isDetailedView(); }
@@ -154,16 +157,29 @@ export class MonitoreoComponent implements OnInit, OnDestroy, AfterViewInit {
     loadMockData() {
         const t0 = performance.now();
         forkJoin({
-            sessions: this.apiService.GetConnectionsWebSocket().pipe(catchError(() => of(null))),
-            health: this.apiService.GetWsHealthStatus(true).pipe(catchError(() => of(null))),
+            sessions: this.apiService.GetConnectionsWebSocket().pipe(
+                timeout(8000),
+                catchError(() => of(null))
+            ),
+            health: this.apiService.GetWsHealthStatus(true).pipe(
+                timeout(8000),
+                catchError(() => of(null))
+            ),
         })
-            .pipe(takeUntil(this.destroy$))
+            .pipe(
+                takeUntil(this.destroy$),
+                finalize(() => {
+                    this._isInitialLoading.set(false);
+                    setTimeout(() => feather.replace(), 50);
+                })
+            )
             .subscribe(({ sessions, health }) => {
+                this._isInitialLoading.set(false);
                 this.wsLatencyMs = Math.max(1, Math.round(performance.now() - t0));
                 this.wsHealth = health;
 
                 const data = sessions as NetworkMessage | null;
-                if (data && data.message) {
+                if (data && Array.isArray(data.message)) {
                     data.message.forEach((client) => {
                         const isWeb = (client.mac_address || '').includes('WEB');
                         let x: number;
@@ -189,7 +205,7 @@ export class MonitoreoComponent implements OnInit, OnDestroy, AfterViewInit {
     processData(data: NetworkMessage) {
         const clients: Client[] = data.message.map(client => ({
             ...client,
-            type: (client.mac_address.includes('WEB') || client.type === 'web' ? 'web' : 'physical') as 'web' | 'physical'
+            type: ((client.mac_address || '').includes('WEB') || client.type === 'web' ? 'web' : 'physical') as 'web' | 'physical'
         }));
 
         const webClients = clients.filter(c => c.type === 'web');

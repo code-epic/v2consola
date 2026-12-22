@@ -14,7 +14,7 @@ import { SandraPriorityToastService } from '@services/util/sandra-priority-toast
 })
 export class AuthInterceptorService implements HttpInterceptor {
 
-  private readonly SECRET_KEY = environment.Hash;
+  private readonly PUBLIC_APP_ID = environment.publicAppId;
 
   constructor(
     private router: Router,
@@ -53,7 +53,7 @@ export class AuthInterceptorService implements HttpInterceptor {
 
     const token: string = sessionStorage.getItem('token') || '';
     const timestamp = req.headers.get('X-Timestamp') || Date.now().toString();
-    const apiKey = req.headers.get('Web-Api-Key') || req.headers.get('Web-API-key') || this.SECRET_KEY;
+    const apiKey = req.headers.get('Web-Api-Key') || req.headers.get('Web-API-key') || this.PUBLIC_APP_ID;
     const funcionContexto = this.extraerFuncionContexto(req);
 
     // Serializar el cuerpo exactamente como lo enviará HttpClient para que coincida con bodyBytes en Go

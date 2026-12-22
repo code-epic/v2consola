@@ -29,6 +29,7 @@ import { WsocketsService } from '@services/websockets/wsockets.service';
 import { TaskService } from '@services/apicore/task.service';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { marked } from 'marked';
 
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -38,6 +39,7 @@ import { NgbModule } from '@ng-bootstrap/ng-bootstrap';
 import { NgxDatatableModule } from '@swimlane/ngx-datatable';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
+import { SandraMarkdownPipe } from 'app/shared/pipes/sandra-markdown.pipe';
 
 @Component({
     selector: 'app-api',
@@ -58,6 +60,7 @@ import { ContentHeaderComponent } from 'app/layout/components/content-header/con
         NgSelectModule,
         ContentHeaderComponent,
         SandraMongoPipeComponent,
+        SandraMarkdownPipe,
     ]
 })
 
@@ -592,163 +595,335 @@ export class ApiComponent implements OnInit, OnDestroy {
     this.exportarPDF();
   }
 
+  public resumenDescripcionTabla(descripcion: any, observaciones?: any): string {
+    const raw = String(descripcion || observaciones || '').trim();
+    if (!raw) return 'SIN DESCRIPCIÓN';
+    const md = this.extraerResumenMd(raw, 25);
+    const prefix = md.titulos.length > 0 ? `[${md.titulos[0]}] ` : '';
+    const full = `${prefix}${md.resumen}`.trim();
+    return full.length > 85 ? `${full.slice(0, 82)}...` : full;
+  }
+
+  private limpiarTextoManual(raw: any): string {
+    return String(raw || '')
+      .replace(/\r\n?/g, ' ')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/!\[([^\]]*)\]\([^)]+\)/g, '[Imagen: $1]')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/[#*_`>]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  private extraerResumenMd(
+    raw: any,
+    maxWords: number = 200,
+  ): {
+    titulos: string[];
+    resumen: string;
+    tablas: Array<{ head: string[]; body: string[][] }>;
+  } {
+    const src = String(raw || '').replace(/\r\n?/g, '\n').trim();
+    if (!src) {
+      return { titulos: [], resumen: 'Sin descripción funcional registrada.', tablas: [] };
+    }
+
+    const titulos: string[] = [];
+    const proseParts: string[] = [];
+    const tablas: Array<{ head: string[]; body: string[][] }> = [];
+
+    const tokens = marked.lexer(src) as any[];
+    for (const tok of tokens) {
+      if (tok.type === 'heading') {
+        const cleanTitle = this.limpiarTextoManual(tok.text);
+        if (cleanTitle && !titulos.includes(cleanTitle)) {
+          titulos.push(cleanTitle);
+        }
+      } else if (tok.type === 'paragraph' || tok.type === 'text') {
+        const clean = this.limpiarTextoManual(tok.text);
+        if (clean) proseParts.push(clean);
+      } else if (tok.type === 'blockquote') {
+        const clean = this.limpiarTextoManual(tok.text);
+        if (clean) proseParts.push(clean);
+      } else if (tok.type === 'list') {
+        const items = (tok.items || [])
+          .map((it: any) => this.limpiarTextoManual(it.text || ''))
+          .filter(Boolean);
+        if (items.length > 0) {
+          proseParts.push(items.map((x: string) => `• ${x}`).join(' '));
+        }
+      } else if (tok.type === 'table') {
+        const head = (tok.header || []).map((h: any) => this.limpiarTextoManual(h.text || ''));
+        const body = (tok.rows || []).map((row: any[]) =>
+          row.map((cell: any) => this.limpiarTextoManual(cell.text || '')),
+        );
+        if (head.length > 0) {
+          tablas.push({ head, body });
+        }
+      }
+    }
+
+    const joined = proseParts.join(' ').replace(/\s+/g, ' ').trim();
+    const words = joined.split(/\s+/).filter(Boolean);
+    const resumen =
+      words.length > maxWords
+        ? `${words.slice(0, maxWords).join(' ')}…`
+        : words.join(' ');
+
+    return {
+      titulos: titulos.slice(0, 5),
+      resumen: resumen || (titulos.length > 0 ? titulos.join(' · ') : 'Sin descripción funcional registrada.'),
+      tablas,
+    };
+  }
+
+  private evaluarEntradasApi(row: any): {
+    tieneParametros: boolean;
+    resumen: string;
+    ejemploBody: string;
+  } {
+    const fn = String(row?.funcion || 'MI_FUNCION').trim();
+    const paramsStr = String(row?.parametros || '').trim();
+    let valoresObj: any = {};
+
+    const rawEntradas = row?.entradas ?? row?.valores;
+    if (rawEntradas && typeof rawEntradas === 'object' && !Array.isArray(rawEntradas)) {
+      valoresObj = rawEntradas;
+    } else if (typeof rawEntradas === 'string' && rawEntradas.trim().startsWith('{')) {
+      try {
+        valoresObj = JSON.parse(rawEntradas);
+      } catch {
+        valoresObj = {};
+      }
+    }
+
+    const keys = Object.keys(valoresObj || {});
+    const tieneParametros = Boolean(paramsStr) || keys.length > 0;
+
+    const partes: string[] = [];
+    if (paramsStr) partes.push(`parametros="${paramsStr}"`);
+    if (keys.length > 0) partes.push(`campos JSON (${keys.slice(0, 6).join(', ')}${keys.length > 6 ? ', ...' : ''})`);
+
+    const bodyObj: any = { funcion: fn };
+    if (paramsStr) bodyObj.parametros = paramsStr;
+    if (keys.length > 0) bodyObj.valores = valoresObj;
+
+    return {
+      tieneParametros,
+      resumen: tieneParametros
+        ? partes.join(' · ')
+        : 'Sin parámetros de entrada obligatorios (invocación directa).',
+      ejemploBody: JSON.stringify(bodyObj),
+    };
+  }
+
   exportarPDF(): void {
-    const doc = new jsPDF();
-    const pageWidth = doc.internal.pageSize.width;
-    const pageHeight = doc.internal.pageSize.height;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 18;
+    const contentW = pageWidth - margin * 2;
+    const baseApiUrl = (environment.apiUrl || 'https://localhost').replace(/\/+$/, '');
+    const publicId = environment.publicAppId || 'ID_PUBLICO';
+
+    const motoresUnicos = Array.from(
+      new Set(
+        this.rowData
+          .map((r) => String(r?.driver || '').trim().toUpperCase())
+          .filter(Boolean),
+      ),
+    );
+    const coleccionesUnicas = Array.from(
+      new Set(
+        this.rowData
+          .map((r) => String(r?.coleccion || '').trim())
+          .filter(Boolean),
+      ),
+    );
+    const motoresTexto = motoresUnicos.length > 0 ? motoresUnicos.join(', ') : (this.driversAPP || 'MGDBA');
 
     // ==========================================
-    // PÁGINA 1: PORTADA Y GUÍA
+    // PÁGINA 1: PORTADA DE DOCUMENTO TÉCNICO
     // ==========================================
-
-    // Título Principal - Azul Pastel Premium
-    doc.setFontSize(24);
-    doc.setTextColor(100, 181, 246); // Blue 300
+    doc.setFillColor(110, 95, 168);
+    doc.rect(0, 0, pageWidth, 42, 'F');
+    doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.text('CATÁLOGO TÉCNICO DE APIS', pageWidth / 2, 60, { align: 'center' });
+    doc.setFontSize(19);
+    doc.text('MANUAL TÉCNICO DE INTEGRACIÓN Y USO DE APIS', margin, 20);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.text(
+      `Sandra Server L7 · Arquitectura Orientada a Servicios (${environment.version || 'Core'})`,
+      margin,
+      29,
+    );
 
-    // Línea Decorativa
-    doc.setDrawColor(224, 224, 224);
-    doc.setLineWidth(0.5);
-    doc.line(40, 65, pageWidth - 40, 65);
+    // Bloque de Metadatos Técnicos
+    doc.setDrawColor(218, 212, 240);
+    doc.setFillColor(250, 249, 254);
+    doc.roundedRect(margin, 50, contentW, 44, 2.5, 2.5, 'FD');
 
-    // Subtítulo
-    doc.setFontSize(14);
-    doc.setTextColor(97, 97, 97);
-    doc.text(`INFRAESTRUCTURA: ${this.driversAPP || 'SRE CORE'}`, pageWidth / 2, 75, { align: 'center' });
-
-    // Detalles Centrados
-    doc.setFontSize(11);
-    doc.setTextColor(117, 117, 117);
-    // Asumiendo que `this.urlControl` decodificado (o la parte de app) nos da el nombre de la app,
-    // o hardcodeamos 'Aplicación Core' como fallback elegante
-    doc.text(`Driver Principal: ${this.rowData.length > 0 ? (this.rowData[0].driver || 'MGDBA') : 'MGDBA'}`, pageWidth / 2, 83, { align: 'center' });
-
-    // --- Sección: Guía de Arquitectura ---
-    doc.setDrawColor(100, 181, 246);
-    doc.setLineWidth(0.1);
-    doc.setFillColor(248, 249, 252);
-    doc.roundedRect(20, 93, pageWidth - 40, 75, 2, 2, 'FD');
-
-    doc.setFontSize(11);
-    doc.setTextColor(33, 150, 243);
+    doc.setFontSize(9.5);
+    doc.setTextColor(75, 61, 133);
     doc.setFont('helvetica', 'bold');
-    doc.text('ESTÁNDAR DE INTEGRACIÓN SRE', 25, 103);
+    doc.text('FICHA TÉCNICA DEL CATÁLOGO', margin + 5, 58);
 
+    doc.setFontSize(8.8);
+    doc.setTextColor(51, 65, 85);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Aplicación / Entorno: ${this.appName || 'Consola Central'}`, margin + 5, 66);
+    doc.text(`Driver / Infraestructura: ${this.driversAPP || 'SRE CORE'}`, margin + 5, 72);
+    doc.text(`Bases de Datos / Motores: ${motoresTexto}`, margin + 5, 78);
+    if (coleccionesUnicas.length > 0) {
+      const colsPreview = coleccionesUnicas.slice(0, 4).join(', ') + (coleccionesUnicas.length > 4 ? '…' : '');
+      doc.text(`Colecciones / Tablas citadas: ${colsPreview}`, margin + 5, 84);
+    } else {
+      doc.text(`Total de Endpoints Documentados: ${this.rowData.length}`, margin + 5, 84);
+    }
+    doc.text(`Identificador Público Base (id_public): ${publicId}`, margin + 5, 90);
+
+    // Descripción General y Estándar de Conexión
+    doc.setFontSize(10.5);
+    doc.setTextColor(45, 55, 72);
+    doc.setFont('helvetica', 'bold');
+    doc.text('1. Descripción General y Arquitectura de Consumo', margin, 106);
+
+    doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
-    doc.setTextColor(33, 37, 41);
-    doc.setFont('helvetica', 'normal');
-    doc.text('Endpoint Rest API:', 25, 113);
-    doc.setFont('courier', 'bold');
-    doc.text('/v1/api/crud:{hash_control}', 60, 113);
+    doc.setTextColor(71, 85, 105);
+    const introText =
+      `Este documento técnico describe el uso, los modelos de petición JSON, los parámetros de entrada ` +
+      `y ejemplos de conexión mediante cURL para los endpoints publicados bajo el identificador base ` +
+      `"/v1/api/crud:${publicId}" sobre los motores de base de datos ${motoresTexto}.`;
+    doc.text(introText, margin, 113, { align: 'justify', maxWidth: contentW });
+
+    // Caja: Modelo Base & Seguridad HMAC
+    doc.setDrawColor(210, 224, 245);
+    doc.setFillColor(246, 249, 253);
+    doc.roundedRect(margin, 128, contentW, 66, 2.5, 2.5, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(37, 99, 235);
+    doc.text('2. ENDPOINT BASE, MODELO xAPI Y FIRMA HMAC-SHA256', margin + 5, 136);
 
     doc.setFont('helvetica', 'normal');
-    doc.text('Endpoint Stream API:', 25, 120);
-    doc.setFont('courier', 'bold');
-    doc.text('/v1/api/crudstream:{hash_control}', 60, 120);
+    doc.setFontSize(8.3);
+    doc.setTextColor(30, 41, 59);
+    doc.text(`• Endpoint REST Base: POST ${baseApiUrl}/v1/api/crud:${publicId}`, margin + 5, 143);
+    doc.text(`• Endpoint Stream Base: POST ${baseApiUrl}/v1/api/crudstream:${publicId}`, margin + 5, 149);
+    doc.text('• Cabeceras obligatorias: Authorization (Bearer JWT), Web-Api-Key, X-Timestamp (ms), X-Signature', margin + 5, 155);
+    doc.text('• Fórmula de Firma: X-Signature = HMAC_SHA256(rawBody + X-Timestamp, Web-Api-Key)', margin + 5, 161);
 
-    doc.setFont('helvetica', 'normal');
-    doc.text('Estructura de Objeto JSON (xAPI):', 25, 130);
+    doc.setFont('courier', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(51, 65, 85);
+    const modelLines = [
+      'Modelo JSON Base (xAPI):',
+      '{ "funcion": "NOMBRE_FUNCION", "parametros": "VALORES_OPCIONALES", "valores": { "clave": "valor" } }',
+    ];
+    modelLines.forEach((l, idx) => doc.text(l, margin + 5, 170 + idx * 5));
 
-    const codeSnippet = [
-      'let xAPI = {',
-      '  funcion: "NOMBRE_DE_LA_FUNCION",',
-      '  parametros: "VALORES_QUERY_PATH",',
-      '  valores: { ...PAYLOAD_JSON... }',
-      '}'
+    // Caja: Ejemplo cURL Base
+    doc.setDrawColor(30, 41, 59);
+    doc.setFillColor(241, 245, 249);
+    doc.roundedRect(margin, 200, contentW, 56, 2.5, 2.5, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(30, 41, 59);
+    doc.text('3. EJEMPLO BASE DE CONEXIÓN cURL (v1/api/crud:id_public)', margin + 5, 208);
+
+    const ejemploFn = this.rowData.length > 0 ? (this.rowData[0].funcion || 'MI_FUNCION') : 'MI_FUNCION';
+    const curlBaseLines = [
+      `PUBLIC_ID='${publicId}'`,
+      `BODY='{"funcion":"${ejemploFn}"}'`,
+      'TS="$(date +%s000)"',
+      'SIG="$(printf \'%s\' "${BODY}${TS}" | openssl dgst -sha256 -hmac "${PUBLIC_ID}" | awk \'{print $NF}\')"',
+      `curl -sS -X POST "${baseApiUrl}/v1/api/crud:\${PUBLIC_ID}" \\`,
+      '  -H "Authorization: Bearer ${JWT}" -H "Content-Type: application/json" \\',
+      '  -H "Web-Api-Key: ${PUBLIC_ID}" -H "X-Timestamp: ${TS}" -H "X-Signature: ${SIG}" \\',
+      '  --data-raw "${BODY}"',
     ];
     doc.setFont('courier', 'normal');
-    doc.setTextColor(80, 80, 80);
-    codeSnippet.forEach((line, index) => {
-      doc.text(line, 35, 138 + (index * 5));
-    });
-
-    // --- Sección: Normas y Referencias ---
-    doc.setFontSize(10);
-    doc.setTextColor(158, 158, 158);
-    doc.setFont('helvetica', 'italic');
-    doc.text('Referencias Normativas e ISO:', 20, 182);
-
-    doc.setFontSize(9);
-    doc.setTextColor(189, 189, 189);
-    doc.setFont('helvetica', 'normal');
-    const isoText = [
-      '• ISO/IEC 27001: Gestión de la Seguridad de la Información en Endpoints.',
-      '• ISO/IEC 25010: Calidad de Software y Mantenibilidad de Arquitecturas Orientadas a Servicios.',
-      '• Cumplimiento con el estándar de cifrado y transporte seguro de Sandra Server.'
-    ];
-    isoText.forEach((line, index) => {
-      doc.text(line, 25, 192 + (index * 6));
-    });
+    doc.setFontSize(7.3);
+    doc.setTextColor(30, 41, 59);
+    curlBaseLines.forEach((l, idx) => doc.text(l, margin + 5, 215 + idx * 4.6));
 
     // Pie de página Portada
+    doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
-    doc.setTextColor(200);
-    doc.text('CONFIDENCIAL - USO INTERNO EXCLUSIVO', pageWidth / 2, pageHeight - 15, { align: 'center' });
-    doc.text(`Generado el: ${new Date().toLocaleString()}`, pageWidth / 2, pageHeight - 10, { align: 'center' });
-
+    doc.setTextColor(148, 163, 184);
+    doc.text('ISO/IEC 27001 • ISO/IEC 25010 • USO TÉCNICO INTERNO SANDRA SERVER L7', pageWidth / 2, pageHeight - 14, { align: 'center' });
+    doc.text(`Generado el: ${new Date().toLocaleString()}`, pageWidth / 2, pageHeight - 9, { align: 'center' });
 
     // ==========================================
-    // PÁGINA 2+: TABLA DETALLADA
+    // PÁGINA 2: TABLA INVENTARIO MEJORADA
     // ==========================================
     doc.addPage();
 
-    doc.setFontSize(14);
-    doc.setTextColor(100, 181, 246);
+    doc.setFontSize(13);
+    doc.setTextColor(110, 95, 168);
     doc.setFont('helvetica', 'bold');
-    doc.text('Inventario de Endpoints (API Collection)', 14, 20);
+    doc.text('Inventario Detallado de Endpoints (API Collection)', margin, 18);
 
-    const tableData = this.rowData.map(row => [
-      row.funcion.toUpperCase(),
-      row.metodo || 'N/A',
-      row.accion ? 'SEGURO' : 'BAJA', // WAF Status
-      row.version || '0.0.1',
-      row.cache == 1 ? 'SI' : 'NO',
-      row.prioridad == '0' ? 'BAJA' : row.prioridad == '1' ? 'MEDIA' : 'ALTA',
-      row.estatus ? 1 : 0
-    ]);
+    const tableData = this.rowData.map((row) => {
+      const md = this.extraerResumenMd(row.descripcion || row.observaciones, 30);
+      const titlePrefix = md.titulos.length > 0 ? `[${md.titulos[0]}] ` : '';
+      const desc = `${titlePrefix}${md.resumen}`;
+      const dbInfo = [
+        (row.driver || this.driversAPP || 'N/A').toUpperCase(),
+        row.coleccion ? `(${row.coleccion})` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      return [
+        String(row.funcion || '').toUpperCase(),
+        desc.length > 90 ? desc.slice(0, 87) + '...' : desc,
+        dbInfo,
+        row.metodo || 'POST',
+        row.version || '1.0.0',
+        row.cache == 1 ? 'SI' : 'NO',
+        row.estatus ? 1 : 0,
+      ];
+    });
 
     autoTable(doc, {
-      startY: 25,
-      head: [['FUNCIÓN / ENDPOINT', 'MÉTODO', 'WAF', 'VER', 'CACHE', 'PRIORIDAD', 'ESTATUS']],
+      startY: 23,
+      margin: { left: margin, right: margin },
+      head: [['FUNCIÓN / ENDPOINT', 'DESCRIPCIÓN / OBSERVACIONES', 'MOTOR / BD', 'MÉTODO', 'VER', 'CACHE', 'EST.']],
       body: tableData,
       theme: 'grid',
       styles: {
         font: 'helvetica',
-        fontSize: 8,
-        cellPadding: 3,
+        fontSize: 7.5,
+        cellPadding: 2.5,
         valign: 'middle',
-        lineColor: [238, 238, 238],
+        lineColor: [232, 232, 240],
         lineWidth: 0.1,
-        textColor: [97, 97, 97]
+        textColor: [71, 85, 105],
       },
       headStyles: {
-        fillColor: [255, 255, 255],
-        textColor: [100, 181, 246],
+        fillColor: [110, 95, 168],
+        textColor: [255, 255, 255],
         fontStyle: 'bold',
         halign: 'left',
-        lineWidth: 0
       },
       columnStyles: {
-        0: { fontStyle: 'bold', textColor: [33, 37, 41] },
-        2: { cellWidth: 20, halign: 'center' }, // WAF Column
-        6: { cellWidth: 20, halign: 'center' }  // Estatus Column
+        0: { fontStyle: 'bold', textColor: [30, 41, 59], cellWidth: 36 },
+        1: { cellWidth: 58 },
+        2: { cellWidth: 28 },
+        3: { cellWidth: 16, halign: 'center' },
+        4: { cellWidth: 13, halign: 'center' },
+        5: { cellWidth: 13, halign: 'center' },
+        6: { cellWidth: 10, halign: 'center' },
       },
       didParseCell: (data) => {
         if (data.section === 'body') {
-          // Alternancia suave (Zebra pastel)
           if (data.row.index % 2 === 0) {
-            data.cell.styles.fillColor = [252, 253, 255];
+            data.cell.styles.fillColor = [250, 249, 254];
           }
-          
-          // Estilo badge para WAF
-          if (data.column.index === 2) {
-            const isSecure = data.cell.raw === 'SEGURO';
-            data.cell.styles.fontStyle = 'bold';
-            data.cell.styles.textColor = isSecure ? [76, 175, 80] : [244, 67, 54] // Green or Red
-          }
-
-          // Limpiar texto de estatus para dibujar el check
           if (data.column.index === 6) {
             data.cell.text = [];
           }
@@ -762,32 +937,166 @@ export class ApiComponent implements OnInit, OnDestroy {
           const cy = data.cell.y + (data.cell.height / 2) - (dim / 2);
 
           if (estatus === 1) {
-            doc.setFillColor(165, 214, 167); // Green Pastel
-            doc.setDrawColor(165, 214, 167);
+            doc.setFillColor(45, 157, 102);
+            doc.setDrawColor(45, 157, 102);
             doc.roundedRect(cx, cy, dim, dim, 0.8, 0.8, 'FD');
             doc.setDrawColor(255, 255, 255);
             doc.setLineWidth(0.4);
             doc.line(cx + 0.8, cy + 1.8, cx + 1.5, cy + 2.5);
             doc.line(cx + 1.5, cy + 2.5, cx + 2.8, cy + 1);
           } else {
-            doc.setDrawColor(224, 224, 224);
-            doc.setFillColor(250, 250, 250);
+            doc.setDrawColor(217, 72, 95);
+            doc.setFillColor(255, 241, 242);
             doc.roundedRect(cx, cy, dim, dim, 0.8, 0.8, 'FD');
           }
         }
-      }
+      },
     });
+
+    // ==========================================
+    // PÁGINA 3+: FICHAS TÉCNICAS CON MD INTERPRETADO Y EJEMPLOS cURL
+    // ==========================================
+    if (this.rowData.length > 0) {
+      doc.addPage();
+      let y = 20;
+      const ensureSpace = (needed: number) => {
+        if (y + needed > pageHeight - 20) {
+          doc.addPage();
+          y = 20;
+        }
+      };
+
+      doc.setFontSize(12.5);
+      doc.setTextColor(110, 95, 168);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Especificación, Documentación (.md), Parámetros y Ejemplos cURL', margin, y);
+      y += 9;
+
+      for (const row of this.rowData) {
+        const fn = String(row.funcion || '').trim();
+        const md = this.extraerResumenMd(row.descripcion, 200);
+        const obs = this.limpiarTextoManual(row.observaciones || '');
+        const evalEntradas = this.evaluarEntradasApi(row);
+        const dbLabel = `${(row.driver || this.driversAPP || 'N/A').toUpperCase()}${row.coleccion ? ' · Colección/Tabla: ' + row.coleccion : ''}`;
+
+        ensureSpace(28);
+
+        // Barra de cabecera de la API (cita explícita + metadatos)
+        doc.setFillColor(244, 242, 251);
+        doc.setDrawColor(216, 208, 240);
+        doc.roundedRect(margin, y, contentW, 13.5, 1.8, 1.8, 'FD');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9.5);
+        doc.setTextColor(75, 61, 133);
+        doc.text(`API: ${fn}`, margin + 4, y + 5.5);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text(
+          `${row.metodo || 'POST'}  |  v${row.version || '1.0.0'}  |  BD: ${dbLabel}  |  ${row.estatus ? 'ACTIVO' : 'INACTIVO'}`,
+          margin + 4,
+          y + 10.8,
+        );
+        y += 18;
+
+        // Títulos extraídos del .md
+        if (md.titulos.length > 0) {
+          const titulosText = `Secciones (.md): ${md.titulos.join('  •  ')}`;
+          const titulosLines = doc.splitTextToSize(titulosText, contentW);
+          ensureSpace(titulosLines.length * 4.4 + 2);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.2);
+          doc.setTextColor(91, 77, 148);
+          doc.text(titulosLines, margin, y);
+          y += titulosLines.length * 4.4 + 2;
+        }
+
+        // Resumen limpio justificado (máx. 200 palabras, tipografía editorial)
+        const descLines = doc.splitTextToSize(md.resumen, contentW);
+        ensureSpace(descLines.length * 4.5 + 3);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.8);
+        doc.setTextColor(51, 65, 85);
+        doc.text(md.resumen, margin, y, { align: 'justify', maxWidth: contentW });
+        y += descLines.length * 4.5 + 3;
+
+        // Observaciones (si existen)
+        if (obs) {
+          const obsText = `Observaciones: ${obs}`;
+          const obsLines = doc.splitTextToSize(obsText, contentW);
+          ensureSpace(obsLines.length * 4.4 + 2);
+          doc.setFont('helvetica', 'italic');
+          doc.setFontSize(8.2);
+          doc.setTextColor(100, 116, 139);
+          doc.text(obsText, margin, y, { align: 'justify', maxWidth: contentW });
+          y += obsLines.length * 4.4 + 2.5;
+        }
+
+        // Tablas Markdown interpretadas limpiamente con autoTable
+        for (const tbl of md.tablas.slice(0, 2)) {
+          ensureSpace(22);
+          autoTable(doc, {
+            startY: y,
+            head: [tbl.head],
+            body: tbl.body.slice(0, 15),
+            margin: { left: margin, right: margin },
+            styles: { font: 'helvetica', fontSize: 7.4, cellPadding: 2.2, textColor: [51, 65, 85], overflow: 'linebreak' },
+            headStyles: { fillColor: [110, 95, 168], textColor: [255, 255, 255], fontStyle: 'bold' },
+            alternateRowStyles: { fillColor: [250, 249, 254] },
+          });
+          y = ((doc as any).lastAutoTable?.finalY || y) + 4.5;
+        }
+
+        // Evaluación de parámetros de entrada
+        const paramLines = doc.splitTextToSize(`Parámetros de Entrada: ${evalEntradas.resumen}`, contentW);
+        ensureSpace(paramLines.length * 4.4 + 2);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        doc.setTextColor(37, 99, 235);
+        doc.text(paramLines, margin, y);
+        y += paramLines.length * 4.4 + 2.5;
+
+        // Bloque cURL formateado dentro del ancho de página
+        const curlText = [
+          `curl -sS -X POST "${baseApiUrl}/v1/api/crud:${publicId}" \\`,
+          '  -H "Authorization: Bearer ${JWT}" -H "Content-Type: application/json" \\',
+          `  -H "Web-Api-Key: ${publicId}" -H "X-Timestamp: \${TS}" -H "X-Signature: \${SIG}" \\`,
+          `  --data-raw '${evalEntradas.ejemploBody}'`,
+        ].join('\n');
+        const curlLines = doc.splitTextToSize(curlText, contentW - 10);
+        const curlBoxH = curlLines.length * 3.9 + 5.5;
+        ensureSpace(curlBoxH + 6);
+        doc.setFillColor(241, 245, 249);
+        doc.setDrawColor(226, 232, 240);
+        doc.roundedRect(margin, y - 2, contentW, curlBoxH, 1.5, 1.5, 'FD');
+        doc.setFont('courier', 'normal');
+        doc.setFontSize(7.2);
+        doc.setTextColor(30, 41, 59);
+        doc.text(curlLines, margin + 5, y + 2);
+        y += curlBoxH + 6;
+
+        // Separador sutil entre APIs
+        doc.setDrawColor(236, 232, 247);
+        doc.setLineWidth(0.3);
+        doc.line(margin, y - 2.5, pageWidth - margin, y - 2.5);
+        y += 5;
+      }
+    }
 
     // Paginación
     const pageCount = doc.getNumberOfPages();
     for (let i = 2; i <= pageCount; i++) {
       doc.setPage(i);
-      doc.setFontSize(8);
-      doc.setTextColor(200);
-      doc.text(`${i} / ${pageCount}`, pageWidth - 14, pageHeight - 10, { align: 'right' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(148, 163, 184);
+      doc.text(`Sandra Server L7 • Manual Técnico de APIs (${this.driversAPP || 'SRE'})`, margin, pageHeight - 9);
+      doc.text(`Página ${i} / ${pageCount}`, pageWidth - margin, pageHeight - 9, { align: 'right' });
     }
 
-    const fileName = `Catalogo_API_${this.driversAPP || 'SRE'}.pdf`.replace(/ /g, '_');
+    const fileName = `Manual_API_${this.driversAPP || 'SRE'}.pdf`.replace(/ /g, '_');
     const pdfDataUri = doc.output('datauristring');
 
     if (window.parent && window !== window.parent) {
@@ -1176,7 +1485,7 @@ export class ApiComponent implements OnInit, OnDestroy {
       contenido: 'Importar API',
       cantidad: 0,
       estatus: 0,
-      usuario: environment.Hash,
+      usuario: environment.publicAppId,
     };
 
     this.xAPI.funcion = environment.functions.INSERT_FILE_PATH;

@@ -623,3 +623,48 @@ body.ibs-global-high-contrast {
     color: #e2e8f0;
   }
 }
+
+.sg-clear-btn {
+  border: none;
+  background: transparent;
+  color: #8c82ad;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 0.2rem;
+  &:hover { color: #d9485f; }
+}
+
+.sg-cat-filters,
+.sg-tone-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.sg-cat-filters {
+  margin-bottom: 0.5rem;
+}
+
+.sg-filter-chip {
+  border: 1px solid #e1daf3;
+  background: #ffffff;
+  color: #5d547c;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.16rem 0.52rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+
+  &:hover {
+    border-color: #6e5fa8;
+    background: #f4f1fc;
+  }
+
+  &.active {
+    background: #6e5fa8;
+    border-color: #6e5fa8;
+    color: #ffffff;
+  }
+}

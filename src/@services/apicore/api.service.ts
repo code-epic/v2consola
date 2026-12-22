@@ -964,9 +964,14 @@ export interface IBSTargetConfig {
   name: string;
   title?: string;
   domain?: string;
+  protocol?: string;
+  driver_id?: string;
   host: string;
   port: number;
   tls?: boolean;
+  tls_insecure_skip_verify?: boolean;
+  echo_request?: string;
+  echo_expected?: string;
   sla_green_ms?: number;
   sla_yellow_ms?: number;
   l4_timeout_ms?: number;
@@ -1174,7 +1179,7 @@ export class ApiService {
   //Dirección Get para servicios en la página WEB
   URL = environment.API;
 
-  hash: string = environment.Hash;
+  hash: string = environment.publicAppId;
 
   get httpOptions() {
     return getHttpOptions();
@@ -1803,9 +1808,9 @@ export class ApiService {
     // Se asume que estos endpoints requieren la firma del hash.
     if (
       cleanEndpoint.startsWith("crud") &&
-      !cleanEndpoint.includes(environment.Hash)
+      !cleanEndpoint.includes(environment.publicAppId)
     ) {
-      url += ":" + environment.Hash;
+      url += ":" + environment.publicAppId;
     }
 
     return url;

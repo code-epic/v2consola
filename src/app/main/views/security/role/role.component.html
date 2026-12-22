@@ -159,6 +159,11 @@
         </div>
 
         <!-- Datatable Table (Tonos Pasteles Serios) -->
+        @if (isLoading && lstRoles.length === 0) {
+          <div class="p-2">
+            <app-sandra-skeleton variant="table" [rows]="6" label="Cargando roles del sistema..."></app-sandra-skeleton>
+          </div>
+        } @else {
         <ngx-datatable [rows]="lstRoles" [rowHeight]="64" class="bootstrap core-bootstrap formal-enterprise-table"
           [columnMode]="ColumnMode.force" [headerHeight]="44" [footerHeight]="44"
           [scrollbarH]="true" [limit]="basicSelectedOptionCtrl.value" [count]="lstRoles.length"
@@ -243,6 +248,7 @@
           </ngx-datatable-column>
 
         </ngx-datatable>
+        }
       </div>
     </section>
 

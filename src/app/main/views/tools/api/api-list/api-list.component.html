@@ -211,19 +211,19 @@
             <a [routerLink]="['/tools/applications/api-list', getUrl(product.id)]" class="card-link-matte">
               <!-- Cabecera con Icono Local del Motor BD y Estado -->
               <div class="card-header-matte">
-                <div class="d-flex align-items-center min-w-0">
-                  <div class="db-icon-holder db-icon-card mr-75" [ngClass]="getDbMatteClass(product.driver)">
+                <div class="d-flex align-items-center min-w-0 flex-grow-1" style="overflow: hidden;">
+                  <div class="db-icon-holder db-icon-card mr-75 flex-shrink-0" [ngClass]="getDbMatteClass(product.driver)">
                     <img [src]="getDbIcon(product.driver)" [alt]="product.driver || 'DB'" class="db-svg-icon" />
                   </div>
-                  <div class="min-w-0">
-                    <span class="app-project-tag">DRIVER ID: {{ product.id }}</span>
-                    <h4 class="app-title-matte text-truncate" [title]="product.descripcion">
+                  <div class="min-w-0 flex-grow-1" style="overflow: hidden;">
+                    <span class="app-project-tag" [title]="'DRIVER ID: ' + product.id">DRIVER ID: {{ product.id }}</span>
+                    <h4 class="app-title-matte text-truncate" [ngbTooltip]="product.descripcion || product.id" placement="top" container="body">
                       {{ product.descripcion || product.id }}
                     </h4>
                   </div>
                 </div>
 
-                <span class="status-pill-matte" [ngClass]="isDriverActive(product) ? 'status-active' : 'status-inactive'">
+                <span class="status-pill-matte flex-shrink-0" [ngClass]="isDriverActive(product) ? 'status-active' : 'status-inactive'">
                   <span class="status-dot"></span>
                   {{ isDriverActive(product) ? 'Activo' : 'Inactivo' }}
                 </span>
@@ -247,7 +247,7 @@
                       <span [data-feather]="'database'" [size]="13" class="mr-50"></span>
                       Base de Datos
                     </span>
-                    <span class="meta-value-mono">{{ product.basedatos || 'N/A' }}</span>
+                    <span class="meta-value-mono" [title]="product.basedatos || 'N/A'">{{ product.basedatos || 'N/A' }}</span>
                   </div>
 
                   <div class="meta-row">
@@ -255,10 +255,10 @@
                       <span [data-feather]="'server'" [size]="13" class="mr-50"></span>
                       Host / Puerto
                     </span>
-                    <span class="meta-value">
-                      {{ product.host || 'localhost' }}
+                    <span class="meta-value" [title]="(product.host || 'localhost') + (product.puerto ? ':' + product.puerto : '')">
+                      <span class="text-truncate">{{ product.host || 'localhost' }}</span>
                       @if (product.puerto) {
-                        <span class="lang-chip ml-25">:{{ product.puerto }}</span>
+                        <span class="lang-chip ml-25 flex-shrink-0">:{{ product.puerto }}</span>
                       }
                     </span>
                   </div>
@@ -270,7 +270,7 @@
                 <span class="footer-action-text">Ver Catálogo de APIs</span>
                 <div class="d-flex align-items-center gap-1">
                   @if (canWriteDominio) {
-                    <a [routerLink]="['/tools/applications/register-api/Registrar', getUrl(product.id)]"
+                    <a *sandraPriv="'nueva_api'; route: 'tools/applications'" [routerLink]="['/tools/applications/register-api/Registrar', getUrl(product.id)]"
                       (click)="$event.stopPropagation()"
                       class="footer-btn-secondary"
                       ngbTooltip="Registrar nueva API en este driver">

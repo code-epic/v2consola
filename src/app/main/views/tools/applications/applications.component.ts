@@ -16,6 +16,7 @@ import { CoreDirectivesModule } from "@core/directives/directives";
 import { CorePipesModule } from "@core/pipes/pipes.module";
 import { NgSelectModule } from "@ng-select/ng-select";
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
+import { SandraSkeletonComponent } from "app/shared/components/sandra-skeleton/sandra-skeleton.component";
 import { UtilService } from "@services/util/util.service";
 import { DominioService } from "@services/seguridad/dominio.service";
 
@@ -36,6 +37,7 @@ import { DominioService } from "@services/seguridad/dominio.service";
     NgbModule,
     NgSelectModule,
     ContentHeaderComponent,
+    SandraSkeletonComponent,
   ],
 })
 export class ApplicationsComponent implements OnInit, OnDestroy {

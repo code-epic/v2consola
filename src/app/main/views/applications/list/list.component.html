@@ -320,6 +320,11 @@
         </div>
 
         <!-- Datatable -->
+        @if (isLoading && rowData.length === 0) {
+          <div class="p-150">
+            <app-sandra-skeleton variant="table" [rows]="7" label="Cargando aplicaciones..."></app-sandra-skeleton>
+          </div>
+        } @else {
         <ngx-datatable [rows]="rowData" [rowHeight]="66" class="bootstrap core-bootstrap formal-enterprise-table"
           [limit]="basicSelectedOption" [columnMode]="ColumnMode.force" [headerHeight]="44" [footerHeight]="44"
           [scrollbarH]="true" [class.loading]="isLoading" [loadingIndicator]="isLoading">
@@ -533,6 +538,7 @@
             </ng-template>
           </ngx-datatable-column>
         </ngx-datatable>
+        }
       </div>
       </section>
     }

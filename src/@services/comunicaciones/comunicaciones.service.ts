@@ -20,7 +20,7 @@ export interface IComunicaciones {
 })
 export class ComunicacionesService {
   URL = environment.API;
-  hash = environment.Hash;
+  hash = environment.publicAppId;
 
   constructor(protected router: Router, protected http: HttpClient) {}
 

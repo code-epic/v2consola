@@ -8,10 +8,12 @@ import {
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
+import { Router, RouterModule } from "@angular/router";
 import { NgbModal, NgbModalConfig, NgbModule } from "@ng-bootstrap/ng-bootstrap";
 import { NgSelectModule } from "@ng-select/ng-select";
 import { CodemirrorModule } from "@ctrl/ngx-codemirror";
 import { SandraHelpDotComponent } from "app/layout/components/sandra-help-dot/sandra-help-dot.component";
+import { SandraSkeletonComponent } from "app/shared/components/sandra-skeleton/sandra-skeleton.component";
 import Swal from "sweetalert2";
 
 import {
@@ -54,10 +56,12 @@ export interface ForensicPreset {
   imports: [
     CommonModule,
     FormsModule,
+    RouterModule,
     NgbModule,
     NgSelectModule,
     CodemirrorModule,
     SandraHelpDotComponent,
+    SandraSkeletonComponent,
   ],
 })
 export class ForensicExplorerComponent implements OnInit {
@@ -77,8 +81,58 @@ export class ForensicExplorerComponent implements OnInit {
   public wafStatus: any = null;
 
   // Filtros del explorador de archivos
-  public categoriaActiva: "todos" | "waf" | "cors" | "csp" | "json" = "todos";
+  public categoriaActiva: "todos" | "waf" | "cors" | "csp" | "ibs" | "json" = "todos";
   public filtroArchivosTexto = "";
+
+  // Políticas IBS (forensic/ibs_allowlist.json y forensic/ibs_rbac.json)
+  public readonly ibsProtocolsCatalog: string[] = [
+    "ebcdic_echo",
+    "tcp_only",
+    "tls_handshake",
+    "ftp",
+    "sftp",
+    "ssh",
+    "telnet",
+    "postgres",
+    "mysql",
+    "mongodb",
+    "mssql",
+    "oracle",
+    "db_driver",
+  ];
+  public readonly ibsRbacRoleKeys: Array<"observador" | "operador_noc" | "editor_reglas" | "administrador"> = [
+    "observador",
+    "operador_noc",
+    "editor_reglas",
+    "administrador",
+  ];
+  public ibsAllowlistForm = {
+    enforce: true,
+    block_metadata_ips: true,
+    allow_loopback: false,
+    allow_private_ips: false,
+    allowed_hosts_text: "",
+    allowed_cidrs_text: "",
+    allowed_ports_text: "",
+    allowed_protocols: [] as string[],
+  };
+  public ibsRbacForm = {
+    enforce: true,
+    audit_only: false,
+    domain_system_id: "sandra.app.consola",
+    dominio_acceso_map: {
+      SOLO_LECTURA: "observador",
+      DELEGADO: "operador_noc",
+      LECTURA_ESCRITURA: "editor_reglas",
+    },
+    roles: {
+      observador: { users_text: "", profiles_text: "Observador, Auditor", app_roles_text: "observador" },
+      operador_noc: { users_text: "", profiles_text: "Operador NOC, Operador", app_roles_text: "operador_noc" },
+      editor_reglas: { users_text: "", profiles_text: "Editor IBS, Programador", app_roles_text: "editor_reglas" },
+      administrador: { users_text: "root, xterm", profiles_text: "Administrador", app_roles_text: "administrador" },
+    } as Record<string, { users_text: string; profiles_text: string; app_roles_text: string }>,
+    updated_at: "",
+  };
 
   // Autocompletador global de inteligencia (archivos + muestras de reglas)
   public globalSearchOptions: ForensicQuickSearchOption[] = [];
@@ -228,6 +282,7 @@ export class ForensicExplorerComponent implements OnInit {
   constructor(
     private apiService: ApiService,
     private modalService: NgbModal,
+    private router: Router,
     private cdr: ChangeDetectorRef,
   ) {}
 
@@ -300,6 +355,7 @@ export class ForensicExplorerComponent implements OnInit {
         this.editorOriginalContent = this.editorContent;
         this.editorDirty = false;
         this.actualizarModoCodeMirror(resp);
+        this.parseIbsPolicyFromContent(nombre, this.editorContent);
         this.aplicarFiltroElementos();
         this.isLoadingFile = false;
         this.cdr.detectChanges();
@@ -330,9 +386,22 @@ export class ForensicExplorerComponent implements OnInit {
   // Filtros, Categorías y Autocompletador Global
   // =========================================================================
 
-  cambiarCategoria(cat: "todos" | "waf" | "cors" | "csp" | "json"): void {
+  cambiarCategoria(cat: "todos" | "waf" | "cors" | "csp" | "ibs" | "json"): void {
     this.categoriaActiva = cat;
     this.aplicarFiltroArchivos();
+  }
+
+  public isIbsPolicyFileName(nombre?: string): boolean {
+    const n = (nombre || "").toLowerCase();
+    return n === "ibs_allowlist.json" || n === "ibs_rbac.json";
+  }
+
+  public get isIbsAllowlistFile(): boolean {
+    return (this.selectedFile?.nombre || "").toLowerCase() === "ibs_allowlist.json";
+  }
+
+  public get isIbsRbacFile(): boolean {
+    return (this.selectedFile?.nombre || "").toLowerCase() === "ibs_rbac.json";
   }
 
   aplicarFiltroArchivos(): void {
@@ -345,6 +414,9 @@ export class ForensicExplorerComponent implements OnInit {
         return false;
       }
       if (this.categoriaActiva === "csp" && a.categoria !== "csp_policies") {
+        return false;
+      }
+      if (this.categoriaActiva === "ibs" && !this.isIbsPolicyFileName(a.nombre)) {
         return false;
       }
       if (
@@ -973,15 +1045,209 @@ modo: ${this.createFileForm.modo}
       waf: 0,
       cors: 0,
       csp: 0,
+      ibs: 0,
       json: 0,
     };
     for (const a of this.archivos) {
       if (a.categoria === "waf_rules") res.waf++;
       if (a.categoria === "cors_whitelist") res.cors++;
       if (a.categoria === "csp_policies") res.csp++;
+      if (this.isIbsPolicyFileName(a.nombre)) res.ibs++;
       if (a.extension?.toLowerCase() === ".json") res.json++;
     }
     return res;
+  }
+
+  private splitCsv(val: string): string[] {
+    return (val || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  private parseIbsPolicyFromContent(nombre: string, raw: string): void {
+    const lower = (nombre || "").toLowerCase();
+    if (lower !== "ibs_allowlist.json" && lower !== "ibs_rbac.json") return;
+    try {
+      const data = JSON.parse(raw || "{}");
+      if (lower === "ibs_allowlist.json") {
+        this.ibsAllowlistForm = {
+          enforce: data?.enforce !== false,
+          block_metadata_ips: data?.block_metadata_ips !== false,
+          allow_loopback: Boolean(data?.allow_loopback),
+          allow_private_ips: Boolean(data?.allow_private_ips),
+          allowed_hosts_text: Array.isArray(data?.allowed_hosts) ? data.allowed_hosts.join(", ") : "",
+          allowed_cidrs_text: Array.isArray(data?.allowed_cidrs) ? data.allowed_cidrs.join(", ") : "",
+          allowed_ports_text: Array.isArray(data?.allowed_ports) ? data.allowed_ports.join(", ") : "",
+          allowed_protocols: Array.isArray(data?.allowed_protocols) ? [...data.allowed_protocols] : [],
+        };
+      } else {
+        const rolesSrc = data?.roles || {};
+        const rolesOut: Record<string, { users_text: string; profiles_text: string; app_roles_text: string }> = {};
+        for (const rk of this.ibsRbacRoleKeys) {
+          const r = rolesSrc[rk] || {};
+          rolesOut[rk] = {
+            users_text: Array.isArray(r.users) ? r.users.join(", ") : "",
+            profiles_text: Array.isArray(r.profiles) ? r.profiles.join(", ") : "",
+            app_roles_text: Array.isArray(r.app_roles) ? r.app_roles.join(", ") : "",
+          };
+        }
+        this.ibsRbacForm = {
+          enforce: data?.enforce !== false,
+          audit_only: Boolean(data?.audit_only),
+          domain_system_id: String(data?.domain_system_id || "sandra.app.consola"),
+          dominio_acceso_map: {
+            SOLO_LECTURA: data?.dominio_acceso_map?.SOLO_LECTURA || "observador",
+            DELEGADO: data?.dominio_acceso_map?.DELEGADO || "operador_noc",
+            LECTURA_ESCRITURA: data?.dominio_acceso_map?.LECTURA_ESCRITURA || "editor_reglas",
+          },
+          roles: rolesOut,
+          updated_at: String(data?.updated_at || ""),
+        };
+      }
+    } catch {
+      // Si el JSON aún tiene errores sintácticos, el editor de código permite corregirlo
+    }
+  }
+
+  public toggleIbsProtocol(proto: string): void {
+    const idx = this.ibsAllowlistForm.allowed_protocols.indexOf(proto);
+    if (idx >= 0) {
+      this.ibsAllowlistForm.allowed_protocols.splice(idx, 1);
+    } else {
+      this.ibsAllowlistForm.allowed_protocols.push(proto);
+    }
+  }
+
+  public guardarIbsAllowlist(): void {
+    const payload = {
+      enforce: Boolean(this.ibsAllowlistForm.enforce),
+      block_metadata_ips: Boolean(this.ibsAllowlistForm.block_metadata_ips),
+      allow_loopback: Boolean(this.ibsAllowlistForm.allow_loopback),
+      allow_private_ips: Boolean(this.ibsAllowlistForm.allow_private_ips),
+      allowed_hosts: this.splitCsv(this.ibsAllowlistForm.allowed_hosts_text),
+      allowed_cidrs: this.splitCsv(this.ibsAllowlistForm.allowed_cidrs_text),
+      allowed_ports: this.splitCsv(this.ibsAllowlistForm.allowed_ports_text),
+      allowed_protocols: [...this.ibsAllowlistForm.allowed_protocols],
+    };
+    const json = JSON.stringify(payload, null, 2);
+    this.isSavingFile = true;
+    this.apiService.ForensicEdit("ibs_allowlist.json", { contenido: json }).subscribe({
+      next: (resp) => {
+        this.isSavingFile = false;
+        this.editorContent = json;
+        this.editorOriginalContent = json;
+        this.editorDirty = false;
+        if (resp?.waf_status) this.wafStatus = resp.waf_status;
+        this.notificarExito(resp?.msj || "Política ibs_allowlist.json guardada y aplicada en caliente");
+        this.cargarArchivosForenses(false);
+      },
+      error: (err) => {
+        this.isSavingFile = false;
+        this.notificarError("Error al guardar ibs_allowlist.json", err?.error?.msj || err?.error?.error || err?.message);
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  public guardarIbsRbac(): void {
+    const rolesPayload: Record<string, any> = {};
+    for (const rk of this.ibsRbacRoleKeys) {
+      const r = this.ibsRbacForm.roles[rk] || { users_text: "", profiles_text: "", app_roles_text: "" };
+      rolesPayload[rk] = {
+        users: this.splitCsv(r.users_text),
+        profiles: this.splitCsv(r.profiles_text),
+        app_roles: this.splitCsv(r.app_roles_text),
+      };
+    }
+    const payload = {
+      enforce: Boolean(this.ibsRbacForm.enforce),
+      audit_only: Boolean(this.ibsRbacForm.audit_only),
+      domain_system_id: (this.ibsRbacForm.domain_system_id || "sandra.app.consola").trim(),
+      dominio_acceso_map: { ...this.ibsRbacForm.dominio_acceso_map },
+      roles: rolesPayload,
+      updated_at: new Date().toISOString(),
+    };
+    const json = JSON.stringify(payload, null, 2);
+    this.isSavingFile = true;
+    this.apiService.ForensicEdit("ibs_rbac.json", { contenido: json }).subscribe({
+      next: (resp) => {
+        this.isSavingFile = false;
+        this.ibsRbacForm.updated_at = payload.updated_at;
+        this.editorContent = json;
+        this.editorOriginalContent = json;
+        this.editorDirty = false;
+        if (resp?.waf_status) this.wafStatus = resp.waf_status;
+        this.notificarExito(resp?.msj || "Política ibs_rbac.json guardada y aplicada en caliente");
+        this.cargarArchivosForenses(false);
+      },
+      error: (err) => {
+        this.isSavingFile = false;
+        this.notificarError("Error al guardar ibs_rbac.json", err?.error?.msj || err?.error?.error || err?.message);
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  public aplicarPlantillaIbsEnCrear(tipo: "allowlist" | "rbac"): void {
+    this.createFileForm.extension = ".json";
+    if (tipo === "allowlist") {
+      this.createFileForm.nombreBase = "ibs_allowlist.json";
+      this.createFileForm.contenidoInicial = JSON.stringify(
+        {
+          enforce: true,
+          block_metadata_ips: true,
+          allow_loopback: false,
+          allow_private_ips: false,
+          allowed_hosts: ["10.112.2.50", "as400.bdt.com.ve"],
+          allowed_cidrs: ["10.112.0.0/16"],
+          allowed_ports: ["21", "22", "23", "1433", "1521", "3306", "5432", "9001-9060", "27017"],
+          allowed_protocols: [
+            "ebcdic_echo",
+            "tcp_only",
+            "tls_handshake",
+            "ftp",
+            "sftp",
+            "telnet",
+            "postgres",
+            "mysql",
+            "mongodb",
+            "mssql",
+            "oracle",
+            "db_driver",
+          ],
+        },
+        null,
+        2,
+      );
+    } else {
+      this.createFileForm.nombreBase = "ibs_rbac.json";
+      this.createFileForm.contenidoInicial = JSON.stringify(
+        {
+          enforce: true,
+          audit_only: false,
+          domain_system_id: "sandra.app.consola",
+          dominio_acceso_map: {
+            SOLO_LECTURA: "observador",
+            DELEGADO: "operador_noc",
+            LECTURA_ESCRITURA: "editor_reglas",
+          },
+          roles: {
+            observador: { users: [], profiles: ["Observador", "Auditor"], app_roles: ["observador"] },
+            operador_noc: { users: [], profiles: ["Operador NOC", "Operador"], app_roles: ["operador_noc"] },
+            editor_reglas: { users: [], profiles: ["Editor IBS", "Programador"], app_roles: ["editor_reglas"] },
+            administrador: { users: ["root", "xterm"], profiles: ["Administrador"], app_roles: ["administrador"] },
+          },
+          updated_at: new Date().toISOString(),
+        },
+        null,
+        2,
+      );
+    }
+  }
+
+  public irAMonitorIbs(): void {
+    this.router.navigate(["/tools/ibs-monitor"]);
   }
 
   get tiposReglaDisponibles(): string[] {

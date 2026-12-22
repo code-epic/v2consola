@@ -41,9 +41,19 @@
       @if (isModuleMode && activeModuleGuide && activeModuleSubTopic) {
         <div class="sg-body">
           <aside class="sg-rail">
-            <div class="sg-rail-label">TEMAS DEL MÓDULO</div>
+            <div class="sg-search-box">
+              <span [data-feather]="'search'" [size]="13"></span>
+              <input
+                type="text"
+                [(ngModel)]="moduleSearchTerm"
+                placeholder="Filtrar tema o campo..." />
+              @if (moduleSearchTerm) {
+                <button type="button" class="sg-clear-btn" (click)="moduleSearchTerm = ''" title="Limpiar">&times;</button>
+              }
+            </div>
+            <div class="sg-rail-label">TEMAS DEL MÓDULO ({{ filteredModuleTopics.length }})</div>
             <nav class="sg-topics-list">
-              @for (sub of activeModuleGuide.topics; track sub.id) {
+              @for (sub of filteredModuleTopics; track sub.id) {
                 <button
                   type="button"
                   class="sg-topic-btn"
@@ -56,6 +66,8 @@
                     <span class="sg-topic-name">{{ sub.shortTitle }}</span>
                   </span>
                 </button>
+              } @empty {
+                <div class="sg-empty-search">Sin coincidencias para «{{ moduleSearchTerm }}»</div>
               }
             </nav>
           </aside>
@@ -63,6 +75,13 @@
           <section class="sg-content">
             <div class="sg-content-top">
               <span class="sg-badge">{{ activeModuleSubTopic.badge }}</span>
+              <div class="sg-tone-filters">
+                @for (tf of [{id:'ALL',label:'Todos'},{id:'green',label:'Óptimo'},{id:'yellow',label:'Alerta'},{id:'orange',label:'MSGW'},{id:'red',label:'Crítico'},{id:'info',label:'Info'}]; track tf.id) {
+                  <button type="button" class="sg-filter-chip"
+                    [class.active]="moduleToneFilter === tf.id"
+                    (click)="moduleToneFilter = tf.id">{{ tf.label }}</button>
+                }
+              </div>
             </div>
 
             <h4 class="sg-title">{{ activeModuleSubTopic.title }}</h4>
@@ -112,10 +131,15 @@
 
             <!-- Conceptos y buenas prácticas -->
             <div class="sg-points-grid">
-              @for (pt of activeModuleSubTopic.points; track pt.label) {
+              @for (pt of filteredModulePoints; track pt.label) {
                 <div class="sg-point-card" [ngClass]="'tone-' + (pt.tone || 'info')">
                   <strong>{{ pt.label }}</strong>
                   <p>{{ pt.desc }}</p>
+                </div>
+              } @empty {
+                <div class="sg-empty-search w-100">
+                  Sin puntos con el filtro actual.
+                  <button type="button" class="btn btn-link btn-sm p-0 ml-50" (click)="clearModuleFilters()">Restablecer</button>
                 </div>
               }
             </div>
@@ -143,7 +167,21 @@
               <input
                 type="text"
                 [(ngModel)]="searchTerm"
-                placeholder="Buscar módulo o tema..." />
+                placeholder="Buscar módulo, palabra o tema..." />
+              @if (searchTerm) {
+                <button type="button" class="sg-clear-btn" (click)="searchTerm = ''" title="Limpiar">&times;</button>
+              }
+            </div>
+
+            <div class="sg-cat-filters">
+              <button type="button" class="sg-filter-chip"
+                [class.active]="selectedCategory === 'ALL'"
+                (click)="selectedCategory = 'ALL'">Todos</button>
+              @for (cat of globalCategories; track cat) {
+                <button type="button" class="sg-filter-chip"
+                  [class.active]="selectedCategory === cat"
+                  (click)="selectedCategory = cat">{{ cat }}</button>
+              }
             </div>
 
             <nav class="sg-topics-list">

@@ -199,7 +199,7 @@ export class ApiDetailsComponent implements OnInit, OnDestroy {
 
   get fullEndpointUrl(): string {
     const base = (environment.apiUrl || "https://localhost").replace(/\/+$/, "");
-    const path = this.xentorno || `${environment.API}crud:${environment.Hash}`;
+    const path = this.xentorno || `${environment.API}crud:${environment.publicAppId}`;
     return `${base}${path.startsWith("/") ? path : "/" + path}`;
   }
 
@@ -207,9 +207,9 @@ export class ApiDetailsComponent implements OnInit, OnDestroy {
     const path = String(this.xentorno || "");
     const idx = path.indexOf("crud:");
     if (idx !== -1) {
-      return path.slice(idx + 5).split(/[?#]/)[0].trim() || environment.Hash;
+      return path.slice(idx + 5).split(/[?#]/)[0].trim() || environment.publicAppId;
     }
-    return environment.Hash;
+    return environment.publicAppId;
   }
 
   get activeCodeFilename(): string {
@@ -437,7 +437,7 @@ export class ApiDetailsComponent implements OnInit, OnDestroy {
         }
 
         const apiPrefix = this.xAPI?.entorno === "produccion" ? "/v1/" : "/devel/";
-        const endpointHash = this.xAPI?.id || (this.xAPI as any)?.hash || environment.Hash;
+        const endpointHash = this.xAPI?.id || (this.xAPI as any)?.hash || environment.publicAppId;
         this.xentorno = `${apiPrefix}api/crud:${endpointHash}`;
         this.data = this.xAPI;
 
@@ -503,7 +503,7 @@ export class ApiDetailsComponent implements OnInit, OnDestroy {
 
   private prepareLabContext(): void {
     const apiPrefix = this.xAPI?.entorno === "produccion" ? "/v1/" : "/devel/";
-    const endpointHash = this.xAPI?.id || (this.xAPI as any)?.hash || environment.Hash;
+    const endpointHash = this.xAPI?.id || (this.xAPI as any)?.hash || environment.publicAppId;
     this.xentorno = `${apiPrefix}api/crud:${endpointHash}`;
     this.data = this.xAPI;
   }
