@@ -865,6 +865,33 @@
   }
 }
 
+.sandra-logo-brand-wrap.is-bdt {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 22px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fafbfe 0%, #f3f6fb 100%);
+  border: 1px solid rgba(110, 95, 168, 0.16);
+  box-shadow: 0 6px 18px -8px rgba(34, 41, 47, 0.12);
+  transition: border-color 240ms ease, box-shadow 240ms ease, transform 240ms ease;
+
+  .brand-logo-bdt {
+    max-width: 210px;
+    max-height: 58px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    animation: none;
+  }
+
+  &.is-processing {
+    border-color: rgba(110, 95, 168, 0.45);
+    box-shadow: 0 0 0 4px rgba(110, 95, 168, 0.12), 0 10px 24px -8px rgba(110, 95, 168, 0.25);
+  }
+}
+
 .brand-header {
   animation: sandraLoginRise 340ms 60ms cubic-bezier(0.22, 1, 0.36, 1) both;
 

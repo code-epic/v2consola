@@ -19,6 +19,7 @@ import { CoreMenuModule } from "@core/components";
 import { CoreMenuService } from "@core/components/core-menu/core-menu.service";
 import { CoreSidebarService } from "@core/components/core-sidebar/core-sidebar.service";
 import { ApiService } from "@services/apicore/api.service";
+import { BrandIdentityService } from "@services/util/brand-identity.service";
 import { MensajeService } from "@services/util/mensaje.service";
 import {
   analizarProgresoGit,
@@ -47,6 +48,7 @@ export class VerticalMenuComponent implements OnInit, OnDestroy {
   public logo: string = "";
   public logoWidth: string = "36";
   public isBDV: boolean = false;
+  public isBDT: boolean = false;
 
   // Propiedades para el indicador de progreso
   public blCargando: boolean = false;
@@ -70,6 +72,7 @@ export class VerticalMenuComponent implements OnInit, OnDestroy {
     private _coreSidebarService: CoreSidebarService,
     private _router: Router,
     private apiService: ApiService,
+    private brandIdentity: BrandIdentityService,
     private mensajeService: MensajeService,
     private cdr: ChangeDetectorRef,
   ) {
@@ -140,13 +143,18 @@ export class VerticalMenuComponent implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       });
 
-    this.isBDV = this.apiService.ConsultaSistemaBDV();
+    this.isBDV = this.brandIdentity.isBDV;
+    this.isBDT = this.brandIdentity.isBDT;
     if (this.isBDV) {
       this.coreConfig.app.appName = "";
-      this.logo = "assets/images/bdv/bdv.webp";
+      this.logo = this.brandIdentity.menuLogo;
       this.logoWidth = "70";
+    } else if (this.isBDT) {
+      this.coreConfig.app.appName = "";
+      this.logo = this.brandIdentity.menuLogo;
+      this.logoWidth = "124";
     } else {
-      this.logo = "assets/images/logo/logo.webp";
+      this.logo = this.brandIdentity.menuLogo;
     }
   }
 

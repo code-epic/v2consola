@@ -17,13 +17,19 @@
         <div class="card-body">
           <div class="brand-header text-center mb-1">
             <a role="button" class="brand-logo mb-50 d-inline-block">
-              <div class="sandra-logo-orbit-wrap" [class.is-processing]="loading || isFadingOut">
-                <span class="orbit-ring-outer" aria-hidden="true"></span>
-                <span class="orbit-ring-inner" aria-hidden="true"></span>
-                <img src="/assets/images/logo/sandra.webp" alt="Sandra Server" height="72" class="brand-logo-img" />
-              </div>
+              @if (isBDT) {
+                <div class="sandra-logo-brand-wrap is-bdt" [class.is-processing]="loading || isFadingOut">
+                  <img [src]="loginLogo" [alt]="brandTitle" class="brand-logo-img brand-logo-bdt" />
+                </div>
+              } @else {
+                <div class="sandra-logo-orbit-wrap" [class.is-processing]="loading || isFadingOut">
+                  <span class="orbit-ring-outer" aria-hidden="true"></span>
+                  <span class="orbit-ring-inner" aria-hidden="true"></span>
+                  <img [src]="loginLogo" [alt]="brandTitle" height="72" class="brand-logo-img" />
+                </div>
+              }
             </a>
-            <h3 class="brand-title sandra-display mb-25 font-weight-bolder">Sandra Server</h3>
+            <h3 class="brand-title sandra-display mb-25 font-weight-bolder">{{ brandTitle }}</h3>
             <p class="brand-subtitle text-muted font-small-3 mb-1">Consola de Seguridad L7 &bull; Acceso Autorizado</p>
           </div>
           <!-- Login Form -->

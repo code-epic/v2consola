@@ -142,7 +142,15 @@
           <span class="user-status">{{ tipo }}</span>
         </div>
         <span class="avatar">
-          <img class="round" src="{{icono}}" alt="avatar" height="40" width="40" />
+          <img class="round"
+               [src]="icono"
+               alt="avatar"
+               height="40"
+               width="40"
+               [style.object-fit]="isBDT ? 'contain' : 'cover'"
+               [style.background]="isBDT ? '#ffffff' : null"
+               [style.padding]="isBDT ? '3px' : null"
+               [style.border]="isBDT ? '1px solid #e6e9f2' : null" />
           <span [ngClass]="userStatusClass === 'user-status-expired' ? 'avatar-status-busy' : (userStatusClass === 'user-status-warn' ? 'avatar-status-away' : 'avatar-status-online')"></span>
         </span>
       </a>

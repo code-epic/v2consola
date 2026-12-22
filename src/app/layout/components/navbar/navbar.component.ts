@@ -28,6 +28,7 @@ import { resolveBreakpoint } from "app/layout/custom-breakpoints";
 import jwt_decode from "jwt-decode";
 import { coreConfig } from "app/app-config";
 import { LoginService } from "@services/seguridad/login.service";
+import { BrandIdentityService } from "@services/util/brand-identity.service";
 import { WsocketsService } from "@services/websockets/wsockets.service";
 import { TaskService } from "@services/apicore/task.service";
 import Swal from "sweetalert2";
@@ -135,6 +136,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
   public bDirectorioActivo: boolean = false;
   public logo: string = ''
   public isBDV: boolean = false
+  public isBDT: boolean = false
   public icono: string = ''
 
   // Password Strength properties
@@ -215,6 +217,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
     public _translateService: TranslateService,
     private loginService: LoginService,
     private apiService: ApiService,
+    private brandIdentity: BrandIdentityService,
     private utilservice: UtilService,
     private modalService: NgbModal,
     private sha256: Sha256Service,
@@ -331,14 +334,19 @@ export class NavbarComponent implements OnInit, OnDestroy {
       this.checkPasswordStrength(val as string)
     );
 
-    let isBDV = this.apiService.ConsultaSistemaBDV()
-    if (isBDV) {
-      this.coreConfig.app.appName = ''
-      this.logo = 'assets/images/bdv/logobdv.webp'
-      this.icono = 'assets/images/bdv/icon.webp'
+    this.isBDV = this.brandIdentity.isBDV;
+    this.isBDT = this.brandIdentity.isBDT;
+    if (this.isBDV) {
+      this.coreConfig.app.appName = '';
+      this.logo = this.brandIdentity.navbarLogo;
+      this.icono = this.brandIdentity.navbarIcon;
+    } else if (this.isBDT) {
+      this.coreConfig.app.appName = '';
+      this.logo = this.brandIdentity.navbarLogo;
+      this.icono = this.brandIdentity.navbarIcon;
     } else {
-      this.logo = 'assets/images/logo/logo.webp'
-      this.icono = 'assets/images/logo/logo.webp'
+      this.logo = this.brandIdentity.navbarLogo;
+      this.icono = this.brandIdentity.navbarIcon;
     }
 
 

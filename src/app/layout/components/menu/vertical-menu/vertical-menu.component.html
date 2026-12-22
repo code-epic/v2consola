@@ -1,16 +1,16 @@
 <!-- Menu header -->
 <div class="navbar-header">
-  <ul class="nav navbar-nav flex-row">
-    <li class="nav-item mr-auto" style="margin-top: -13px;">
+  <ul class="nav navbar-nav flex-row align-items-center flex-nowrap w-100">
+    <li class="nav-item mr-auto min-w-0" style="flex: 1 1 auto;">
       <!-- App Branding -->
-      @if (isBDV) {
+      @if (isBDV || isBDT) {
         <div>
           <a class="navbar-brand" [routerLink]="['/']">
-            <img src="{{ logo }}" alt="brand-logo" width="128px"/>
+            <img [src]="logo" alt="brand-logo" class="sandra-brand-logo-wide" [class.is-bdt]="isBDT" />
           </a>
         </div>
       }
-      @if (!isBDV) {
+      @if (!isBDV && !isBDT) {
         <div>
           <a class="navbar-brand" [routerLink]="['/']">
             <span class="brand-logo">

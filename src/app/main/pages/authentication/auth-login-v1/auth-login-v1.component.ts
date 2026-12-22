@@ -22,6 +22,7 @@ import { UtilService } from "@services/util/util.service";
 
 import { TaskService } from "@services/apicore/task.service";
 import { ApiService } from "@services/apicore/api.service";
+import { BrandIdentityService } from "@services/util/brand-identity.service";
 
 @Component({
     selector: "app-auth-login-v1",
@@ -97,6 +98,7 @@ export class AuthLoginV1Component implements OnInit {
     // private toastrService: ToastrService,
     private utilservice: UtilService,
     private apiService: ApiService,
+    private brandIdentity: BrandIdentityService,
     private captchaService: CaptchaService,
     private cdr: ChangeDetectorRef,
     @Inject(DOCUMENT) private document: Document,
@@ -123,9 +125,16 @@ export class AuthLoginV1Component implements OnInit {
         enableLocalStorage: false,
       },
     };
-    this.bdv = this.apiService.ConsultaSistemaBDV();
+    this.bdv = this.brandIdentity.isBDV;
+    this.isBDT = this.brandIdentity.isBDT;
+    this.loginLogo = this.brandIdentity.loginLogo;
+    this.brandTitle = this.brandIdentity.appTitle;
     this.validar_token = sessionStorage.getItem("token");
   }
+
+  public isBDT: boolean = false;
+  public loginLogo: string = "assets/images/logo/sandra.webp";
+  public brandTitle: string = "Sandra Server";
 
   // convenience getter for easy access to form fields
   get f() {

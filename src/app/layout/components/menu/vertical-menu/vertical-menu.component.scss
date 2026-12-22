@@ -5,7 +5,43 @@
 
 
 .brand-logo {
- 
+
+}
+
+.navbar-header .nav.navbar-nav {
+  align-items: center;
+  flex-wrap: nowrap;
+  height: 100%;
+
+  .nav-toggle {
+    flex-shrink: 0;
+    margin-left: 0.35rem;
+  }
+}
+
+.sandra-brand-logo-wide {
+  width: 158px;
+  max-width: 100%;
+  max-height: 44px;
+  height: auto;
+  margin-top: 2px;
+  object-fit: contain;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), max-height 220ms ease, margin-top 220ms ease, transform 220ms ease;
+
+  &.is-bdt {
+    width: 162px;
+    max-height: 46px;
+    margin-top: 3px;
+  }
+}
+
+.menu-collapsed .main-menu:not(:hover),
+.menu-collapsed:not(.menu-expanded) .main-menu:not(.expanded) {
+  .sandra-brand-logo-wide {
+    width: 48px;
+    max-height: 32px;
+    margin-top: 0;
+  }
 }
 
 // Animación para la aparición del indicador

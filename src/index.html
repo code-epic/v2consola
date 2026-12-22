@@ -175,7 +175,7 @@
           favicon: 'assets/images/bdv/favicon.ico'
         },
         bdt: {
-          keywords: ['sandra01', 'bdt', '10.112.120.4'],
+          keywords: ['sandra01', 'bdt', '10.112.120.4', 'localhost'],
           logo: 'assets/images/logo/logo-bdt.webp',
           title: 'BDT Server',
           favicon: 'favicon.ico'
@@ -183,20 +183,32 @@
       };
 
       const logoContainer = document.getElementById('loading-logo-container');
+      const url = window.location.href.toLowerCase();
+      const isBdv = config.bdv.keywords.some(keyword => url.includes(keyword));
+      const isBdt = !isBdv && config.bdt.keywords.some(keyword => url.includes(keyword));
+      const brandKey = isBdt ? 'bdt' : isBdv ? 'bdv' : 'default';
+      const theme = config[brandKey];
+
+      window.__SANDRA_BRAND__ = {
+        key: brandKey,
+        title: theme.title,
+        logo: theme.logo,
+        favicon: theme.favicon
+      };
+      window.document.title = theme.title;
+
+      const link = document.querySelector("link[rel~='icon']");
+      if (link) link.href = theme.favicon;
+
       if (logoContainer) {
-        const url = window.location.href.toLowerCase();
-        const isBdv = config.bdv.keywords.some(keyword => url.includes(keyword));
-        const isBdt = config.bdt.keywords.some(keyword => url.includes(keyword));
-        const theme = isBdt ? config.bdt : isBdv ? config.bdv : config.default;
-
-        window.document.title = theme.title;
-
-        const link = document.querySelector("link[rel~='icon']");
-        if (link) link.href = theme.favicon;
-
-        const imgElement = new Image(200, 200);
+        const imgElement = new Image();
         imgElement.src = theme.logo;
-        imgElement.alt = 'Logo';
+        imgElement.alt = theme.title;
+        imgElement.style.maxWidth = '240px';
+        imgElement.style.maxHeight = '110px';
+        imgElement.style.width = 'auto';
+        imgElement.style.height = 'auto';
+        imgElement.style.objectFit = 'contain';
         logoContainer.appendChild(imgElement);
       }
 
