@@ -106,7 +106,96 @@ app-navbar-bookmark {
 }
 
 .animated-dropdown {
-  animation: fadeInDown 0.3s ease-out;
+  animation: fadeInDown 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sandra-user-dropdown {
+  min-width: 256px !important;
+  padding: 0.6rem !important;
+  border-radius: 14px !important;
+  border: 1px solid rgba(226, 232, 240, 0.95) !important;
+  box-shadow: 0 18px 38px -10px rgba(34, 41, 47, 0.16), 0 4px 12px -4px rgba(110, 95, 168, 0.10) !important;
+
+  .sandra-dd-header {
+    padding: 0.45rem 0.65rem 0.6rem;
+    margin-bottom: 0.35rem;
+    border-bottom: 1px solid #eef0f6;
+
+    .sandra-dd-user {
+      font-family: var(--sandra-font-display);
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: #2c2e3e;
+      line-height: 1.25;
+    }
+
+    .sandra-dd-role {
+      font-size: 0.74rem;
+      color: #6e6b7b;
+      margin-top: 2px;
+    }
+  }
+
+  .sandra-dd-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .sandra-dd-item {
+    display: flex !important;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.55rem 0.65rem !important;
+    border-radius: 9px !important;
+    transition: background-color 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms ease;
+
+    &:hover,
+    &:focus {
+      background-color: rgba(110, 95, 168, 0.08) !important;
+      transform: translateX(3px);
+    }
+
+    &.sandra-dd-logout:hover {
+      background-color: rgba(140, 79, 88, 0.09) !important;
+      color: #8c4f58 !important;
+    }
+  }
+
+  .sandra-dd-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+
+    &.tone-primary { background: rgba(110, 95, 168, 0.12); color: #6e5fa8; }
+    &.tone-info    { background: rgba(88, 114, 140, 0.12); color: #58728c; }
+    &.tone-success { background: rgba(77, 122, 100, 0.12); color: #4d7a64; }
+    &.tone-danger  { background: rgba(140, 79, 88, 0.12);  color: #8c4f58; }
+  }
+
+  .sandra-dd-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    .sandra-dd-title {
+      font-weight: 600;
+      font-size: 0.84rem;
+      color: #3f3d56;
+      line-height: 1.25;
+    }
+
+    .sandra-dd-sub {
+      font-size: 0.72rem;
+      color: #8b8899;
+      line-height: 1.25;
+      margin-top: 1px;
+    }
+  }
 }
 
 @keyframes fadeInDown {

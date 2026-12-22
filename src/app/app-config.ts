@@ -18,7 +18,7 @@ export const coreConfig: CoreConfig = {
   app: {
     appName     : 'CodeEpic',                                        // App Name
     appTitle    : 'Code-Epic Technologies', // App Title
-    appLogoImage: 'assets/images/logo/logo.png',                  // App Logo
+    appLogoImage: 'assets/images/logo/logo.webp',                  // App Logo
     appLanguage : 'es',                                           // App Default Language (en, fr, de, pt etc..)
   },
   layout: {

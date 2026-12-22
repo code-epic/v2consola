@@ -9,7 +9,7 @@
         <div class="ecosystem-skeleton-stage" aria-busy="true" aria-label="Cargando Sandra Server">
           <!-- BARRA SUPERIOR SKELETON (MISMA POSICIÓN QUE .home-ws-strip) -->
           <div class="home-ws-strip skeleton-ws-strip">
-            <div class="ws-strip-items">
+            <div class="ws-strip-items sandra-tabular">
               <div class="skeleton-shimmer skeleton-strip-pill w-140"></div>
               <span class="ws-strip-sep">•</span>
               <div class="skeleton-shimmer skeleton-strip-pill w-160"></div>
@@ -114,7 +114,7 @@
 
           <!-- BARRA SUPERIOR COMPACTA Y TRANSLÚCIDA (SIN BOTONES LATERALES) -->
           <div class="home-ws-strip">
-            <div class="ws-strip-items">
+            <div class="ws-strip-items sandra-tabular">
               <div class="ws-strip-status">
                 <span class="ws-icon-badge" [ngClass]="wsStatusTone">
                   <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
@@ -192,7 +192,7 @@
               <!-- COLUMNA IZQUIERDA -->
               <div class="nodes-column column-left">
                 @for (node of leftEcosystemNodes; track node.id) {
-                  <div class="ecosystem-card" [attr.data-accent]="node.accent" [attr.data-node-id]="node.id">
+                  <div class="ecosystem-card sandra-shared-card" [style.view-transition-name]="'home-node-' + node.id" [attr.data-accent]="node.accent" [attr.data-node-id]="node.id">
                     <div class="card-header-bar">
                       <span class="card-category">{{ node.category }}</span>
                       <span class="card-status-badge" [ngClass]="node.badgeClass">
@@ -226,14 +226,14 @@
                         }
                       </div>
                       <div class="card-text-block">
-                        <h4 class="card-title">{{ node.title }}</h4>
+                        <h4 class="card-title sandra-display">{{ node.title }}</h4>
                         <p class="card-desc">{{ node.description }}</p>
                       </div>
                     </div>
 
                     <div class="card-footer-telemetry">
                       <span class="telemetry-label">Telemetría:</span>
-                      <span class="telemetry-val">{{ node.telemetry }}</span>
+                      <span class="telemetry-val sandra-tabular">{{ node.telemetry }}</span>
                     </div>
                   </div>
                 }
@@ -252,7 +252,7 @@
                 </div>
 
                 <div class="hub-branding-block">
-                  <h1 class="hub-title">Sandra Server</h1>
+                  <h1 class="hub-title sandra-display">Sandra Server</h1>
                   <p class="hub-subtitle">Consola de Seguridad L7 &bull; Núcleo de Operaciones</p>
                 </div>
 
@@ -274,7 +274,7 @@
               <!-- COLUMNA DERECHA -->
               <div class="nodes-column column-right">
                 @for (node of rightEcosystemNodes; track node.id) {
-                  <div class="ecosystem-card" [attr.data-accent]="node.accent" [attr.data-node-id]="node.id">
+                  <div class="ecosystem-card sandra-shared-card" [style.view-transition-name]="'home-node-' + node.id" [attr.data-accent]="node.accent" [attr.data-node-id]="node.id">
                     <div class="card-header-bar">
                       <span class="card-category">{{ node.category }}</span>
                       <span class="card-status-badge" [ngClass]="node.badgeClass">
@@ -301,14 +301,14 @@
                         }
                       </div>
                       <div class="card-text-block">
-                        <h4 class="card-title">{{ node.title }}</h4>
+                        <h4 class="card-title sandra-display">{{ node.title }}</h4>
                         <p class="card-desc">{{ node.description }}</p>
                       </div>
                     </div>
 
                     <div class="card-footer-telemetry">
                       <span class="telemetry-label">Telemetría:</span>
-                      <span class="telemetry-val">{{ node.telemetry }}</span>
+                      <span class="telemetry-val sandra-tabular">{{ node.telemetry }}</span>
                     </div>
                   </div>
                 }

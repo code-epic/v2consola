@@ -108,7 +108,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   public usuarioNombre: string = 'Operador';
   public usuarioCorreo: string = '';
   public usuarioSistema: string = 'sandra.app.consola';
-  public logoUrl: string = 'assets/images/logo/sandra.png';
+  public logoUrl: string = 'assets/images/logo/sandra.webp';
   public isLoading: boolean = true;
 
   // Monitor de WebSocket y Usuarios en Línea

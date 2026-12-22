@@ -143,10 +143,10 @@ export class VerticalMenuComponent implements OnInit, OnDestroy {
     this.isBDV = this.apiService.ConsultaSistemaBDV();
     if (this.isBDV) {
       this.coreConfig.app.appName = "";
-      this.logo = "assets/images/bdv/bdv.png";
+      this.logo = "assets/images/bdv/bdv.webp";
       this.logoWidth = "70";
     } else {
-      this.logo = "assets/images/logo/logo.png";
+      this.logo = "assets/images/logo/logo.webp";
     }
   }
 

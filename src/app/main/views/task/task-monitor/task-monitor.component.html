@@ -67,6 +67,7 @@
       <!-- TAB 1: PROCESOS EN EJECUCIÓN (SO + SANDRA) -->
       <!-- ========================================== -->
       @if (activeTab === 'procesos') {
+        <div class="sandra-tab-crossfade">
         <div class="kpi-strip four">
           <button type="button" class="kpi-mini-card kpi-clickable" [class.active]="processStatusFilter === 'ALL'"
             (click)="setProcessStatusFilter('ALL')">
@@ -236,12 +237,14 @@
             </div>
           </div>
         }
+        </div>
       }
 
       <!-- ========================================== -->
       <!-- TAB 2: HERRAMIENTAS SANDRA (recognition)   -->
       <!-- ========================================== -->
       @if (activeTab === 'herramientas') {
+        <div class="sandra-tab-crossfade">
         @if (loadingTools) {
           <div class="state-box">
             <div class="spinner-border text-primary" role="status"></div>
@@ -544,12 +547,14 @@
             }
           </div>
         }
+        </div>
       }
 
       <!-- ========================================== -->
       <!-- TAB 3: CRONTAB (TAREAS PROGRAMADAS)        -->
       <!-- ========================================== -->
       @if (activeTab === 'crontab') {
+        <div class="sandra-tab-crossfade">
         @if (loadingCrontab && !crontabMeta) {
           <div class="state-box">
             <div class="spinner-border text-primary" role="status"></div>
@@ -752,6 +757,7 @@
             }
           </div>
         }
+        </div>
       }
     </div>
   </div>

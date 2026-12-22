@@ -346,9 +346,9 @@
     <!-- VISTA 1: CUADRÍCULA DE TARJETAS CON ANCHO PROPORCIONADO               -->
     <!-- ===================================================================== -->
     @if (!isLoadingApps && filteredAplicaciones.length > 0 && viewMode === 'grid') {
-      <section id="wishlist" class="grid-view wishlist-items">
+      <section id="wishlist" class="grid-view wishlist-items sandra-tab-crossfade">
         @for (product of pagedAplicaciones; track product.identificador || product.nombre) {
-          <div class="card app-card-matte" [ngClass]="getDbMatteClass(product.basedatos)">
+          <div class="card app-card-matte sandra-shared-card" [style.view-transition-name]="'app-drv-' + (product.identificador || product.nombre)" [ngClass]="getDbMatteClass(product.basedatos)">
             <div class="card-accent-bar"></div>
             <a [routerLink]="['/tools/applications', product.nombre]" class="card-link-matte">
               <div class="card-header-matte">
@@ -442,7 +442,7 @@
     <!-- VISTA 2: LISTA COMPACTA INTERACTIVA                                   -->
     <!-- ===================================================================== -->
     @if (!isLoadingApps && filteredAplicaciones.length > 0 && viewMode === 'list') {
-      <section class="apps-list-view">
+      <section class="apps-list-view sandra-tab-crossfade">
         @for (product of pagedAplicaciones; track product.identificador || product.nombre) {
           <a [routerLink]="['/tools/applications', product.nombre]" class="app-list-row" [ngClass]="getDbMatteClass(product.basedatos)">
             <div class="list-col-main">

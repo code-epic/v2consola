@@ -334,11 +334,11 @@ export class NavbarComponent implements OnInit, OnDestroy {
     let isBDV = this.apiService.ConsultaSistemaBDV()
     if (isBDV) {
       this.coreConfig.app.appName = ''
-      this.logo = 'assets/images/bdv/logobdv.png'
-      this.icono = 'assets/images/bdv/icon.png'
+      this.logo = 'assets/images/bdv/logobdv.webp'
+      this.icono = 'assets/images/bdv/icon.webp'
     } else {
-      this.logo = 'assets/images/logo/logo.png'
-      this.icono = 'assets/images/logo/logo.png'
+      this.logo = 'assets/images/logo/logo.webp'
+      this.icono = 'assets/images/logo/logo.webp'
     }
 
 

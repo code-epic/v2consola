@@ -18,6 +18,7 @@ import {
   DatatableComponent,
 } from '@swimlane/ngx-datatable';
 import { CoreCommonModule } from '@core/common.module';
+import { runSharedTransition } from 'app/shared/animations/sandra-transitions';
 import { CoreDirectivesModule } from '@core/directives/directives';
 import { CorePipesModule } from '@core/pipes/pipes.module';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
@@ -340,12 +341,14 @@ export class TaskMonitorComponent implements OnInit, OnDestroy {
   }
 
   setTab(tab: 'procesos' | 'herramientas' | 'crontab') {
-    this._activeTab.set(tab);
-    if (tab === 'herramientas' && !this._toolsResumen() && !this._loadingTools()) {
-      this.cargarHerramientas();
-    } else if (tab === 'crontab' && !this._crontabMeta() && !this._loadingCrontab()) {
-      this.cargarCrontabTareas();
-    }
+    runSharedTransition(() => {
+      this._activeTab.set(tab);
+      if (tab === 'herramientas' && !this._toolsResumen() && !this._loadingTools()) {
+        this.cargarHerramientas();
+      } else if (tab === 'crontab' && !this._crontabMeta() && !this._loadingCrontab()) {
+        this.cargarCrontabTareas();
+      }
+    });
   }
 
   setProcessStatusFilter(filter: 'ALL' | 'RUNNING' | 'DONE') {

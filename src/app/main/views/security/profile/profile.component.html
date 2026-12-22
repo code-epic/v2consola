@@ -52,7 +52,7 @@
     <!-- SECCIÓN 1: DIRECTORIO (NIVEL 1: APPS -> NIVEL 2: CASOS/PERFILES)      -->
     <!-- ===================================================================== -->
     @if (active === 1) {
-      <div class="profile-section-shell animate-fade-in">
+      <div class="profile-section-shell sandra-tab-crossfade">
         <!-- Monitor Hero del Directorio -->
         <section class="profile-hero-banner">
           <div class="hero-top-row">
@@ -207,7 +207,7 @@
           } @else {
             <div class="profile-apps-grid-modern">
               @for (group of filteredAppGroups; track group.key) {
-                <article class="app-group-card" (click)="openAppCases(group)">
+                <article class="app-group-card sandra-shared-card" [style.view-transition-name]="'prof-app-' + group.key" (click)="openAppCases(group)">
                   <div class="card-top">
                     <div class="app-initials-orb">{{ obtenerInicialesCortas(group.nombre, 'AP') }}</div>
                     <div class="app-identity">
@@ -439,7 +439,7 @@
     <!-- SECCIÓN 2: EDITOR DE PERFIL Y CONSTRUCTOR DE PERMISOS GRANULARES      -->
     <!-- ===================================================================== -->
     @if (active === 2) {
-      <div class="profile-section-shell animate-fade-in">
+      <div class="profile-section-shell sandra-tab-crossfade">
         <!-- Hero del Editor -->
         <section class="profile-hero-banner editor-hero">
           <div class="hero-top-row">

@@ -22,6 +22,7 @@ import { CoreDirectivesModule } from "@core/directives/directives"
 import { CorePipesModule } from "@core/pipes/pipes.module"
 import { DominioService } from "@services/seguridad/dominio.service"
 import { SandraSkeletonComponent } from "app/shared/components/sandra-skeleton/sandra-skeleton.component"
+import { runSharedTransition } from "app/shared/animations/sandra-transitions"
 
 
 
@@ -224,24 +225,28 @@ export class ProfileComponent implements OnInit {
   }
 
   openAppCases(group: ProfileAppGroup) {
-    this.selectedAppGroup = group;
-    this.profileViewStep = 'cases';
-    this.searchValueCtrl.setValue('', { emitEvent: false });
-    this.selectedStatusFilter = 'all';
-    this.applyCombinedFilters();
-    this.cdr.detectChanges();
+    runSharedTransition(() => {
+      this.selectedAppGroup = group;
+      this.profileViewStep = 'cases';
+      this.searchValueCtrl.setValue('', { emitEvent: false });
+      this.selectedStatusFilter = 'all';
+      this.applyCombinedFilters();
+      this.cdr.detectChanges();
+    });
   }
 
   backToAppGroups() {
-    this.selectedAppGroup = null;
-    this.profileViewStep = 'apps';
-    this.selectedStatusFilter = 'all';
-    this.applyAppGroupFilters();
-    if (this.active !== 1) {
-      this.active = 1;
-      if (this.navWithIcons) this.navWithIcons.select(1);
-    }
-    this.cdr.detectChanges();
+    runSharedTransition(() => {
+      this.selectedAppGroup = null;
+      this.profileViewStep = 'apps';
+      this.selectedStatusFilter = 'all';
+      this.applyAppGroupFilters();
+      if (this.active !== 1) {
+        this.active = 1;
+        if (this.navWithIcons) this.navWithIcons.select(1);
+      }
+      this.cdr.detectChanges();
+    });
   }
 
   setCasesDisplayMode(mode: 'cards' | 'table') {

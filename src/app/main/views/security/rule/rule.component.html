@@ -62,19 +62,23 @@
 
     <!-- SECCIÓN 1: MONITOR & EXPLORADOR FORENSE (WAF / CORS / CSP) -->
     @if (seccionActiva === 'forensic') {
-      <app-forensic-explorer></app-forensic-explorer>
+      <div class="sandra-tab-crossfade">
+        <app-forensic-explorer></app-forensic-explorer>
+      </div>
     }
 
     <!-- SECCIÓN 3: CONFIGURACIÓN MAESTRA sandra.ini (CRUD + HOT-RELOAD) -->
     @if (seccionActiva === 'ini') {
-      <app-ini-config></app-ini-config>
+      <div class="sandra-tab-crossfade">
+        <app-ini-config></app-ini-config>
+      </div>
     }
 
     <!-- ===================================================================== -->
     <!-- SECCIÓN 2: POLÍTICAS DE SEGURIDAD POR APLICACIÓN (MODERNIZADA)        -->
     <!-- ===================================================================== -->
     @if (seccionActiva === 'aplicaciones') {
-      <div class="app-policies-shell">
+      <div class="app-policies-shell sandra-tab-crossfade">
         <!-- MONITOR HERO DE POLÍTICAS POR APLICACIÓN -->
         <section class="app-policies-hero">
           <div class="hero-top-row">

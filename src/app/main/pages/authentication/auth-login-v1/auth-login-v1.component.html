@@ -8,17 +8,27 @@
 
       <!-- Login v1 -->
       <div class="card mb-0 auth-card-refined shadow-sm" [class.card-fade-out]="isFadingOut">
+        @if (isFadingOut) {
+          <div class="auth-process-overlay" aria-live="polite">
+            <div class="process-spinner-ring"></div>
+            <span class="process-label sandra-display">Autenticando sesión segura...</span>
+          </div>
+        }
         <div class="card-body">
           <div class="brand-header text-center mb-1">
             <a role="button" class="brand-logo mb-50 d-inline-block">
-              <img src="/assets/images/logo/sandra.png" alt="Sandra Server" height="72" class="brand-logo-img" />
+              <div class="sandra-logo-orbit-wrap" [class.is-processing]="loading || isFadingOut">
+                <span class="orbit-ring-outer" aria-hidden="true"></span>
+                <span class="orbit-ring-inner" aria-hidden="true"></span>
+                <img src="/assets/images/logo/sandra.webp" alt="Sandra Server" height="72" class="brand-logo-img" />
+              </div>
             </a>
-            <h3 class="brand-title mb-25 font-weight-bolder">Sandra Server</h3>
+            <h3 class="brand-title sandra-display mb-25 font-weight-bolder">Sandra Server</h3>
             <p class="brand-subtitle text-muted font-small-3 mb-1">Consola de Seguridad L7 &bull; Acceso Autorizado</p>
           </div>
           <!-- Login Form -->
           @if (!showTotpSection) {
-            <form class="auth-login-form mt-2" [formGroup]="loginForm" (ngSubmit)="login()" autocomplete="on">
+            <form class="auth-login-form mt-2 sandra-tab-crossfade" [formGroup]="loginForm" (ngSubmit)="login()" autocomplete="on">
               <div class="form-group">
                 <label for="login-email" class="form-label">Usuario</label>
                 <input id="login-email" name="username" type="text" formControlName="email" class="form-control" placeholder="Usuario"
@@ -115,7 +125,9 @@
           }
           <!-- TOTP Section -->
           @if (showTotpSection) {
-            <ng-container *ngTemplateOutlet="totpSection"></ng-container>
+            <div class="sandra-tab-crossfade">
+              <ng-container *ngTemplateOutlet="totpSection"></ng-container>
+            </div>
           }
           <!-- <p class="text-center mt-2">
           <ng-container *ngIf="!showTotpSection">
@@ -160,7 +172,7 @@
       <div class="border-0 contenedor" [ngStyle]="{'width': xWidth}" [class.card-fade-out]="isFadingOut">
         <div class="left">
           <div class="loginx">
-            <img src="assets/images/bdv/bdv.png" alt="LogoBDV" />
+            <img src="assets/images/bdv/bdv.webp" alt="LogoBDV" />
           </div>
           <div class="titulo">Sandra Server</div>
         </div>

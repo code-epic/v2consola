@@ -173,7 +173,7 @@
       @if (isLoading && usuariosPaginados.length === 0) {
         <app-sandra-skeleton variant="table" [rows]="7" label="Cargando usuarios..."></app-sandra-skeleton>
       } @else {
-      <div class="ul-table-card">
+      <div class="ul-table-card sandra-tab-crossfade">
         <ngx-datatable
           [rows]="usuariosPaginados"
           [rowHeight]="72"
@@ -320,10 +320,10 @@
       @if (isLoading && usuariosPaginados.length === 0) {
         <app-sandra-skeleton variant="cards" [count]="6" label="Cargando usuarios..."></app-sandra-skeleton>
       } @else {
-      <div class="ul-cards-grid">
+      <div class="ul-cards-grid sandra-tab-crossfade">
         @for (row of usuariosPaginados; track row.login || row.cedula || $index) {
           @let cardExp = getUserExpirationInfo(row);
-          <article class="user-modern-card" [ngClass]="getRowClass(row)">
+          <article class="user-modern-card sandra-shared-card" [style.view-transition-name]="'usr-card-' + (row.login || row.cedula || $index)" [ngClass]="getRowClass(row)">
             <div class="card-top">
               <div class="avatar-wrap">
                 @if (row.avatar && row.avatar.length > 0) {

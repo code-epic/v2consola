@@ -76,9 +76,9 @@
       @if (loadingStreaming && filteredBitacora.length === 0) {
         <app-sandra-skeleton variant="cards" [count]="6" label="Cargando sistemas de bitácora..."></app-sandra-skeleton>
       } @else {
-      <div class="binnacle-selection-grid">
+      <div class="binnacle-selection-grid sandra-tab-crossfade">
         @for (product of filteredBitacora | slice: (page - 1) * pageSize : page * pageSize; track product.id || product.nombre || $index) {
-          <div class="binnacle-option-card" [ngClass]="product._colorClass || 'primary'">
+          <div class="binnacle-option-card sandra-shared-card" [style.view-transition-name]="'binnacle-' + (product.id || product.nombre || $index)" [ngClass]="product._colorClass || 'primary'">
             <div class="card-top-row">
               <div class="card-icon-badge" [ngClass]="product._colorClass || 'primary'">
                 <i [data-feather]="product._icon || 'grid'" [size]="'18'"></i>

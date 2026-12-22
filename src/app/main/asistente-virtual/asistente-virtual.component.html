@@ -2,9 +2,9 @@
 @if (status) {
   <div id="chat-circle" >
     <!-- <div id="chat-overlay"></div> -->
-    <!-- <img class="chat-circle_robot fondo-negro" (click)="chat_box()" src="assets/images/logo/logo.png" title="CHATBOT"> -->
+    <!-- <img class="chat-circle_robot fondo-negro" (click)="chat_box()" src="assets/images/logo/logo.webp" title="CHATBOT"> -->
     <a (click)="chat_box()" class="btn-whatsapp fondo-negro">
-      <img src="assets/images/logo/logo.png" width="80%" height="80%" alt="ChatBoot">
+      <img src="assets/images/logo/logo.webp" width="80%" height="80%" alt="ChatBoot">
     </a>
   </div>
 }
@@ -21,7 +21,7 @@
             <span class="chat-box-toggle" (click)="hideChat()"><i class="fa fa-minus-square-o"></i></span>
           </div>
           <div id="chat-box-welcome__ava">
-            <img class="chat-box-welcome_robot" src="assets/images/logo/logo.png">
+            <img class="chat-box-welcome_robot" src="assets/images/logo/logo.webp">
           </div>
           <div class="chat-box-welcome__welcome-text">
             <p>¡Hola! Soy <strong>SANDRA </strong>, ¿en qué puedo ayudarlo?</p>
@@ -40,7 +40,7 @@
           <div class="chat-logs" style="overflow: scroll; background-image: url('https://cdn.wallpapersafari.com/28/83/ls0Ajp.jpg'); height: 400px;">
             <div id="cm-msg-0" style="padding: 1px;" class="chat-msg bot">
               <span class="msg-avatar">
-                <img class="chat-box-overlay_robot"  width="60px" src="assets/images/logo/logo.png">
+                <img class="chat-box-overlay_robot"  width="60px" src="assets/images/logo/logo.webp">
               </span>
               <div class="cm-msg-text">
                 <!-- <div id="chat-messages" #chatMessages>
@@ -54,7 +54,7 @@
             <div class="">
               <div  class="chat-msg bot">
                 <span class="msg-avatar-client">
-                  <img class="chat-box-overlay_robot"  width="60px" src="assets/images/avatar.png">
+                  <img class="chat-box-overlay_robot"  width="60px" src="assets/images/avatars/1-small.webp">
                 </span>
                 <div class="cm-msg-text-client">
                   {{ item.preg }}
@@ -63,7 +63,7 @@
               <div class="chat-msg bot">
                 <br>
                   <span class="msg-avatar">
-                    <img class="chat-box-overlay_robot"  width="60px" src="assets/images/logo/logo.png">
+                    <img class="chat-box-overlay_robot"  width="60px" src="assets/images/logo/logo.webp">
                   </span>
                   <div class="cm-msg-text">
                     {{ item.resp }}

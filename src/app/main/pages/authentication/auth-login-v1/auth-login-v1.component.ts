@@ -305,6 +305,9 @@ export class AuthLoginV1Component implements OnInit {
     this.loading = true;
     this.cdr.markForCheck();
 
+    // Pausa sutil para apreciar el efecto orbital en el logo y el difuminado blur de la tarjeta
+    await new Promise((resolve) => setTimeout(resolve, 550));
+
     try {
       await this.loginService.Iniciar(token);
     } catch (err) {

@@ -147,26 +147,55 @@
         </span>
       </a>
       <div ngbDropdownMenu aria-labelledby="navbarUserDropdown"
-        class="dropdown-menu dropdown-menu-right animated-dropdown">
+        class="dropdown-menu dropdown-menu-right animated-dropdown sandra-user-dropdown">
+        <div class="sandra-dd-header">
+          <div class="sandra-dd-user">{{ usuario }}</div>
+          <div class="sandra-dd-role">{{ tipo || 'Operador' }}</div>
+        </div>
+
         @if (userAlertLabel) {
-          <div class="user-dropdown-alert" [ngClass]="userStatusClass">
+          <div class="user-dropdown-alert mb-50" [ngClass]="userStatusClass">
             <span [data-feather]="'alert-circle'" [size]="13"></span>
             <span>{{ tokenExpired ? 'El token expiró. Renueva tu sesión.' : userAlertLabel }}</span>
           </div>
         }
 
-        @if (!bDirectorioActivo) {
-          <a ngbDropdownItem (click)="ModalChangePassword(ChangePassword)"><span
-          [data-feather]="'key'" [class]="'mr-50'"></span> Cambiar Clave</a>
-        }
-        @if (!bDirectorioActivo) {
-          <div class="dropdown-divider"></div>
-        }
-        <a ngbDropdownItem (click)="abrirGuiaGlobal($event)"><span [data-feather]="'book-open'" [class]="'mr-50'"></span>
-      Guía Interactiva</a>
-        <a ngbDropdownItem [routerLink]="['/options/upgrade']"><span [data-feather]="'gift'" [class]="'mr-50'"></span>
-      Novedades</a>
-      <a ngbDropdownItem (click)="logout()"><span [data-feather]="'power'" [class]="'mr-50'"></span> Salir</a>
+        <div class="sandra-dd-section">
+          @if (!bDirectorioActivo) {
+            <a ngbDropdownItem class="sandra-dd-item" (click)="ModalChangePassword(ChangePassword)">
+              <span class="sandra-dd-icon tone-primary"><span [data-feather]="'key'" [size]="14"></span></span>
+              <span class="sandra-dd-copy">
+                <span class="sandra-dd-title">Cambiar Contraseña</span>
+                <span class="sandra-dd-sub">Seguridad y acceso 2FA</span>
+              </span>
+            </a>
+          }
+
+          <a ngbDropdownItem class="sandra-dd-item" (click)="abrirGuiaGlobal($event)">
+            <span class="sandra-dd-icon tone-info"><span [data-feather]="'book-open'" [size]="14"></span></span>
+            <span class="sandra-dd-copy">
+              <span class="sandra-dd-title">Guía Interactiva</span>
+              <span class="sandra-dd-sub">Ayuda contextual del módulo</span>
+            </span>
+          </a>
+
+          <a ngbDropdownItem class="sandra-dd-item" [routerLink]="['/options/upgrade']">
+            <span class="sandra-dd-icon tone-success"><span [data-feather]="'gift'" [size]="14"></span></span>
+            <span class="sandra-dd-copy">
+              <span class="sandra-dd-title">Novedades</span>
+              <span class="sandra-dd-sub">Actualizaciones y mejoras</span>
+            </span>
+          </a>
+        </div>
+
+        <div class="dropdown-divider my-50"></div>
+
+        <a ngbDropdownItem class="sandra-dd-item sandra-dd-logout" (click)="logout()">
+          <span class="sandra-dd-icon tone-danger"><span [data-feather]="'power'" [size]="14"></span></span>
+          <span class="sandra-dd-copy">
+            <span class="sandra-dd-title">Cerrar Sesión</span>
+          </span>
+        </a>
     </div>
   </li>
 </ul>
