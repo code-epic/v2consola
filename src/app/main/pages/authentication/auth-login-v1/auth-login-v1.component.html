@@ -1,5 +1,11 @@
 @if (!bdv) {
-  <div class="auth-wrapper auth-v1 px-2">
+  <div class="auth-wrapper auth-v1 sandra-futuristic-auth px-2">
+    <!-- Fondo Digital estilo Home (Blueprint + Anillos Orbitales + Circuito) -->
+    <div class="sandra-login-backdrop" aria-hidden="true">
+      <div class="backdrop-radial-glow"></div>
+      <div class="backdrop-orbit orbit-1"></div>
+      <div class="backdrop-orbit orbit-2"></div>
+    </div>
     <div class="auth-inner py-2">
       <!-- Circuito Tech Background (Ubicado detrás de la tarjeta) -->
       <div class="login" aria-hidden="true">
@@ -25,7 +31,7 @@
                 <div class="sandra-logo-orbit-wrap" [class.is-processing]="loading || isFadingOut">
                   <span class="orbit-ring-outer" aria-hidden="true"></span>
                   <span class="orbit-ring-inner" aria-hidden="true"></span>
-                  <img [src]="loginLogo" [alt]="brandTitle" height="72" class="brand-logo-img" />
+                  <img [src]="loginLogo" [alt]="brandTitle" height="80" class="brand-logo-img" />
                 </div>
               }
             </a>
@@ -37,11 +43,16 @@
             <form class="auth-login-form mt-2 sandra-tab-crossfade" [formGroup]="loginForm" (ngSubmit)="login()" autocomplete="on">
               <div class="form-group">
                 <label for="login-email" class="form-label">Usuario</label>
-                <input id="login-email" name="username" type="text" formControlName="email" class="form-control" placeholder="Usuario"
-                  autocomplete="username" aria-describedby="login-email" tabindex="1"
-                  [ngClass]="{ 'is-invalid': submitted && f.email.errors }" />
+                <div class="sandra-input-shell" [class.has-error]="submitted && f.email.errors">
+                  <span class="sandra-input-icon" aria-hidden="true">
+                    <i class="feather icon-user"></i>
+                  </span>
+                  <input id="login-email" name="username" type="text" formControlName="email" class="form-control sandra-shell-control" placeholder="Usuario"
+                    autocomplete="username" aria-describedby="login-email" tabindex="1"
+                    [ngClass]="{ 'is-invalid': submitted && f.email.errors }" />
+                </div>
                 @if (submitted && f.email.errors) {
-                  <div class="invalid-feedback">
+                  <div class="invalid-feedback d-block">
                     @if (f.email.errors.required) {
                       <div>Usuario es requerido</div>
                     }
@@ -50,9 +61,12 @@
               </div>
               <div class="form-group">
                 <label for="login-password" class="form-label">Clave</label>
-                <div class="input-group input-group-merge form-password-toggle">
+                <div class="input-group input-group-merge form-password-toggle sandra-input-shell" [class.has-error]="submitted && f.password.errors">
+                  <span class="sandra-input-icon" aria-hidden="true">
+                    <i class="feather icon-lock"></i>
+                  </span>
                   <input id="login-password" name="password" [type]="passwordTextType ? 'text' : 'password'" formControlName="password"
-                    class="form-control form-control-merge" tabindex="2" placeholder="·········"
+                    class="form-control form-control-merge sandra-shell-control" tabindex="2" placeholder="·········"
                     autocomplete="current-password" aria-describedby="login-password"
                     [ngClass]="{ 'is-invalid error': submitted && f.password.errors }" />
                   <div class="input-group-append">
@@ -110,22 +124,22 @@
                 </div>
               </div>
 
-              <!-- Recuérdame y Olvido de contraseña unificados elegantemente -->
-              <div class="form-group d-flex justify-content-between align-items-center flex-wrap my-2 auth-remember-forgot">
-                <div class="custom-control custom-checkbox">
-                  <input class="custom-control-input" type="checkbox" id="remember-me" formControlName="rememberMe"
-                    (change)="onRememberMeChange()" tabindex="4" />
-                  <label class="custom-control-label font-small-3" for="remember-me"> Recuérdame </label>
-                </div>
-                <a routerLink="/authentication/forgot-password-v1" class="forgot-password-link">
-                  <small>¿Has olvidado tu contraseña?</small>
-                </a>
-              </div>
-              <button class="btn btn-primary btn-block" tabindex="5" [disabled]="loading || validandoBot" rippleEffect>
+              <button
+                type="submit"
+                class="btn btn-primary btn-block sandra-magnetic-btn mt-2"
+                [style.transform]="'translate3d(' + btnMagnetX + 'px, ' + btnMagnetY + 'px, 0)'"
+                tabindex="5"
+                [disabled]="loading || validandoBot"
+                (mousemove)="onMagneticMove($event)"
+                (mouseleave)="resetMagnetic()"
+                rippleEffect>
                 @if (loading) {
-                  <span class="spinner-border spinner-border-sm mr-1"></span>
+                  <span class="spinner-border spinner-border-sm mr-50"></span>
+                  <span>Autenticando...</span>
+                } @else {
+                  <i class="feather icon-lock mr-50"></i>
+                  <span>Iniciar Sesión</span>
                 }
-                Iniciar Sesión
               </button>
             </form>
           }

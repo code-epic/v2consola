@@ -138,6 +138,45 @@ pre {
   animation: sandraTabCrossfadeIn 170ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* ============================================================================
+   TOASTS SWEETALERT2 CON IDENTIDAD SANDRA (GLASS + PALETA MATE)
+   ============================================================================ */
+.swal2-container .swal2-popup.swal2-toast {
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+  border-left: 4px solid var(--sandra-primary) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 16px 36px -10px rgba(34, 41, 47, 0.16),
+              0 4px 12px -4px rgba(110, 95, 168, 0.12) !important;
+  padding: 0.7rem 0.95rem !important;
+  color: #2c2e3e !important;
+  animation: sandraTabCrossfadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  .swal2-title {
+    font-family: var(--sandra-font-display) !important;
+    font-size: 0.88rem !important;
+    font-weight: 600 !important;
+    color: #2c2e3e !important;
+    letter-spacing: -0.01em;
+  }
+
+  .swal2-html-container {
+    font-size: 0.8rem !important;
+    color: var(--sandra-muted) !important;
+  }
+
+  .swal2-timer-progress-bar {
+    background: linear-gradient(90deg, var(--sandra-primary), var(--sandra-info)) !important;
+    height: 2.5px !important;
+  }
+
+  &.swal2-icon-success { border-left-color: var(--sandra-success) !important; }
+  &.swal2-icon-error   { border-left-color: var(--sandra-danger) !important; }
+  &.swal2-icon-warning { border-left-color: var(--sandra-warning) !important; }
+  &.swal2-icon-info    { border-left-color: var(--sandra-info) !important; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sandra-tab-crossfade,
   .tab-content > .tab-pane.active {

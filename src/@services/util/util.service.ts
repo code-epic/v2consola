@@ -61,7 +61,7 @@ export class UtilService {
 
 
   FechaMomentActual(){
-    return new Intl.DateTimeFormat('es-ES', {
+    return new Intl.DateTimeFormat('es-419', {
       day: '2-digit',
       month: 'long',
       year: 'numeric',
@@ -74,22 +74,26 @@ export class UtilService {
 
   FechaMoment(fecha: any) {
     const d = fecha ? new Date(fecha) : new Date();
-    return new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeStyle: 'short' }).format(d);
+    return new Intl.DateTimeFormat('es-419', {
+      dateStyle: 'full',
+      timeStyle: 'short',
+      hour12: true,
+    }).format(d);
   }
 
   FechaMomentLL(fecha: any) {
     const d = fecha ? new Date(fecha) : new Date();
-    return new Intl.DateTimeFormat('es-ES', { dateStyle: 'long' }).format(d);
+    return new Intl.DateTimeFormat('es-419', { dateStyle: 'long' }).format(d);
   }
 
   FechaMomentL(fecha: any) {
     const d = fecha ? new Date(fecha) : new Date();
-    return new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
+    return new Intl.DateTimeFormat('es-419', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
   }
 
   FechaMomentLLL(fecha: any) {
     const d = fecha ? new Date(fecha) : new Date();
-    return new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
+    return new Intl.DateTimeFormat('es-419', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
   }
 
 

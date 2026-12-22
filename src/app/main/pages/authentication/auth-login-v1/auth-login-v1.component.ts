@@ -136,6 +136,10 @@ export class AuthLoginV1Component implements OnInit {
   public loginLogo: string = "assets/images/logo/sandra.webp";
   public brandTitle: string = "Sandra Server";
 
+  // Magnetic button state
+  public btnMagnetX: number = 0;
+  public btnMagnetY: number = 0;
+
   // convenience getter for easy access to form fields
   get f() {
     return this.loginForm.controls;
@@ -325,6 +329,22 @@ export class AuthLoginV1Component implements OnInit {
       this.loading = false;
       this.cdr.markForCheck();
     }
+  }
+
+  onMagneticMove(event: MouseEvent): void {
+    if (this.loading || this.validandoBot) return;
+    const btn = event.currentTarget as HTMLElement | null;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const relX = event.clientX - (rect.left + rect.width / 2);
+    const relY = event.clientY - (rect.top + rect.height / 2);
+    this.btnMagnetX = Math.max(-6, Math.min(6, Math.round(relX * 0.08 * 10) / 10));
+    this.btnMagnetY = Math.max(-4, Math.min(4, Math.round(relY * 0.18 * 10) / 10));
+  }
+
+  resetMagnetic(): void {
+    this.btnMagnetX = 0;
+    this.btnMagnetY = 0;
   }
 
   /**
