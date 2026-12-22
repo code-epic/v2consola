@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
 import Swal from 'sweetalert2';
 import { Sha256Service } from './sha256';
-import moment from 'moment';
 import { environment } from 'environments/environment';
 
 
@@ -62,33 +61,35 @@ export class UtilService {
 
 
   FechaMomentActual(){
-    moment.locale('es')
-    var fech = moment().format('DD MMMM YYYY  hh:mm:ss a')
-    return fech
+    return new Intl.DateTimeFormat('es-ES', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+    }).format(new Date());
   }
 
   FechaMoment(fecha: any) {
-    moment.locale('es')
-    var fech = moment(fecha).format('LLLL')
-    return fech
+    const d = fecha ? new Date(fecha) : new Date();
+    return new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeStyle: 'short' }).format(d);
   }
 
   FechaMomentLL(fecha: any) {
-    moment.locale('es')
-    var fech = moment(fecha).format('LL')
-    return fech
+    const d = fecha ? new Date(fecha) : new Date();
+    return new Intl.DateTimeFormat('es-ES', { dateStyle: 'long' }).format(d);
   }
 
   FechaMomentL(fecha: any) {
-    moment.locale('es')
-    var fech = moment(fecha).format('L')
-    return fech
+    const d = fecha ? new Date(fecha) : new Date();
+    return new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
   }
 
   FechaMomentLLL(fecha: any) {
-    moment.locale('es')
-    var fech = moment(fecha).format('L')
-    return fech
+    const d = fecha ? new Date(fecha) : new Date();
+    return new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
   }
 
 

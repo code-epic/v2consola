@@ -27,8 +27,6 @@ import Swal from 'sweetalert2';
 import { environment } from 'environments/environment';
 import { WsocketsService } from '@services/websockets/wsockets.service';
 import { TaskService } from '@services/apicore/task.service';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import { marked } from 'marked';
 
 import { CommonModule } from '@angular/common';
@@ -717,7 +715,11 @@ export class ApiComponent implements OnInit, OnDestroy {
     };
   }
 
-  exportarPDF(): void {
+  async exportarPDF(): Promise<void> {
+    const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable'),
+    ]);
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();

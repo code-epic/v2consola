@@ -18,8 +18,6 @@ import { WsocketsService } from "@services/websockets/wsockets.service";
 import { UtilService } from "@services/util/util.service";
 import { TaskService } from "@services/apicore/task.service";
 import { CompresionService } from "@services/util/compresion.service";
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 
 export interface IActividad {
   fecha: string;
@@ -423,17 +421,16 @@ export class BinnacleApplicationsComponent implements OnInit {
  * 5.  **Resumen Ejecutivo**: Se incluye un resumen al final del documento que proporciona una vista rápida
  *     de las métricas clave, útil para análisis gerencial.
  */
-  exportarBitacoraPDF(): void {
+  async exportarBitacoraPDF(): Promise<void> {
     if (this.rowData.length === 0) {
       this.utilService.AlertMini('top-end', 'warning', 'No hay datos para exportar.', 2000);
       return;
     }
 
-    // const doc = new jsPDF({
-    //   orientation: 'p',
-    //   unit: 'pt',
-    //   format: 'letter'
-    // });
+    const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable'),
+    ]);
 
     const doc = new jsPDF();
 

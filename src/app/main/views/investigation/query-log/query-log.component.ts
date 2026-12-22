@@ -9,8 +9,6 @@ import { BaseChartDirective } from 'ng2-charts';
 import moment from 'moment';
 import Swal from 'sweetalert2';
 import { UtilService } from '@services/util/util.service';
-import jsPDF from 'jspdf';
-import 'jspdf-autotable';
 import { CoreDirectivesModule } from '@core/directives/directives';
 import { CoreCommonModule } from '@core/common.module';
 
@@ -560,7 +558,11 @@ export class QueryLogComponent implements OnInit, OnChanges, OnDestroy {
     return moment().format('DD/MM/YYYY HH:mm');
   }
 
-  exportToPDF() {
+  async exportToPDF() {
+    const [{ default: jsPDF }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable'),
+    ]);
     const doc = new jsPDF();
 
     doc.setFontSize(18);

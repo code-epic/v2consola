@@ -24,8 +24,6 @@ import { ContentHeaderComponent } from "app/layout/components/content-header/con
 import { environment } from "environments/environment";
 import { DominioService } from "@services/seguridad/dominio.service";
 import { SandraMarkdownPipe } from "app/shared/pipes/sandra-markdown.pipe";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
 import { marked } from "marked";
 
 export type CodeLangId = "ts" | "php" | "java" | "go" | "flutter" | "curl" | "postman";
@@ -1669,12 +1667,17 @@ pm.request.headers.upsert({ key: 'X-Signature', value: sig });
       .trim();
   }
 
-  public generarPdfDescripcion(): void {
+  public async generarPdfDescripcion(): Promise<void> {
     const raw = String(this.xAPI?.descripcion || "").replace(/\r\n?/g, "\n").trim();
     if (!raw) {
       this.utilservice.AlertMini("top-end", "info", "No hay descripción registrada para exportar a PDF.", 2000);
       return;
     }
+
+    const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+      import("jspdf"),
+      import("jspdf-autotable"),
+    ]);
 
     const fn = this.xAPI?.funcion || this.rutaURL || "descripcion_api";
     const drv = (this.xAPI?.driver || this.driversAPP || "N/A").toUpperCase();

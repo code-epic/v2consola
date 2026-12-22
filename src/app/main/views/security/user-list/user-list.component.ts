@@ -7,8 +7,6 @@ import { ApiService, IAPICore } from '@services/apicore/api.service';
 import Swal from 'sweetalert2';
 import { Router } from '@angular/router';
 import { environment } from 'environments/environment';
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import { UtilService } from '@services/util/util.service';
 import { Sha256Service } from '@services/util/sha256';
 import { IPrivilegioMenu, LoginService } from '@services/seguridad/login.service';
@@ -858,7 +856,11 @@ export class UserListComponent implements OnInit, OnDestroy {
     this.countdownIntervals.clear();
   }
 
-  exportarUsuariosPDF(): void {
+  async exportarUsuariosPDF(): Promise<void> {
+    const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable'),
+    ]);
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.width;
     const pageHeight = doc.internal.pageSize.height;
@@ -1096,6 +1098,10 @@ export class UserListComponent implements OnInit, OnDestroy {
   }
 
   async GeneraCaucion(user: any) {
+    const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable'),
+    ]);
     const doc = new jsPDF();
     // Agregar Metadatos al PDF
     doc.setProperties({

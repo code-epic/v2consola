@@ -20,8 +20,6 @@ import { SandraSkeletonComponent } from "app/shared/components/sandra-skeleton/s
 import { ApiService, IAPICore } from "@services/apicore/api.service";
 import { ChartConfiguration, ChartData } from "chart.js";
 import { BaseChartDirective } from "ng2-charts";
-import * as jspdf from "jspdf";
-import autoTable from "jspdf-autotable";
 
 export interface VersionMetrica {
   version: string;
@@ -726,9 +724,14 @@ export class SensoresComponent implements OnInit {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  exportPDF() {
+  async exportPDF() {
     const app = this.activeAppSignal();
     if (!app) return;
+
+    const [jspdf, { default: autoTable }] = await Promise.all([
+      import("jspdf"),
+      import("jspdf-autotable"),
+    ]);
 
     const kpi = this.kpiMetricsSignal();
     const funcs = [...(app.estadisticas_funciones || [])].sort(

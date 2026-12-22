@@ -21,8 +21,6 @@ import { CorePipesModule } from "@core/pipes/pipes.module";
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
 import { ApiService, IAPICore } from "@services/apicore/api.service";
 import { environment } from "environments/environment";
-import * as jspdf from "jspdf";
-import autoTable from "jspdf-autotable";
 
 export type TrazaLogLevel = "INFO" | "WARNING" | "ALERT";
 
@@ -738,9 +736,14 @@ export class TrazaComponent implements OnInit, OnDestroy {
     }
   }
 
-  exportPDF() {
+  async exportPDF() {
     const targetLogs = this.getExportTargetLogs();
     if (targetLogs.length === 0) return;
+
+    const [jspdf, { default: autoTable }] = await Promise.all([
+      import("jspdf"),
+      import("jspdf-autotable"),
+    ]);
 
     const doc = new jspdf.jsPDF();
     const pageWidth = doc.internal.pageSize.width;

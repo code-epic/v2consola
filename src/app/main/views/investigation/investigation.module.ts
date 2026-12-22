@@ -1,6 +1,7 @@
 import { NgModule, NO_ERRORS_SCHEMA } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { provideCharts, withDefaultRegisterables } from 'ng2-charts';
 import { TranslateModule } from '@ngx-translate/core';
 import { AuthGuardGuard } from '@services/seguridad/auth-guard.guard';
 import { CoreCommonModule } from '@core/common.module';
@@ -65,6 +66,7 @@ const routes = [
     EventComponent,
     SensoresComponent
   ],
+  providers: [provideCharts(withDefaultRegisterables())],
   schemas: [NO_ERRORS_SCHEMA]
 })
 export class InvestigationModule { }

@@ -1,5 +1,6 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
+import { provideCharts, withDefaultRegisterables } from 'ng2-charts';
 import { AuthGuardGuard } from '@services/seguridad/auth-guard.guard';
 
 const routes: Routes = [
@@ -73,5 +74,6 @@ const routes: Routes = [
 
 @NgModule({
   imports: [RouterModule.forChild(routes)],
+  providers: [provideCharts(withDefaultRegisterables())],
 })
 export class ToolsModule {}

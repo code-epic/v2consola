@@ -75,10 +75,6 @@
               "src/assets/fonts/feather/iconfont.css",
               "src/assets/fonts/font-awesome/css/font-awesome.min.css",
               "src/assets/fonts/flag-icon-css/css/flag-icon.min.css",
-              "./node_modules/@fullcalendar/common/main.css",
-              "./node_modules/@fullcalendar/daygrid/main.css",
-              "./node_modules/@fullcalendar/timegrid/main.css",
-              "./node_modules/@fullcalendar/list/main.css",
               "./node_modules/@swimlane/ngx-datatable/themes/bootstrap.scss",
               "./node_modules/@swimlane/ngx-datatable/assets/icons.css"
             ],
@@ -92,10 +88,7 @@
                 "silenceDeprecations": ["import", "global-builtin", "color-functions", "abs-percent"]
               }
             },
-            "scripts": [
-              "./node_modules/katex/dist/katex.min.js",
-              "./node_modules/quill/dist/quill.min.js"
-            ],
+            "scripts": [],
             "allowedCommonJsDependencies": [
               "crypto-js",
               "codemirror",
@@ -146,13 +139,13 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "20mb",
-                  "maximumError": "20mb"
+                  "maximumWarning": "3.5mb",
+                  "maximumError": "4.5mb"
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "20mb",
-                  "maximumError": "20mb"
+                  "maximumWarning": "500kb",
+                  "maximumError": "1mb"
                 }
               ],
               "aot": true

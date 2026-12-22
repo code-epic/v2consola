@@ -15,14 +15,15 @@
 }
 
 .login:before {
-	background: url(/assets/circuito/bg-circuito.svg);
+	background: transparent;
 }
 
 .login__circuit-mask {
 	display: grid;
 	place-items: center;
-	-webkit-mask: url(/assets/circuito/bg-circuito.svg);
-	mask: url(/assets/circuito/bg-circuito.svg);
+	background: rgba(110, 95, 168, 0.08);
+	-webkit-mask: url(/assets/circuito/bg-circuito.svg) no-repeat center center / contain;
+	mask: url(/assets/circuito/bg-circuito.svg) no-repeat center center / contain;
 }
 
 .login__circuit-mask:before {

@@ -14,8 +14,6 @@ import { CorePipesModule } from '@core/pipes/pipes.module';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { CodemirrorModule } from '@ctrl/ngx-codemirror';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import Swal from 'sweetalert2';
 
 import * as Feather from 'feather-icons';
@@ -1079,13 +1077,18 @@ export class MenuComponent implements OnInit {
   // Exportar Documentación Técnica en PDF (jsPDF + autoTable)
   // ============================================================================
 
-  exportarPDF(esquemaParaExportar?: IAplicacionSchema): void {
+  async exportarPDF(esquemaParaExportar?: IAplicacionSchema): Promise<void> {
     const app = esquemaParaExportar || this.aplicacion;
 
     if (!app || !app.id) {
       this.utilservice.AlertMini('top-end', 'warning', 'No hay aplicación seleccionada para exportar', 3000);
       return;
     }
+
+    const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable'),
+    ]);
 
     const doc = new jsPDF({
       orientation: 'portrait',

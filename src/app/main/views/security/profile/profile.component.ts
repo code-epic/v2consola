@@ -14,8 +14,6 @@ import {
 import { environment } from "environments/environment"
 import Swal from "sweetalert2"
 import { Md5 } from "ts-md5"
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import { NgSelectModule } from "@ng-select/ng-select"
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component"
 import { CoreDirectivesModule } from "@core/directives/directives"
@@ -1783,7 +1781,11 @@ export class ProfileComponent implements OnInit {
   /**
    * Exportar Perfil A PDF (Versión Premium Final)
    */
-  exportarPDF(): void {
+  async exportarPDF(): Promise<void> {
+    const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable'),
+    ]);
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.width;
     const pageHeight = doc.internal.pageSize.height;

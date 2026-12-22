@@ -4,7 +4,40 @@ import { ResolveEnd, Router } from '@angular/router';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { filter } from 'rxjs/operators';
 
-import * as _ from 'lodash';
+function deepClone<T>(obj: T): T {
+  if (obj === null || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) return obj.map(item => deepClone(item)) as unknown as T;
+  const out: Record<string, any> = {};
+  for (const k of Object.keys(obj as Record<string, any>)) {
+    out[k] = deepClone((obj as Record<string, any>)[k]);
+  }
+  return out as T;
+}
+
+function deepMerge(target: any, ...sources: any[]): any {
+  const out = deepClone(target || {});
+  for (const src of sources) {
+    if (!src || typeof src !== 'object') continue;
+    for (const k of Object.keys(src)) {
+      const val = src[k];
+      if (val && typeof val === 'object' && !Array.isArray(val)) {
+        out[k] = deepMerge(out[k] && typeof out[k] === 'object' ? out[k] : {}, val);
+      } else {
+        out[k] = deepClone(val);
+      }
+    }
+  }
+  return out;
+}
+
+function deepEqual(a: any, b: any): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every(k => deepEqual(a[k], b[k]));
+}
 
 // Injection token for the core custom settings
 export const CORE_CUSTOM_CONFIG = new InjectionToken('coreCustomConfig');
@@ -54,7 +87,7 @@ export class CoreConfigService {
     }
 
     // Merge provided data with config, and create new merged config
-    config = _.merge({}, config, data);
+    config = deepMerge({}, config, data);
 
     // Set config to local storage if enableLocalStorage parameter is true
     if (config.layout.enableLocalStorage) {
@@ -89,7 +122,7 @@ export class CoreConfigService {
    */
   private _initConfig(): void {
     // Set the config from the default config
-    this._configSubject = new BehaviorSubject(_.cloneDeep(this._defaultConfig));
+    this._configSubject = new BehaviorSubject(deepClone(this._defaultConfig));
 
     // On every RoutesRecognized event
     // Check if localDefault (localStorage if we have else defaultConfig) is different form the default one
@@ -101,12 +134,12 @@ export class CoreConfigService {
       let localDefault = this.localConfig ? this.localConfig : this._defaultConfig;
 
       // If localDefault is different form the provided config (page config)
-      if (!_.isEqual(this._configSubject.getValue().layout, localDefault.layout)) {
+      if (!deepEqual(this._configSubject.getValue().layout, localDefault.layout)) {
         // Clone the current config
-        const config = _.cloneDeep(this._configSubject.getValue());
+        const config = deepClone(this._configSubject.getValue());
 
         // Reset the layout from the default config
-        config.layout = _.cloneDeep(localDefault.layout);
+        config.layout = deepClone(localDefault.layout);
 
         // Set the config
         this._configSubject.next(config);
@@ -135,7 +168,7 @@ export class CoreConfigService {
     }
 
     // Merge provided value with config, and create new merged config
-    config = _.merge({}, config, data);
+    config = deepMerge({}, config, data);
 
     // Set config to local storage if enableLocalStorage parameter is true
     if (config.layout.enableLocalStorage) {
@@ -162,6 +195,6 @@ export class CoreConfigService {
    * Reset to the default config
    */
   resetConfig(): void {
-    this._configSubject.next(_.cloneDeep(this._defaultConfig));
+    this._configSubject.next(deepClone(this._defaultConfig));
   }
 }

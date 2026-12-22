@@ -1,6 +1,4 @@
 import { Injectable } from '@angular/core';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable'
 import { UtilService } from '../util/util.service';
 
 @Injectable({
@@ -9,7 +7,11 @@ import { UtilService } from '../util/util.service';
 
 export class PdfService {
 
-  ListadoDeApis(data: any) {
+  async ListadoDeApis(data: any) {
+    const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable')
+    ]);
     const tableData = data.map(item => [item.funcion, item.estatus ? 'ACTIVO' : 'INACTIVO', item.version, item.distribucion ? 'COMPARTIDA' : 'PRIVADA', item.metodo]);
 
     const doc = new jsPDF();
@@ -46,7 +48,11 @@ export class PdfService {
     doc.save("Lista-de-Apis.pdf");
   }
 
-  ListadoDeUsers(data: any) {
+  async ListadoDeUsers(data: any) {
+    const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable')
+    ]);
     const tableData = data.map(item => [item.nombre, item.login, item.cargo , item.correo, item.sistema]);
 
     const doc = new jsPDF();
@@ -83,7 +89,8 @@ export class PdfService {
     doc.save("Lista-de-Usuarios.pdf");
   }
 
-  generarPDF(data: any) {
+  async generarPDF(data: any) {
+    const { default: jsPDF } = await import('jspdf');
     console.log(data)
     const pdf = new jsPDF({
       orientation: 'landscape',

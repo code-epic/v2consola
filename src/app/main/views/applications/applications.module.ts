@@ -1,5 +1,6 @@
 import { NgModule } from '@angular/core';
 import { RouterModule } from '@angular/router';
+import { provideCharts, withDefaultRegisterables } from 'ng2-charts';
 
 import { AuthGuardGuard } from '@services/seguridad/auth-guard.guard';
 
@@ -56,5 +57,6 @@ const routes = [
     TerminalComponent,
     TextMessagingComponent
   ],
+  providers: [provideCharts(withDefaultRegisterables())],
 })
 export class ApplicationsModule { }

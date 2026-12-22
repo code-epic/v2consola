@@ -17,7 +17,6 @@ import { RouterModule, Router } from "@angular/router";
 import { NgbModule, NgbModal, NgbModalRef } from "@ng-bootstrap/ng-bootstrap";
 import { CoreDirectivesModule } from "@core/directives/directives";
 import { BreakpointObserver } from "@angular/cdk/layout";
-import * as _ from "lodash";
 import { Subject, timer } from "rxjs";
 import { takeUntil } from "rxjs/operators";
 import { TranslateService } from "@ngx-translate/core";
@@ -325,9 +324,12 @@ export class NavbarComponent implements OnInit, OnDestroy {
     }
 
     // Set the selected language from default languageOptions
-    this.selectedLanguage = _.find(this.languageOptions, {
-      id: this._translateService.currentLang,
-    });
+    const langList = Array.isArray(this.languageOptions)
+      ? this.languageOptions
+      : Object.values(this.languageOptions || {});
+    this.selectedLanguage = langList.find(
+      (item: any) => item?.id === this._translateService.currentLang
+    );
 
 
     this.changeNuevaCtrl.valueChanges.subscribe(val =>

@@ -23,8 +23,6 @@ import { ApiService, IAPICore } from "@services/apicore/api.service";
 import { environment } from "environments/environment";
 import { CompresionService } from "@services/util/compresion.service";
 import { UtilService } from "@services/util/util.service";
-import * as jspdf from "jspdf";
-import autoTable from "jspdf-autotable";
 
 export type EventLogLevel = "INFO" | "WARNING" | "ALERT";
 
@@ -1026,12 +1024,17 @@ export class EventComponent implements OnInit, OnDestroy {
     }
   }
 
-  exportPDF() {
+  async exportPDF() {
     const blocks =
       this.filteredBitacoraSignal().length > 0
         ? this.filteredBitacoraSignal()
         : this.ListarBitacora;
     if (blocks.length === 0) return;
+
+    const [jspdf, { default: autoTable }] = await Promise.all([
+      import("jspdf"),
+      import("jspdf-autotable"),
+    ]);
 
     const doc = new jspdf.jsPDF();
     const pageWidth = doc.internal.pageSize.width;
