@@ -1,57 +1,45 @@
 import { NgModule } from '@angular/core';
-import { RouterModule } from '@angular/router';
+import { RouterModule, Routes } from '@angular/router';
 import { AuthGuardGuard } from '@services/seguridad/auth-guard.guard';
+import type { UserComponent } from './user/user.component';
 
-import { RoleComponent } from './role/role.component';
-import { ProfileComponent } from './profile/profile.component';
-import { UserComponent } from './user/user.component';
-import { UserListComponent } from './user-list/user-list.component';
-import { RuleComponent } from './rule/rule.component';
-
-const routes = [
+const routes: Routes = [
   {
     path: 'security/rules',
-    component: RuleComponent,
+    loadComponent: () => import('./rule/rule.component').then(m => m.RuleComponent),
     canActivate: [AuthGuardGuard],
   },
   {
     path: 'security/role',
-    component: RoleComponent,
+    loadComponent: () => import('./role/role.component').then(m => m.RoleComponent),
     canActivate: [AuthGuardGuard],
   },
   {
     path: 'security/profile',
-    component: ProfileComponent,
+    loadComponent: () => import('./profile/profile.component').then(m => m.ProfileComponent),
     canActivate: [AuthGuardGuard],
   },
   {
     path: 'security/user',
-    component: UserComponent,
+    loadComponent: () => import('./user/user.component').then(m => m.UserComponent),
     canActivate: [AuthGuardGuard],
     canDeactivate: [(component: UserComponent) => component.canDeactivate()],
   },
   {
     path: 'security/user/:id',
-    component: UserComponent,
+    loadComponent: () => import('./user/user.component').then(m => m.UserComponent),
     canActivate: [AuthGuardGuard],
     canDeactivate: [(component: UserComponent) => component.canDeactivate()],
   },
   {
     path: 'security/user-list',
-    component: UserListComponent,
+    loadComponent: () => import('./user-list/user-list.component').then(m => m.UserListComponent),
     canActivate: [AuthGuardGuard],
   }
 ];
 
 
 @NgModule({
-  imports: [
-    RouterModule.forChild(routes),
-    RoleComponent,
-    ProfileComponent,
-    UserComponent,
-    UserListComponent,
-    RuleComponent,
-  ],
+  imports: [RouterModule.forChild(routes)],
 })
 export class SecurityModule { }

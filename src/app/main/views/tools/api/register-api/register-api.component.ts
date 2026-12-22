@@ -20,6 +20,7 @@ import { enc } from "crypto-js";
 
 import { CoreDirectivesModule } from "@core/directives/directives";
 import { CodemirrorModule, CodemirrorComponent } from "@ctrl/ngx-codemirror";
+import 'app/shared/codemirror-setup';
 import { NgSelectModule } from "@ng-select/ng-select";
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
 import { SandraHelpDotComponent } from "app/layout/components/sandra-help-dot/sandra-help-dot.component";

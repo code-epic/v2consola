@@ -12,6 +12,7 @@ import { Router, RouterModule } from "@angular/router";
 import { NgbModal, NgbModalConfig, NgbModule } from "@ng-bootstrap/ng-bootstrap";
 import { NgSelectModule } from "@ng-select/ng-select";
 import { CodemirrorModule } from "@ctrl/ngx-codemirror";
+import 'app/shared/codemirror-setup';
 import { SandraHelpDotComponent } from "app/layout/components/sandra-help-dot/sandra-help-dot.component";
 import { SandraSkeletonComponent } from "app/shared/components/sandra-skeleton/sandra-skeleton.component";
 import Swal from "sweetalert2";

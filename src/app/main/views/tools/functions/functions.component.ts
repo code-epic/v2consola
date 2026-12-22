@@ -48,6 +48,7 @@ import { NgbModule } from "@ng-bootstrap/ng-bootstrap"
 import { NgxDatatableModule } from "@swimlane/ngx-datatable"
 import { NgSelectModule } from "@ng-select/ng-select"
 import { CodemirrorModule } from "@ctrl/ngx-codemirror"
+import 'app/shared/codemirror-setup';
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component"
 
 @Component({

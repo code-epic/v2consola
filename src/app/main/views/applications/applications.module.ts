@@ -1,46 +1,37 @@
 import { NgModule } from '@angular/core';
-import { RouterModule } from '@angular/router';
+import { RouterModule, Routes } from '@angular/router';
 import { provideCharts, withDefaultRegisterables } from 'ng2-charts';
 
 import { AuthGuardGuard } from '@services/seguridad/auth-guard.guard';
 
-import { InstallComponent } from './install/install.component';
-import { MenuComponent } from './menu/menu.component';
-import { ListComponent } from './list/list.component';
-import { TerminalComponent } from './terminal/terminal.component';
-import { ConciliationComponent } from './conciliation/conciliation.component';
-import { TextMessagingComponent } from './text-messaging/text-messaging.component';
-
-
-const routes = [
+const routes: Routes = [
   {
     path: 'applications/list',
-    component: ListComponent,
+    loadComponent: () => import('./list/list.component').then(m => m.ListComponent),
     canActivate: [AuthGuardGuard],
   },
   {
     path: 'applications/install',
-    component: InstallComponent,
+    loadComponent: () => import('./install/install.component').then(m => m.InstallComponent),
     canActivate: [AuthGuardGuard],
   },
   {
     path: 'applications/menu',
-    component: MenuComponent,
+    loadComponent: () => import('./menu/menu.component').then(m => m.MenuComponent),
     canActivate: [AuthGuardGuard],
   },
   {
     path: 'applications/terminal',
-    component: TerminalComponent,
-    // canActivate: [AuthGuardGuard],
+    loadComponent: () => import('./terminal/terminal.component').then(m => m.TerminalComponent),
   },
   {
     path: 'applications/conciliation',
-    component: ConciliationComponent,
+    loadComponent: () => import('./conciliation/conciliation.component').then(m => m.ConciliationComponent),
     canActivate: [AuthGuardGuard],
   },
   {
     path: 'applications/sms',
-    component: TextMessagingComponent,
+    loadComponent: () => import('./text-messaging/text-messaging.component').then(m => m.TextMessagingComponent),
     canActivate: [AuthGuardGuard],
   }
 ];
@@ -48,15 +39,7 @@ const routes = [
 
 @NgModule({
   declarations: [],
-  imports: [
-    RouterModule.forChild(routes),
-    ListComponent,
-    InstallComponent,
-    MenuComponent,
-    ConciliationComponent,
-    TerminalComponent,
-    TextMessagingComponent
-  ],
+  imports: [RouterModule.forChild(routes)],
   providers: [provideCharts(withDefaultRegisterables())],
 })
 export class ApplicationsModule { }

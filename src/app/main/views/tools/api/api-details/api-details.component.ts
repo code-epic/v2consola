@@ -20,6 +20,7 @@ import { CoreDirectivesModule } from "@core/directives/directives";
 import { CorePipesModule } from "@core/pipes/pipes.module";
 import { NgSelectModule } from "@ng-select/ng-select";
 import { CodemirrorModule } from "@ctrl/ngx-codemirror";
+import 'app/shared/codemirror-setup';
 import { ContentHeaderComponent } from "app/layout/components/content-header/content-header.component";
 import { environment } from "environments/environment";
 import { DominioService } from "@services/seguridad/dominio.service";

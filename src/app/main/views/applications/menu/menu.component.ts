@@ -14,6 +14,7 @@ import { CorePipesModule } from '@core/pipes/pipes.module';
 import { ContentHeaderComponent } from 'app/layout/components/content-header/content-header.component';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { CodemirrorModule } from '@ctrl/ngx-codemirror';
+import 'app/shared/codemirror-setup';
 import Swal from 'sweetalert2';
 
 import * as Feather from 'feather-icons';
