@@ -164,23 +164,28 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
         this.wsSandraService.chatroomMessages$
             .pipe(takeUntil(this.destroy$))
             .subscribe((data: any) => {
-                const sender = this.users.find(u => u.id === data.from);
+                const sender = this.resolveOrRegisterUser(data?.from);
                 const incomingMsg: Message = {
-                    id: data.id || Date.now().toString(),
-                    sender: sender ? sender.name : (data.from || 'Sistema'),
-                    text: typeof data.message === 'object' ? JSON.stringify(data.message) : (data.message || ''),
+                    id: data?.id || Date.now().toString(),
+                    sender: sender ? sender.name : (data?.from || 'Sistema'),
+                    text: typeof data?.message === 'object' ? JSON.stringify(data.message) : (data?.message || ''),
                     displayedText: '',
-                    timestamp: data.time ? new Date(data.time) : new Date(),
+                    timestamp: data?.time ? new Date(data.time) : new Date(),
                     type: 'received',
-                    status: data.status || 'Cifrado'
+                    status: data?.status || 'Cifrado'
                 };
 
                 if (sender) {
                     sender.history.push(incomingMsg);
-                    if (this.activeUser && this.activeUser.id === sender.id) {
+                    if (
+                        this.activeUser &&
+                        (this.activeUser.id === sender.id ||
+                            (this.activeUser.name || '').trim().toLowerCase() === (sender.name || '').trim().toLowerCase())
+                    ) {
                         this.messages = [...this.activeUser.history];
                         this.typeMessage(incomingMsg);
                     }
+                    this.cdr.detectChanges();
                 }
             });
     }
@@ -342,6 +347,27 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
         });
     }
 
+    private resolveOrRegisterUser(identifier?: string): User | undefined {
+        const raw = String(identifier || '').trim();
+        if (!raw) return undefined;
+        const key = raw.toLowerCase();
+        let user = this.users.find(
+            u => u.id === raw || (u.name || '').trim().toLowerCase() === key
+        );
+        if (!user) {
+            user = {
+                id: raw,
+                name: raw,
+                mac_address: 'API',
+                remote_addr: '',
+                status: 'online',
+                history: [],
+            };
+            this.users = [user, ...this.users];
+        }
+        return user;
+    }
+
     loadStoredHistory() {
         const storedHistory = this.wsSandraService.messages;
         if (!storedHistory || storedHistory.length === 0) return;
@@ -353,7 +379,7 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
 
             if (msg.from === 'user' || msg.from === 'Admin') {
                 if (msg.to) {
-                    const targetUser = this.users.find(u => u.id === msg.to);
+                    const targetUser = this.resolveOrRegisterUser(msg.to);
                     if (targetUser) {
                         targetUser.history.push({
                             id: msg.id || Date.now().toString(),
@@ -368,7 +394,7 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
                     }
                 }
             } else {
-                const sender = this.users.find(u => u.id === msg.from);
+                const sender = this.resolveOrRegisterUser(msg.from);
                 if (sender) {
                     sender.history.push({
                         id: msg.id || Date.now().toString(),
@@ -382,6 +408,7 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
                 }
             }
         });
+        this.cdr.detectChanges();
     }
 
     ngAfterViewChecked() {

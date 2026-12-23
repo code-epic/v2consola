@@ -53,7 +53,7 @@
 
         <input type="text" class="form-control form-control-sm" style="width: 155px;" [formControl]="searchClientCtrl" placeholder="Buscar IP / cliente..." />
 
-        <button type="button" class="refresh-btn" (click)="viewMode = viewMode === 'graph' ? 'table' : 'graph'" title="Alternar Grafo / Tabla">
+        <button type="button" class="refresh-btn" (click)="toggleViewMode()" [title]="viewMode === 'graph' ? 'Cambiar a Vista Tabla' : 'Cambiar a Vista Grafo'">
           <i class="fa" [ngClass]="viewMode === 'graph' ? 'fa-list' : 'fa-share-alt'"></i>
         </button>
 
@@ -62,45 +62,68 @@
         </button>
 
         <!-- REFRESH BUTTON -->
-        <button class="refresh-btn" (click)="loadMockData()">
-          <i data-feather="refresh-cw"></i>
+        <button type="button" class="refresh-btn" (click)="loadMockData()" title="Actualizar conexiones">
+          <i class="fa fa-refresh"></i>
         </button>
       </div>
 
-      <!-- OBSIDIAN-STYLE GRAPH CONTAINER -->
-      @if (viewMode === 'graph') {
-        <div class="graph-container sandra-tab-crossfade">
+      <div class="monitor-stage">
+      <!-- OBSIDIAN-STYLE GRAPH CONTAINER (kept mounted with [hidden] for instant view switching) -->
+      <div class="graph-container" [hidden]="viewMode !== 'graph'">
+        <!-- Cabeceras de Arquitectura de Red -->
+        <div class="zone-arch-badge left">
+          <i class="fa fa-globe"></i>
+          <span>ZONA WEB &bull; HTTPS / WSS ({{ stats.web }})</span>
+        </div>
+        <div class="zone-arch-badge right">
+          <i class="fa fa-server"></i>
+          <span>ZONA FÍSICA &bull; LAN / CORE ({{ stats.physical }})</span>
+        </div>
 
-        <!-- SVG Layer for Connections -->
-        <svg class="graph-connections">
-          <!-- Lines from Center to Nodes -->
-          <!-- Lines Group (Base + Flow) -->
-          @for (link of graphLinks; track link; let i = $index) {
+        <!-- SVG Layer for Curved Arcs & Adhesive Arrows -->
+        <svg class="graph-connections" viewBox="0 0 1000 600" preserveAspectRatio="none">
+          <defs>
+            <marker id="monArrowOnline" markerWidth="5.5" markerHeight="5.5" refX="4.5" refY="2.75" orient="auto" markerUnits="strokeWidth">
+              <path d="M 0 0.75 L 5 2.75 L 0 4.75 z" fill="#4d7a64" fill-opacity="0.82" />
+            </marker>
+            <marker id="monArrowWeb" markerWidth="5.5" markerHeight="5.5" refX="4.5" refY="2.75" orient="auto" markerUnits="strokeWidth">
+              <path d="M 0 0.75 L 5 2.75 L 0 4.75 z" fill="#58728c" fill-opacity="0.82" />
+            </marker>
+            <marker id="monArrowOffline" markerWidth="5.5" markerHeight="5.5" refX="4.5" refY="2.75" orient="auto" markerUnits="strokeWidth">
+              <path d="M 0 0.75 L 5 2.75 L 0 4.75 z" fill="#8c4f58" fill-opacity="0.82" />
+            </marker>
+          </defs>
+          @for (link of graphLinks; track link.id; let i = $index) {
             <g>
-              <line x1="50%" y1="50%"
-                [attr.x2]="link.x2 + '%'" [attr.y2]="link.y2 + '%'"
+              <path [attr.d]="link.pathD"
+                fill="none"
                 class="connection-line-base"
+                [class.is-web]="link.type === 'web'"
+                [class.is-online]="link.status === 'online'"
+                [class.is-offline]="link.status === 'offline'"
+                [attr.marker-end]="link.status === 'offline' ? 'url(#monArrowOffline)' : (link.type === 'web' ? 'url(#monArrowWeb)' : 'url(#monArrowOnline)')"
                 [style.animation-delay]="i * 0.05 + 's'">
-              </line>
-              <line x1="50%" y1="50%"
-                [attr.x2]="link.x2 + '%'" [attr.y2]="link.y2 + '%'"
+              </path>
+              <path [attr.d]="link.pathD"
+                fill="none"
                 class="connection-line-flow"
                 [class.active]="link.status === 'online'"
-                [style.animation-delay]="(i * 0.05 + 1) + 's'">
-              </line>
+                [class.is-web]="link.type === 'web'"
+                [style.animation-delay]="(i * 0.05 + 0.5) + 's'">
+              </path>
             </g>
           }
         </svg>
 
-        <!-- Central Hub Node -->
+        <!-- Central Hub Node (Sandra Core) -->
         <div class="central-node">
           <div class="core-pulse"></div>
-          <i data-feather="grid"></i>
-          <span class="hub-label">Core</span>
+          <img src="assets/images/logo/sandra.webp" alt="Sandra Core" class="core-sandra-logo" />
+          <span class="hub-label sandra-display">Sandra Core</span>
         </div>
 
         <!-- Distributed Nodes -->
-        @for (client of filteredClients; track client; let i = $index) {
+        @for (client of filteredClients; track client.id; let i = $index) {
           <div
             class="graph-node"
             [style.left.%]="client.x"
@@ -109,7 +132,7 @@
             [style.animation-delay]="i * 0.1 + 's'"
             (click)="selectClient(client); $event.stopPropagation()">
             <div class="node-shape">
-              <i [attr.data-feather]="client.type === 'web' ? 'globe' : 'monitor'" class="node-icon"></i>
+              <i class="fa node-icon" [ngClass]="client.type === 'web' ? 'fa-globe' : 'fa-desktop'"></i>
             </div>
             <div class="node-glow"></div>
             <!-- Tooltip / Label -->
@@ -121,16 +144,29 @@
         }
 
         </div>
-      } @else {
-        <div class="mon-table-wrap p-2 sandra-tab-crossfade">
+      @if (viewMode === 'table') {
+        <div class="mon-table-wrap">
+          <div class="mon-table-toolbar">
+            <div class="toolbar-title">
+              <span class="toolbar-icon"><i class="fa fa-sitemap"></i></span>
+              <div>
+                <h5 class="mb-0 sandra-display">Directorio de Enlaces y Nodos</h5>
+                <small class="text-muted">Haz clic en una fila o en <strong>Puertos</strong> para inspeccionar y escanear el enlace</small>
+              </div>
+            </div>
+            <div class="toolbar-badges">
+              <span class="count-pill">{{ filteredClients.length }} nodos</span>
+            </div>
+          </div>
+
           <div class="table-responsive">
-            <table class="table table-sm table-hover mb-0">
+            <table class="table mon-modern-table mb-0">
               <thead>
                 <tr>
-                  <th>Cliente</th>
-                  <th>Área</th>
+                  <th>Nodo / Cliente</th>
+                  <th>Zona de Red</th>
                   <th>Dirección IP</th>
-                  <th>MAC / ID</th>
+                  <th>MAC / Sesión</th>
                   <th>Latencia</th>
                   <th>Estado</th>
                   <th class="text-right">Acciones</th>
@@ -138,30 +174,60 @@
               </thead>
               <tbody>
                 @for (c of filteredClients; track c.id) {
-                  <tr>
-                    <td><strong>{{ c.name }}</strong></td>
+                  <tr class="mon-row" [class.is-selected]="selectedClient?.id === c.id" (click)="selectClient(c)">
                     <td>
-                      <span class="badge" [ngClass]="c.type === 'web' ? 'badge-light-info' : 'badge-light-primary'">
-                        {{ c.type === 'web' ? 'Zona Web' : 'Zona Física' }}
+                      <div class="node-cell">
+                        <span class="node-avatar" [ngClass]="c.type === 'web' ? 'web' : 'physical'">
+                          <i class="fa" [ngClass]="c.type === 'web' ? 'fa-globe' : 'fa-desktop'"></i>
+                        </span>
+                        <div class="node-meta">
+                          <span class="node-name">{{ c.name }}</span>
+                          <span class="node-sub">{{ c.id }}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <span class="zone-pill" [ngClass]="c.type === 'web' ? 'web' : 'physical'">
+                        <i class="fa mr-25" [ngClass]="c.type === 'web' ? 'fa-cloud' : 'fa-server'"></i>
+                        {{ c.type === 'web' ? 'Zona Web · WSS' : 'Zona Física · LAN' }}
                       </span>
                     </td>
-                    <td><code>{{ c.remote_addr || '—' }}</code></td>
-                    <td><small class="text-muted">{{ c.mac_address || c.id }}</small></td>
-                    <td>{{ c.delay ? (c.delay + ' ms') : '—' }}</td>
                     <td>
-                      <span class="badge" [ngClass]="c.status === 'online' ? 'badge-light-success' : 'badge-light-danger'">
-                        {{ c.status }}
+                      <code class="ip-chip">{{ c.remote_addr || '—' }}</code>
+                    </td>
+                    <td>
+                      <span class="mac-text">{{ c.mac_address || c.id }}</span>
+                    </td>
+                    <td>
+                      @if (c.delay) {
+                        <span class="latency-pill" [ngClass]="c.delay < 60 ? 'fast' : (c.delay < 150 ? 'warn' : 'slow')">
+                          {{ c.delay }} ms
+                        </span>
+                      } @else {
+                        <span class="text-muted">—</span>
+                      }
+                    </td>
+                    <td>
+                      <span class="status-pill" [ngClass]="c.status === 'online' ? 'online' : 'offline'">
+                        <span class="dot"></span>
+                        {{ c.status === 'online' ? 'Online' : 'Offline' }}
                       </span>
                     </td>
-                    <td class="text-right">
-                      <button type="button" class="btn btn-xs btn-outline-primary" (click)="openMessageModal(c)">
+                    <td class="text-right mon-table-actions" (click)="$event.stopPropagation()">
+                      <button type="button" class="tbl-btn tbl-btn-scan mr-50" (click)="openPortInspector(c)" title="Inspeccionar y escanear puertos TCP">
+                        <i class="fa fa-crosshairs mr-25"></i> Puertos
+                      </button>
+                      <button type="button" class="tbl-btn tbl-btn-msg" (click)="openMessageModal(c)" title="Enviar mensaje al nodo">
                         <i class="fa fa-commenting-o mr-25"></i> Mensaje
                       </button>
                     </td>
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="7" class="text-center text-muted py-2">Sin conexiones para el filtro seleccionado.</td>
+                    <td colspan="7" class="text-center text-muted py-3">
+                      <i class="fa fa-inbox fa-lg d-block mb-50 opacity-50"></i>
+                      Sin conexiones para el filtro seleccionado.
+                    </td>
                   </tr>
                 }
               </tbody>
@@ -169,49 +235,109 @@
           </div>
         </div>
       }
+      </div>
 
-      <!-- FLOATING DETAIL CARD (Elegant Cloud) -->
+      <!-- MODAL EMERGENTE REDISEÑADO: INSPECTOR DE ENLACE Y ESCANEO DE PUERTOS -->
       @if (selectedClient) {
-        <div class="floating-detail-card" (click)="$event.stopPropagation()">
-          <div class="card-header" [ngClass]="selectedClient.type">
-            <div class="icon-bubble">
-              <i [data-feather]="selectedClient.type === 'web' ? 'globe' : 'monitor'"></i>
+        <div class="link-inspector-overlay" (click)="clearSelection()">
+          <div class="link-inspector-modal sandra-tab-crossfade" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+            <div class="inspector-header" [ngClass]="selectedClient.type">
+              <div class="inspector-identity">
+                <div class="icon-bubble" [ngClass]="selectedClient.type">
+                  <i class="fa" [ngClass]="selectedClient.type === 'web' ? 'fa-globe' : 'fa-desktop'"></i>
+                </div>
+                <div>
+                  <div class="d-flex align-items-center flex-wrap" style="gap: 0.45rem;">
+                    <h4 class="mb-0 sandra-display">{{ selectedClient.name }}</h4>
+                    <span class="status-badge" [ngClass]="selectedClient.status">
+                      <span class="dot"></span>
+                      {{ selectedClient.status | titlecase }}
+                    </span>
+                  </div>
+                  <small class="text-muted">
+                    {{ selectedClient.type === 'web' ? 'Zona Web · HTTPS / WSS' : 'Zona Física · LAN / Core' }}
+                  </small>
+                </div>
+              </div>
+              <button type="button" class="close-card" (click)="clearSelection()" aria-label="Cerrar">&times;</button>
             </div>
-            <div class="header-text">
-              <h3>{{ selectedClient.name }}</h3>
-              <span class="status-badge" [ngClass]="selectedClient.status">
-                {{ selectedClient.status | titlecase }}
-              </span>
+
+            <div class="inspector-body">
+              <div class="inspector-meta-grid">
+                <div class="meta-tile">
+                  <span class="meta-lbl">Dirección IP</span>
+                  <code class="meta-val">{{ selectedClient.remote_addr || '—' }}</code>
+                </div>
+                <div class="meta-tile">
+                  <span class="meta-lbl">MAC / Identificador</span>
+                  <code class="meta-val">{{ selectedClient.mac_address || selectedClient.id }}</code>
+                </div>
+                <div class="meta-tile">
+                  <span class="meta-lbl">Latencia Estimada</span>
+                  <strong class="meta-val sandra-tabular">{{ selectedClient.delay ? (selectedClient.delay + ' ms') : '—' }}</strong>
+                </div>
+                <div class="meta-tile">
+                  <span class="meta-lbl">Segmento de Red</span>
+                  <strong class="meta-val">{{ selectedClient.type === 'web' ? 'Externa (Web)' : 'Interna (Física)' }}</strong>
+                </div>
+              </div>
+
+              <!-- Sección de Escaneo de Puertos TCP -->
+              <div class="port-scan-panel">
+                <div class="d-flex align-items-center justify-content-between flex-wrap mb-75" style="gap: 0.5rem;">
+                  <span class="font-small-2 font-weight-bold text-primary">
+                    <i class="fa fa-crosshairs mr-25"></i> Escaneo de Puertos TCP al Enlace
+                  </span>
+                  <div class="d-flex align-items-center" style="gap: 0.35rem;">
+                    <button type="button" class="btn btn-xs btn-outline-secondary" (click)="portScanCustomPorts = '80, 443, 8080, 8443'">Web</button>
+                    <button type="button" class="btn btn-xs btn-outline-secondary" (click)="portScanCustomPorts = '3306, 5432, 1433, 1521, 27017'">BD</button>
+                    <button type="button" class="btn btn-xs btn-outline-secondary" (click)="portScanCustomPorts = '21, 22, 23, 80, 443, 3306, 5432, 8443, 27017'">Full</button>
+                  </div>
+                </div>
+
+                <div class="d-flex align-items-center mb-75" style="gap: 0.5rem;">
+                  <input type="text" class="form-control form-control-sm font-monospace" [(ngModel)]="portScanCustomPorts" placeholder="21, 22, 80, 443, 5432..." />
+                  <button type="button" class="btn btn-sm btn-primary text-nowrap" [disabled]="portScanLoading" (click)="escanearPuertosEnlace(selectedClient)">
+                    <i class="fa mr-25" [ngClass]="portScanLoading ? 'fa-spinner fa-spin' : 'fa-play'"></i>
+                    {{ portScanLoading ? 'Escaneando...' : 'Escanear' }}
+                  </button>
+                </div>
+
+                @if (portScanError) {
+                  <small class="text-danger d-block">{{ portScanError }}</small>
+                } @else if (portScanTargetIp && !portScanLoading) {
+                  <div class="port-chips-wrap">
+                    @for (p of portScanOpenPorts; track p.puerto) {
+                      <span class="port-chip-open">
+                        :{{ p.puerto }}@if (p.servicio) { ({{ p.servicio }}) }
+                        @if (p.latencia_ms) { · {{ p.latencia_ms }}ms }
+                      </span>
+                    } @empty {
+                      <small class="text-muted">Sin puertos TCP abiertos detectados en {{ portScanTargetIp }}.</small>
+                    }
+                  </div>
+                }
+              </div>
             </div>
-            <button class="close-card" (click)="clearSelection()"><i data-feather="x"></i></button>
-          </div>
-          <div class="card-body">
-            <div class="info-row">
-              <span class="label">IP Address</span>
-              <span class="val">{{ selectedClient.remote_addr }}</span>
+
+            <div class="inspector-actions">
+              <button type="button" class="action-btn" (click)="sendMessage()">
+                <i class="fa fa-commenting-o"></i>
+                <span>Mensaje</span>
+              </button>
+              <button *sandraPriv="'AuditarUsuario'; route: 'soporte/monitoreo'" type="button" class="action-btn" (click)="viewDetails()">
+                <i class="fa fa-line-chart"></i>
+                <span>Detalles</span>
+              </button>
+              <button *sandraPriv="'VerLogs'; route: 'soporte/monitoreo'" type="button" class="action-btn" (click)="sendInstruction()">
+                <i class="fa fa-terminal"></i>
+                <span>Terminal</span>
+              </button>
+              <button *sandraPriv="'DesconectarAsistente'; route: 'soporte/monitoreo'" type="button" class="action-btn text-danger">
+                <i class="fa fa-power-off"></i>
+                <span>Apagar</span>
+              </button>
             </div>
-            <div class="info-row">
-              <span class="label">MAC / ID</span>
-              <span class="val">{{ selectedClient.mac_address }}</span>
-            </div>
-          </div>
-          <div class="card-actions">
-            <button class="action-btn" (click)="sendMessage()">
-              <i data-feather="message-square"></i>
-              <span>Mensaje</span>
-            </button>
-            <button *sandraPriv="'AuditarUsuario'; route: 'soporte/monitoreo'" class="action-btn" (click)="viewDetails()">
-              <i data-feather="activity"></i>
-              <span>Detalles</span>
-            </button>
-            <button *sandraPriv="'VerLogs'; route: 'soporte/monitoreo'" class="action-btn" (click)="sendInstruction()">
-              <i data-feather="terminal"></i>
-              <span>Terminal</span>
-            </button>
-            <button *sandraPriv="'DesconectarAsistente'; route: 'soporte/monitoreo'" class="action-btn text-danger">
-              <i data-feather="power"></i>
-              <span>Apagar</span>
-            </button>
           </div>
         </div>
       }
@@ -247,23 +373,41 @@
 </div>
 
 @if (broadcastModalVisible) {
-  <div class="glass-modal" (click)="closeBroadcastModal()">
-    <div class="modal-card p-2" (click)="$event.stopPropagation()" style="max-width: 440px; width: 100%; background: #fff; border-radius: 8px;">
-      <div class="d-flex justify-content-between align-items-center mb-1">
-        <h6 class="mb-0 font-weight-bold"><i class="fa fa-bullhorn mr-50 text-primary"></i> Difusión Masiva ({{ areaFilterCtrl.value | uppercase }})</h6>
-        <button type="button" class="close" (click)="closeBroadcastModal()">&times;</button>
+  <div class="link-inspector-overlay" (click)="closeBroadcastModal()">
+    <div class="link-inspector-modal" (click)="$event.stopPropagation()">
+      <div class="inspector-header">
+        <div class="inspector-identity">
+          <span class="icon-bubble">
+            <i class="fa fa-bullhorn"></i>
+          </span>
+          <div>
+            <h4 class="mb-0">Difusión Masiva</h4>
+            <span class="status-badge online">
+              <span class="dot"></span>
+              {{ areaFilterCtrl.value === 'all' ? 'Toda la Red' : (areaFilterCtrl.value === 'web' ? 'Zona Web' : 'Zona Física') }} · {{ filteredClients.length }} destinos
+            </span>
+          </div>
+        </div>
+        <button type="button" class="close-card" (click)="closeBroadcastModal()" aria-label="Cerrar">&times;</button>
       </div>
-      <div class="form-group mb-1">
-        <label class="font-small-2">Título</label>
-        <input type="text" class="form-control form-control-sm" [formControl]="broadcastTitleCtrl" placeholder="Aviso de red" />
+
+      <div class="inspector-body">
+        <div class="form-group mb-0">
+          <label class="meta-lbl d-block mb-25">Título del Aviso</label>
+          <input type="text" class="form-control form-control-sm" [formControl]="broadcastTitleCtrl" placeholder="Ej. Aviso de mantenimiento o notificación de red" />
+        </div>
+        <div class="form-group mb-0">
+          <label class="meta-lbl d-block mb-25">Mensaje <span class="text-danger">*</span></label>
+          <textarea rows="4" class="form-control form-control-sm" [formControl]="broadcastMsgCtrl" placeholder="Escriba el mensaje masivo que recibirán los nodos seleccionados..."></textarea>
+        </div>
       </div>
-      <div class="form-group mb-1">
-        <label class="font-small-2">Mensaje *</label>
-        <textarea rows="3" class="form-control form-control-sm" [formControl]="broadcastMsgCtrl" placeholder="Escribe el mensaje masivo..."></textarea>
-      </div>
-      <div class="d-flex justify-content-end" style="gap: 0.5rem;">
-        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="closeBroadcastModal()">Cancelar</button>
-        <button type="button" class="btn btn-primary btn-sm" [disabled]="isSendingBroadcast" (click)="sendAreaBroadcast()">Enviar</button>
+
+      <div class="inspector-footer">
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="closeBroadcastModal()">Cancelar</button>
+        <button type="button" class="btn btn-sm btn-primary" [disabled]="isSendingBroadcast" (click)="sendAreaBroadcast()">
+          <i class="fa mr-25" [ngClass]="isSendingBroadcast ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i>
+          {{ isSendingBroadcast ? 'Enviando...' : 'Enviar Difusión' }}
+        </button>
       </div>
     </div>
   </div>
