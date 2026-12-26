@@ -922,3 +922,193 @@ $bubble-them-border: rgba(0, 0, 0, 0.1);
   background: #161d31;
   border-color: #3b4253;
 }
+
+// Segmentación de Canales (Canal Real Activo vs Canal Privado Seguro)
+.channel-segment-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 1.25rem;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.segment-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #4b4566;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+
+  &:hover {
+    border-color: rgba(110, 95, 168, 0.35);
+  }
+
+  &.active {
+    background: #6e5fa8;
+    border-color: #6e5fa8;
+    color: #ffffff;
+    box-shadow: 0 6px 14px -6px rgba(110, 95, 168, 0.45);
+
+    .seg-proto {
+      background: rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+      border-color: transparent;
+    }
+  }
+
+  &.segment-private.active {
+    background: #4b4566;
+    border-color: #4b4566;
+  }
+
+  .seg-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #94a3b8;
+    &.online { background: #28c76f; }
+  }
+
+  .seg-proto {
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #64748b;
+    border: 1px solid #e2e8f0;
+
+    &.is-e2ee { background: rgba(40, 199, 111, 0.16); color: #1f8f5f; border-color: rgba(40, 199, 111, 0.3); }
+    &.is-wait { background: rgba(255, 159, 67, 0.18); color: #b45309; border-color: rgba(255, 159, 67, 0.35); }
+  }
+}
+
+.channel-segment-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+
+  &[hidden] {
+    display: none !important;
+  }
+
+  app-miap-private-channel {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+}
+
+// MIAP 1.0 UI
+.encryption-status.miap-active {
+  color: #1f8f5f;
+  font-weight: 600;
+}
+.btn-miap-start, .btn-miap-stop {
+  border: 1px solid #d8d6de;
+  background: #fff;
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.btn-miap-start { color: #7367f0; }
+.btn-miap-stop { color: #ea5455; }
+.miap-invite-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #f3f2ff;
+  border-bottom: 1px solid #dcd8ff;
+  font-size: 12px;
+}
+.miap-invite-text { display: flex; align-items: center; gap: 8px; color: #4b4b4b; }
+.miap-invite-actions { display: flex; gap: 8px; }
+.secret-card {
+  min-width: 260px;
+  background: #fbfbff;
+  border: 1px solid #dcd8ff;
+  border-radius: 10px;
+  padding: 10px;
+}
+.secret-card-head { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-bottom: 8px; }
+.secret-kind-pill { margin-left: auto; font-size: 10px; padding: 2px 6px; border-radius: 10px; background: #efeefe; color: #5e50ee; text-transform: uppercase; }
+.secret-card-body { margin-bottom: 8px; }
+.secret-value { display: block; padding: 8px; border-radius: 6px; background: #f1f1f6; color: #333; word-break: break-all; }
+.secret-value.masked { letter-spacing: 2px; color: #666; }
+.secret-card-actions { display: flex; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+.secret-card-note { font-size: 10px; color: #777; }
+.secret-composer {
+  padding: 8px 12px;
+  border-top: 1px solid #ebe9f1;
+  border-bottom: 1px solid #ebe9f1;
+  background: #fafaff;
+}
+.secret-composer-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr 2fr 0.5fr 0.5fr auto;
+  gap: 6px;
+  align-items: center;
+}
+@media (max-width: 1200px) {
+  .secret-composer-grid { grid-template-columns: 1fr 1fr; }
+}
+.file-download-action {
+  border: 0;
+  background: transparent;
+}
+
+// Paleta armónica morado-lavanda hacia verde pastel y mate para Canal Privado MIAP 1.0
+.chatroom-container.private-theme {
+  border-color: rgba(116, 180, 155, 0.45);
+  box-shadow: 0 6px 28px rgba(91, 140, 122, 0.14);
+
+  .chat-sidebar {
+    background: #f4fbf7;
+    border-right-color: rgba(116, 180, 155, 0.28);
+
+    .sidebar-header {
+      background: linear-gradient(135deg, #6b5ce7 0%, #5b8c7a 58%, #74b49b 100%);
+      color: #f4fbf7;
+
+      h2 {
+        color: #ffffff;
+      }
+
+      .hud-chip {
+        background: rgba(255, 255, 255, 0.18);
+        color: #ffffff;
+        border-color: rgba(255, 255, 255, 0.26);
+      }
+    }
+
+    .user-item.active {
+      background: #dff5ea;
+      border-left-color: #5b8c7a;
+    }
+  }
+
+  .chat-header {
+    background: linear-gradient(135deg, #f3f0ff 0%, #ecf9f2 100%);
+    border-bottom-color: rgba(116, 180, 155, 0.3);
+
+    h3 {
+      color: #3f6b5e;
+    }
+  }
+
+  .channel-segment-bar {
+    background: linear-gradient(90deg, #f3f0ff 0%, #ecf9f2 100%);
+    border-bottom-color: rgba(116, 180, 155, 0.3);
+  }
+}

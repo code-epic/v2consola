@@ -10,6 +10,12 @@ import { LoginService } from '@services/seguridad/login.service';
 import { WsSandraService } from '@services/seguridad/ws-sandra.service';
 import { SessionService, ConnectionStatus } from '@services/util/session.service';
 import { UtilService } from '@services/util/util.service';
+import { ChatroomSseService } from './services/chatroom-sse.service';
+import { SdcMiapBridgeService } from './services/sdc-miap-bridge.service';
+import { EncryptedFilebucketService } from './services/encrypted-filebucket.service';
+import { MiapSessionOrchestratorService } from './services/miap-session-orchestrator.service';
+import { ChatroomRichMessage, ConnectedPeer, MiapInviteSignal, MiapSessionSnapshot } from './models/miap-chatroom.models';
+import { MiapPrivateChannelComponent } from './components/miap-private-channel/miap-private-channel.component';
 
 declare var feather: any;
 
@@ -39,6 +45,12 @@ interface User {
     remote_addr: string;
     status: 'online' | 'busy' | 'offline';
     history: Message[];
+    login?: string;
+    role?: string;
+    domain?: string;
+    presence?: string;
+    transports?: string[];
+    miapCapable?: boolean;
 }
 
 interface ChatGroup {
@@ -52,7 +64,7 @@ interface ChatGroup {
     templateUrl: './chatroom.component.html',
     styleUrls: ['./chatroom.component.scss'],
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, RouterModule, CoreCommonModule]
+    imports: [CommonModule, ReactiveFormsModule, RouterModule, CoreCommonModule, MiapPrivateChannelComponent]
 })
 export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
     private readonly destroy$ = new Subject<void>();
@@ -85,6 +97,26 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
     wsHealthSnapshot: any = null;
     isRefreshingStatus: boolean = false;
 
+    // Segmentación explícita de canales (Canal Real Activo vs Canal Privado MIAP)
+    activeChannelSegment: 'real' | 'private' = 'real';
+    private readonly recentNaturalMsgIds = new Set<string>();
+
+    // MIAP 1.0 / presencia SSE
+    sseConnected = false;
+    connectedPeers: ConnectedPeer[] = [];
+    pendingMiapInvite: MiapInviteSignal | null = null;
+    miapSnapshot: MiapSessionSnapshot;
+    privateModeForPeerLogin = '';
+    revealSecretId: string | null = null;
+    revealSecretValue = '';
+    revealSecretTimer: any = null;
+    secretLabelCtrl = new FormControl('Secreto seguro');
+    secretKindCtrl = new FormControl('password');
+    secretValueCtrl = new FormControl('');
+    secretTtlCtrl = new FormControl(10);
+    secretClipboardTtlCtrl = new FormControl(15);
+    showSecretComposer = false;
+
     groups: ChatGroup[] = [
         { id: 'all', name: 'Todos los Canales', desc: 'Difusión global a todas las sesiones' },
         { id: 'Consola_Principal', name: 'Consola_Principal', desc: 'Operadores de consola central' },
@@ -103,6 +135,8 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
 
     activeUser: User;
     users: User[] = [];
+    privatePeers: ConnectedPeer[] = [];
+    activePrivatePeer: ConnectedPeer | null = null;
 
     messages: Message[] = [];
     newMessage: string = '';
@@ -116,9 +150,14 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
         private wsSandraService: WsSandraService,
         private sessionService: SessionService,
         private utilService: UtilService,
-        private cdr: ChangeDetectorRef
+        private cdr: ChangeDetectorRef,
+        private chatroomSse: ChatroomSseService,
+        private sdcBridge: SdcMiapBridgeService,
+        private fileBucketService: EncryptedFilebucketService,
+        private miap: MiapSessionOrchestratorService
     ) {
         this.Token = this.loginService.getUserDecrypt(sessionStorage.getItem('token'));
+        this.miapSnapshot = this.miap.currentSnapshot;
     }
 
     get filteredUsers(): User[] {
@@ -128,6 +167,16 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
             (u.name || '').toLowerCase().includes(q) ||
             (u.remote_addr || '').toLowerCase().includes(q) ||
             (u.mac_address || '').toLowerCase().includes(q)
+        );
+    }
+
+    get filteredPrivatePeers(): ConnectedPeer[] {
+        const q = (this.searchUserCtrl.value || '').toLowerCase().trim();
+        if (!q) return this.privatePeers;
+        return this.privatePeers.filter((p) =>
+            (p.displayName || '').toLowerCase().includes(q) ||
+            (p.login || '').toLowerCase().includes(q) ||
+            (p.transports || []).join(' ').toLowerCase().includes(q)
         );
     }
 
@@ -160,39 +209,67 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
             .pipe(takeUntil(this.destroy$))
             .subscribe(() => this.refreshChatroomStatus());
 
-        // Suscribirse a mensajes entrantes del WebSocket
+        this.chatroomSse.sseConnected$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe((v) => { this.sseConnected = v; this.cdr.markForCheck(); });
+        this.chatroomSse.presenceSnapshot$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe((peers) => this.mergePresenceSnapshot(peers));
+        this.chatroomSse.authErrors$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe((e) => this.utilService.AlertMini('top-end', 'error', e.message, 3500));
+        this.chatroomSse.naturalMessages$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe((data) => this.handleNaturalIncoming(data));
+        this.chatroomSse.miapInvites$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe((invite) => this.handleMiapInvite(invite));
+
+        // Ambos transportes (SSE natural + WebSocket) alimentan el Canal Real Activo con deduplicación por ID
         this.wsSandraService.chatroomMessages$
             .pipe(takeUntil(this.destroy$))
             .subscribe((data: any) => {
-                const sender = this.resolveOrRegisterUser(data?.from);
-                const incomingMsg: Message = {
-                    id: data?.id || Date.now().toString(),
-                    sender: sender ? sender.name : (data?.from || 'Sistema'),
-                    text: typeof data?.message === 'object' ? JSON.stringify(data.message) : (data?.message || ''),
-                    displayedText: '',
-                    timestamp: data?.time ? new Date(data.time) : new Date(),
-                    type: 'received',
-                    status: data?.status || 'Cifrado'
-                };
+                this.handleNaturalIncoming(data);
+            });
 
-                if (sender) {
-                    sender.history.push(incomingMsg);
-                    if (
-                        this.activeUser &&
-                        (this.activeUser.id === sender.id ||
-                            (this.activeUser.name || '').trim().toLowerCase() === (sender.name || '').trim().toLowerCase())
-                    ) {
-                        this.messages = [...this.activeUser.history];
-                        this.typeMessage(incomingMsg);
-                    }
+        this.miap.snapshot$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe((snap) => {
+                this.miapSnapshot = snap;
+                if (snap.state === 'active_e2ee' && snap.peerLogin) {
+                    this.privateModeForPeerLogin = snap.peerLogin.toLowerCase();
+                }
+                if (snap.state === 'idle') {
+                    this.privateModeForPeerLogin = '';
+                    this.hideRevealedSecret();
+                }
+                this.cdr.markForCheck();
+            });
+        this.miap.messagesChanged$
+            .pipe(takeUntil(this.destroy$))
+            .subscribe((peerLogin) => {
+                if (this.activeUser && (this.activeUser.login || this.activeUser.name || '').toLowerCase() === peerLogin.toLowerCase()) {
+                    this.messages = this.getRenderedMessagesForActive();
                     this.cdr.detectChanges();
+                    this.scrollToBottom();
                 }
             });
+
+        this.chatroomSse.start();
+        void this.sdcBridge.ensureConnected();
+        void this.miap.fetchPendingInvites().then((invites) => {
+            if (invites.length > 0 && !this.pendingMiapInvite) {
+                this.handleMiapInvite(invites[invites.length - 1]);
+            }
+        });
     }
 
     ngOnDestroy(): void {
         this.destroy$.next();
         this.destroy$.complete();
+        this.chatroomSse.stop();
+        this.hideRevealedSecret();
+        this.miap.purgeAllVolatileData();
     }
 
     refreshChatroomStatus(): void {
@@ -286,14 +363,306 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
             });
     }
 
-    selectGroup(group: ChatGroup): void {
-        this.activeGroup = group;
-        this.activeUser = undefined as any;
-        this.campaignTargetMode = group.id === 'all' ? 'all' : 'groups';
-        if (group.id !== 'all') {
-            this.campaignGroupsCtrl.setValue(group.id);
+    // =====================================================================
+    // MIAP 1.0 / Presencia / Mensajería privada
+    // =====================================================================
+    selfIdentity() {
+        const u = this.Token?.Usuario || {};
+        return {
+            login: String(u.usuario || u.login || this.currentUserName || 'admin').trim(),
+            name: String(u.nombre || u.usuario || this.currentUserName || 'Admin').trim(),
+            role: String(u.rol || u.role || 'Operador'),
+            domain: String(u.dominio || u.domain || 'sandra.core')
+        };
+    }
+
+    private handleNaturalIncoming(data: any): void {
+        if (!data || data.type === 'miap_invite') return;
+        const dedupKey = String(data?.id || `${data?.from || ''}:${data?.time || ''}:${typeof data?.message === 'object' ? JSON.stringify(data.message) : (data?.message || '')}`);
+        if (this.recentNaturalMsgIds.has(dedupKey)) return;
+        this.recentNaturalMsgIds.add(dedupKey);
+        if (this.recentNaturalMsgIds.size > 300) {
+            const first = this.recentNaturalMsgIds.values().next().value;
+            if (first) this.recentNaturalMsgIds.delete(first);
         }
-        this.openCampaignModal(this.campaignTargetMode);
+        const sender = this.resolveOrRegisterUser(data?.from);
+        const incomingMsg: Message = {
+            id: data?.id || Date.now().toString(),
+            sender: sender ? sender.name : (data?.from || 'Sistema'),
+            text: typeof data?.message === 'object' ? JSON.stringify(data.message) : (data?.message || ''),
+            displayedText: '',
+            timestamp: data?.time ? new Date(data.time) : new Date(),
+            type: 'received',
+            status: data?.status || 'Cifrado'
+        };
+
+        if (sender) {
+            sender.history.push(incomingMsg);
+            // Persistencia local existente (natural) solo fuera de modo privado
+            if (this.saveHistoryCtrl.value) {
+                this.wsSandraService.saveChatroomMessage({
+                    from: sender.name,
+                    to: this.currentUserName,
+                    message: incomingMsg.text,
+                    id: incomingMsg.id,
+                    time: incomingMsg.timestamp.toISOString(),
+                    status: incomingMsg.status
+                });
+            }
+            if (
+                this.activeUser &&
+                (this.activeUser.id === sender.id ||
+                    (this.activeUser.name || '').trim().toLowerCase() === (sender.name || '').trim().toLowerCase())
+            ) {
+                if (this.isPrivateModeForActive()) {
+                    this.messages = this.getRenderedMessagesForActive();
+                } else {
+                    this.messages = this.mapNaturalHistory(sender.history);
+                    this.typeMessage(incomingMsg);
+                }
+            }
+            this.cdr.detectChanges();
+        }
+    }
+
+    private handleMiapInvite(invite: MiapInviteSignal): void {
+        const selfLogin = this.selfIdentity().login.toLowerCase();
+        const sameLogin = invite.from_login.toLowerCase() === selfLogin;
+        const fromSdcToWeb = String(invite.from_transport || '').toUpperCase() === 'SDC' && !this.sdcBridge.isAvailable;
+        if (sameLogin && !fromSdcToWeb) return;
+        // Si ya hay sesión activa/negociando con ese peer+session, ignorar
+        if (this.miapSnapshot.sessionId === invite.session_id && this.miapSnapshot.state !== 'idle') return;
+        this.pendingMiapInvite = invite;
+        // Auto-registro visual del peer emisor si no existe
+        this.resolveOrRegisterUser(invite.from_login);
+        this.utilService.AlertMini('top-end', 'info', `Solicitud de canal privado MIAP de ${invite.from_name || invite.from_login}.`, 3500);
+        this.cdr.markForCheck();
+    }
+
+    private mergePresenceSnapshot(peers: ConnectedPeer[]): void {
+        this.connectedPeers = peers;
+        const selfKeys = new Set([this.selfIdentity().login.toLowerCase(), (this.currentUserName || '').toLowerCase()]);
+        this.privatePeers = peers.filter((p) => {
+            const loginLower = (p.login || p.name || '').toLowerCase();
+            if (!selfKeys.has(loginLower)) return true;
+            // Permitir puente SDC -> Web cuando el mismo usuario está conectado en Desktop
+            return !this.sdcBridge.isAvailable && (p.transports || []).some((t) => String(t).toUpperCase() === 'SDC');
+        });
+
+        if (this.activePrivatePeer) {
+            const k = (this.activePrivatePeer.login || '').toLowerCase();
+            const refreshed = this.privatePeers.find((p) => p.login.toLowerCase() === k);
+            if (refreshed) this.activePrivatePeer = refreshed;
+        } else if (this.privatePeers.length > 0) {
+            this.activePrivatePeer = this.privatePeers[0];
+        }
+        this.cdr.detectChanges();
+        setTimeout(() => feather.replace(), 50);
+    }
+
+    selectPrivatePeer(peer: ConnectedPeer): void {
+        this.activePrivatePeer = peer;
+        this.cdr.markForCheck();
+    }
+
+    activePeer(): ConnectedPeer | null {
+        if (this.activeChannelSegment === 'private') {
+            if (this.activePrivatePeer) return this.activePrivatePeer;
+            if (this.privatePeers.length > 0) return this.privatePeers[0];
+        }
+        if (!this.activeUser) return null;
+        const login = (this.activeUser.login || this.activeUser.name || '').toLowerCase();
+        return this.connectedPeers.find((p) => p.login.toLowerCase() === login) || {
+            id: this.activeUser.id,
+            login: this.activeUser.login || this.activeUser.name,
+            name: this.activeUser.name,
+            displayName: this.activeUser.name,
+            role: this.activeUser.role || 'Operador',
+            domain: this.activeUser.domain || 'sandra.core',
+            mac_address: this.activeUser.mac_address,
+            remote_addr: this.activeUser.remote_addr,
+            status: this.activeUser.status,
+            presence: (this.activeUser.presence as any) || 'available',
+            transports: (this.activeUser.transports as any) || ['Web'],
+            miapCapable: this.activeUser.miapCapable ?? true
+        };
+    }
+
+    isPrivateModeForActive(): boolean {
+        if (!this.activeUser) return false;
+        const key = (this.activeUser.login || this.activeUser.name || '').toLowerCase();
+        return this.privateModeForPeerLogin === key && this.miapSnapshot.state !== 'idle';
+    }
+
+    switchChannelSegment(segment: 'real' | 'private'): void {
+        this.activeChannelSegment = segment;
+        this.cdr.markForCheck();
+    }
+
+    handlePrivateStateChange(snap: MiapSessionSnapshot): void {
+        this.miapSnapshot = snap;
+        this.cdr.markForCheck();
+    }
+
+    getRenderedMessagesForActive(): Message[] {
+        if (!this.activeUser) return [];
+        return this.mapNaturalHistory(this.activeUser.history || []);
+    }
+
+    private mapNaturalHistory(list: Message[]): Message[] {
+        return (list || []).map((m) => ({ ...m, displayedText: m.displayedText || m.text }));
+    }
+
+    private mapPrivateToView(m: ChatroomRichMessage): Message {
+        return {
+            id: m.id,
+            sender: m.sender,
+            text: m.text,
+            displayedText: m.displayedText || m.text,
+            timestamp: m.timestamp,
+            type: m.type === 'system' ? 'received' : m.type,
+            status: m.status,
+            isAccepted: m.isAccepted,
+            fileInfo: m.attachment ? {
+                name: m.attachment.origName,
+                size: m.attachment.sizeLabel,
+                extension: m.attachment.extension,
+                icon: m.attachment.icon
+            } : undefined,
+            attachments: m.secretBox ? [{ __miapSecret: true, box: m.secretBox, msgId: m.id }] : (m.attachment ? [{ __miapFile: true, attachment: m.attachment }] : undefined)
+        };
+    }
+
+    async startPrivateChannel(): Promise<void> {
+        const peer = this.activePeer();
+        if (!peer) return;
+        this.activeChannelSegment = 'private';
+        try {
+            await this.miap.startPrivateChannel(peer, this.selfIdentity());
+            this.privateModeForPeerLogin = peer.login.toLowerCase();
+            this.utilService.AlertMini('top-end', 'success', 'Negociando canal privado MIAP 1.0...', 2500);
+        } catch (e: any) {
+            this.utilService.AlertMini('top-end', 'error', e?.message || 'No se pudo iniciar canal MIAP.', 4000);
+        }
+        this.cdr.markForCheck();
+    }
+
+    async acceptMiapInvite(): Promise<void> {
+        if (!this.pendingMiapInvite) return;
+        const invite = this.pendingMiapInvite;
+        this.pendingMiapInvite = null;
+        this.activeChannelSegment = 'private';
+        const peer = this.connectedPeers.find((p) => p.login.toLowerCase() === invite.from_login.toLowerCase()) || this.activePeer() || undefined;
+        try {
+            await this.miap.acceptIncomingInvite(invite, peer, this.selfIdentity());
+            this.privateModeForPeerLogin = invite.from_login.toLowerCase();
+            const u = this.resolveOrRegisterUser(invite.from_login);
+            if (u) this.selectUser(u);
+            this.utilService.AlertMini('top-end', 'success', 'Canal privado MIAP en negociación.', 2500);
+        } catch (e: any) {
+            this.utilService.AlertMini('top-end', 'error', e?.message || 'No se pudo aceptar invitación MIAP.', 4000);
+        }
+        this.cdr.markForCheck();
+    }
+
+    rejectMiapInvite(): void {
+        if (this.pendingMiapInvite) {
+            void this.miap.rejectIncomingInvite(this.pendingMiapInvite, this.selfIdentity().login);
+        }
+        this.pendingMiapInvite = null;
+    }
+
+    async closePrivateChannel(): Promise<void> {
+        await this.miap.destroyActiveSession(true);
+        this.privateModeForPeerLogin = '';
+        this.showSecretComposer = false;
+        if (this.activeUser) this.messages = this.getRenderedMessagesForActive();
+        this.cdr.markForCheck();
+    }
+
+    miapBannerText(): string {
+        const s = this.miapSnapshot;
+        if (!s || s.state === 'idle') return 'Chat natural (texto plano en canal regular).';
+        const base = `miap://${s.sessionId.slice(0, 8)} · ${s.state} · ${s.engine}/${s.transport}`;
+        if (s.state === 'active_e2ee') return `${base} · SAS ${s.fingerprintSas} · e${s.epoch}`;
+        if (s.errorMessage) return `${base} · ${s.errorMessage}`;
+        return base;
+    }
+
+    toggleSecretComposer(): void {
+        this.showSecretComposer = !this.showSecretComposer;
+    }
+
+    async sendSecret(): Promise<void> {
+        const value = String(this.secretValueCtrl.value || '');
+        if (!value.trim()) return;
+        try {
+            await this.miap.sendEncryptedSecret({
+                label: String(this.secretLabelCtrl.value || 'Secreto protegido'),
+                secretKind: (String(this.secretKindCtrl.value || 'password') as any),
+                value,
+                ttlRevealSec: Number(this.secretTtlCtrl.value || 10),
+                autoClearClipboardSec: Number(this.secretClipboardTtlCtrl.value || 15)
+            }, this.selfIdentity().name);
+            this.secretValueCtrl.setValue('');
+            this.showSecretComposer = false;
+        } catch (e: any) {
+            this.utilService.AlertMini('top-end', 'error', e?.message || 'No se pudo enviar secreto MIAP.', 4000);
+        }
+        this.cdr.markForCheck();
+    }
+
+    isSecretMessage(msg: Message): boolean {
+        return !!msg.attachments?.[0]?.__miapSecret;
+    }
+    secretMeta(msg: Message): any {
+        return msg.attachments?.[0]?.box;
+    }
+    isMiapFileMessage(msg: Message): boolean {
+        return !!msg.attachments?.[0]?.__miapFile;
+    }
+    miapFileMeta(msg: Message): any {
+        return msg.attachments?.[0]?.attachment;
+    }
+
+    revealSecret(msg: Message): void {
+        const box = this.secretMeta(msg);
+        if (!box) return;
+        this.hideRevealedSecret();
+        this.revealSecretId = msg.id;
+        this.revealSecretValue = this.miap.unmaskSecretString(box);
+        this.revealSecretTimer = setTimeout(() => this.hideRevealedSecret(), (box.ttlRevealSec || 10) * 1000);
+    }
+    hideRevealedSecret(): void {
+        if (this.revealSecretTimer) { clearTimeout(this.revealSecretTimer); this.revealSecretTimer = null; }
+        if (this.revealSecretValue) this.revealSecretValue = '';
+        this.revealSecretId = null;
+    }
+    async copySecret(msg: Message): Promise<void> {
+        const box = this.secretMeta(msg);
+        if (!box) return;
+        try {
+            await this.miap.copySecretSecurely(box);
+            this.utilService.AlertMini('top-end', 'success', `Secreto copiado. Limpieza automática en ${box.autoClearClipboardSec}s.`, 2500);
+        } catch (e: any) {
+            this.utilService.AlertMini('top-end', 'error', e?.message || 'No se pudo copiar el secreto.', 3000);
+        }
+    }
+
+    async openMiapAttachment(msg: Message): Promise<void> {
+        const att = this.miapFileMeta(msg);
+        if (!att) return;
+        try {
+            if (att.isEncryptedMiap && att.miapRef) {
+                const { objectUrl } = await this.fileBucketService.downloadAndDecryptMiapFile(att.miapRef);
+                window.open(objectUrl, '_blank');
+            } else {
+                const url = await this.fileBucketService.downloadNaturalBlobUrl(att.bucketId, att.objectName, att.origMime);
+                window.open(url, '_blank');
+            }
+        } catch (e: any) {
+            this.utilService.AlertMini('top-end', 'error', e?.message || 'No se pudo abrir el archivo.', 3500);
+        }
     }
 
     openCampaignModal(mode: 'all' | 'groups' | 'users' = 'all'): void {
@@ -416,7 +785,7 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
     }
 
     sendMessage() {
-        const msg = this.newMessageCtrl.value;
+        const msg = String(this.newMessageCtrl.value || '');
         if (!msg || msg.trim() === '') return;
 
         // Lógica simple para comandos
@@ -427,6 +796,7 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
             return;
         }
 
+        // Canal Real Activo: envía siempre por el canal regular WS/SSE (el canal privado MIAP vive en su componente)
         const msgHistory: Message = {
             id: Date.now().toString(),
             sender: 'Admin',
@@ -442,68 +812,54 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
             this.activeUser.history.push(msgHistory);
         }
 
-        // Mapeo de Payload para el Backend (Sandra ResponsePayload)
         const payload = {
             type: 'chat',
-            clientId: this.activeUser?.id, // UUID del cliente/usuario
+            clientId: this.activeUser?.id,
             message: msg,
-            from: this.Token?.Usuario?.usuario || 'sistema', // Usuario desde JWT session
+            from: this.Token?.Usuario?.usuario || 'sistema',
             To: this.activeUser?.name
         };
 
-        // Persistir en el historial local (chat_history)
-        this.wsSandraService.saveChatroomMessage({
-            from: 'Admin',
-            to: this.activeUser?.id,
-            message: msg,
-            id: msgHistory.id,
-            time: msgHistory.timestamp.toISOString(),
-            status: msgHistory.status
-        });
+        // Persistir historial natural local (solo modo no privado)
+        if (this.saveHistoryCtrl.value) {
+            this.wsSandraService.saveChatroomMessage({
+                from: 'Admin',
+                to: this.activeUser?.id,
+                message: msg,
+                id: msgHistory.id,
+                time: msgHistory.timestamp.toISOString(),
+                status: msgHistory.status
+            });
+        }
 
         const originalId = msgHistory.id;
-        const originalMessage = msg;
         this.newMessageCtrl.setValue('');
 
-        this.apiService.SendMessage(payload).subscribe(
-            (data: any) => {
-                console.log('Respuesta del servidor:', data);
-
-                // Si el servidor confirma la entrega
-                if (data && data.status === 'success' || (data.message && data.message.includes('enviado'))) {
-                    // Buscar el mensaje original en la lista actual y en el historial del usuario activo
+        this.apiService.SendMessage(payload).subscribe({
+            next: (data: any) => {
+                if (data && (data.status === 'success' || (data.message && String(data.message).includes('enviado')))) {
                     const msgToUpdate = this.messages.find(m => m.id === originalId);
-                    if (msgToUpdate) {
-                        msgToUpdate.isAccepted = true;
-                        msgToUpdate.status = 'Enviado';
-                    }
-
+                    if (msgToUpdate) { msgToUpdate.isAccepted = true; msgToUpdate.status = 'Enviado'; }
                     if (this.activeUser) {
                         const histMsg = this.activeUser.history.find(m => m.id === originalId);
-                        if (histMsg) {
-                            histMsg.isAccepted = true;
-                            histMsg.status = 'Enviado';
-                        }
+                        if (histMsg) { histMsg.isAccepted = true; histMsg.status = 'Enviado'; }
                     }
-
-                    // Actualizar en el historial persistente (buscando en el array de WsSandraService)
-                    const persistentMsg = this.wsSandraService.messages.find(m => m.id === originalId);
-                    if (persistentMsg) {
-                        persistentMsg.isAccepted = true;
-                        persistentMsg.status = 'Enviado';
-                        // Forzar guardado en localStorage
-                        localStorage.setItem('chat_history', JSON.stringify(this.wsSandraService.messages));
+                    if (this.saveHistoryCtrl.value) {
+                        const persistentMsg = this.wsSandraService.messages.find((m: any) => m.id === originalId);
+                        if (persistentMsg) {
+                            persistentMsg.isAccepted = true;
+                            persistentMsg.status = 'Enviado';
+                            localStorage.setItem('chat_history', JSON.stringify(this.wsSandraService.messages));
+                        }
                     }
                 }
             },
-            (error: any) => {
-                console.error('Error al enviar mensaje:', error);
+            error: () => {
                 const msgToUpdate = this.messages.find(m => m.id === originalId);
-                if (msgToUpdate) {
-                    msgToUpdate.status = 'Error';
-                }
+                if (msgToUpdate) msgToUpdate.status = 'Error';
+                this.cdr.markForCheck();
             }
-        );
+        });
     }
 
     typeMessage(msg: Message) {
@@ -538,11 +894,8 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
     selectUser(user: User) {
         this.activeGroup = null;
         this.activeUser = user;
-        // Al seleccionar, mostramos el texto completo sin efectos de escritura para historial
-        this.messages = user.history.map(m => {
-            if (!m.displayedText) m.displayedText = m.text;
-            return m;
-        });
+        this.messages = this.getRenderedMessagesForActive();
+        setTimeout(() => feather.replace(), 0);
     }
 
     scrollToBottom(): void {
@@ -556,52 +909,51 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
     }
 
     handleFileUpload(event: any) {
-        const file = event.target.files[0];
+        const file: File | undefined = event?.target?.files?.[0];
         if (!file) return;
 
         this.isUploading = true;
         this.uploadProgress = 0;
 
-        // Simular progreso de carga
-        const interval = setInterval(() => {
-            if (this.uploadProgress < 100) {
-                this.uploadProgress += 10;
-            } else {
-                clearInterval(interval);
-                this.isUploading = false;
+        const finish = () => {
+            this.isUploading = false;
+            this.uploadProgress = 0;
+            if (this.fileInput?.nativeElement) this.fileInput.nativeElement.value = '';
+            this.cdr.markForCheck();
+        };
 
-                const extension = file.name.split('.').pop()?.toUpperCase() || 'FILE';
+        // Modo natural (Canal Real Activo): subida real a FileBucket + mensaje de referencia
+        const bucketId = `chatroom-${String(this.activeUser?.login || this.activeUser?.name || 'general').toLowerCase()}`.replace(/[^a-z0-9_-]/g, '-').slice(0, 48);
+        void this.fileBucketService.uploadNaturalAttachment(file, bucketId, (pct) => {
+            this.uploadProgress = pct;
+            this.cdr.markForCheck();
+        }).then((uploaded) => {
+            const msgHistory: Message = {
+                id: Date.now().toString(),
+                sender: 'Admin',
+                text: '',
+                timestamp: new Date(),
+                type: 'sent',
+                status: 'Transferido',
+                fileInfo: {
+                    name: uploaded.attachment.origName,
+                    size: uploaded.attachment.sizeLabel,
+                    extension: uploaded.attachment.extension,
+                    icon: uploaded.attachment.icon
+                },
+                attachments: [{ __miapFile: true, attachment: uploaded.attachment }]
+            };
+            this.messages.push(msgHistory);
+            if (this.activeUser) this.activeUser.history.push(msgHistory);
 
-                const payload = {
-                    type: 'chat',
-                    id: this.activeUser?.id,
-                    message: `Archivo enviado: ${file.name} (${(file.size / 1024).toFixed(2)} KB)`,
-                    from: this.loginService.Usuario?.login || 'sistema',
-                    timestamp: new Date().toISOString(),
-                    operation: 'file_transfer' // Metadata adicional si fuera necesario
-                };
-
-                const msgHistory: Message = {
-                    id: Date.now().toString(),
-                    sender: 'Admin',
-                    text: '',
-                    timestamp: new Date(),
-                    type: 'sent',
-                    status: 'Transferido',
-                    fileInfo: {
-                        name: file.name,
-                        size: (file.size / 1024).toFixed(2) + ' KB',
-                        extension: extension,
-                        icon: this.getFileIcon(extension)
-                    }
-                };
-
-                this.messages.push(msgHistory);
-                if (this.activeUser) {
-                    this.activeUser.history.push(msgHistory);
-                }
-
-                // Persistir en el historial local (chat_history)
+            const payload = {
+                type: 'chat',
+                clientId: this.activeUser?.id,
+                message: `Archivo: ${uploaded.attachment.origName} (${uploaded.attachment.sizeLabel}) [FileBucket:${uploaded.attachment.bucketId}/${uploaded.attachment.objectName}]`,
+                from: this.Token?.Usuario?.usuario || 'sistema',
+                To: this.activeUser?.name
+            };
+            if (this.saveHistoryCtrl.value) {
                 this.wsSandraService.saveChatroomMessage({
                     from: 'Admin',
                     to: this.activeUser?.id,
@@ -610,11 +962,13 @@ export class ChatroomComponent implements OnInit, OnDestroy, AfterViewChecked {
                     time: msgHistory.timestamp.toISOString(),
                     status: msgHistory.status
                 });
-
-                this.apiService.SendMessage(payload).subscribe();
-                this.uploadProgress = 0;
             }
-        }, 200);
+            this.apiService.SendMessage(payload).subscribe({ next: () => {}, error: () => {} });
+            finish();
+        }).catch((e: any) => {
+            this.utilService.AlertMini('top-end', 'error', e?.message || 'Error subiendo archivo a FileBucket.', 4000);
+            finish();
+        });
     }
 
     getFileIcon(ext: string): string {

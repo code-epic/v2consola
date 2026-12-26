@@ -1,0 +1,238 @@
+<div class="miap-panel">
+  <!-- Cabecera dedicada del Canal Privado MIAP 1.0 -->
+  <div class="miap-panel-header">
+    <div class="miap-identity">
+      <span class="miap-shield" [class.active]="isE2eeReady" [class.waiting]="isActiveForPeer && !isE2eeReady">
+        <i class="fa" [ngClass]="isE2eeReady ? 'fa-lock' : 'fa-shield'"></i>
+      </span>
+      <div>
+        <div class="miap-title-row">
+          <strong>Canal Privado Seguro · MIAP 1.0</strong>
+          @if (isActiveForPeer && snapshot.sessionId) {
+            <code class="miap-uri">miap://{{ snapshot.sessionId.slice(0, 8) }}</code>
+          }
+          <span class="miap-transport-badge">
+            {{ snapshot.engine }} / {{ snapshot.transport }}
+          </span>
+        </div>
+        <div class="miap-state-sub" [class.is-ready]="isE2eeReady" [class.is-waiting]="isActiveForPeer && !isE2eeReady">
+          {{ stateLabel }}
+          @if (peer) {
+            <span> · Par: <strong>{{ peer.displayName || peer.name }}</strong></span>
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="miap-controls">
+      <button type="button" class="btn btn-sm btn-outline-info" (click)="showSecurityCard = !showSecurityCard" title="Guía de seguridad MIAP">
+        <i class="fa fa-shield mr-25"></i> Seguridad
+      </button>
+      @if (peer && !isActiveForPeer) {
+        <button type="button" class="btn btn-sm btn-primary" (click)="startChannel()">
+          <i class="fa fa-shield mr-25"></i> Iniciar Canal Privado
+        </button>
+      }
+      @if (isActiveForPeer) {
+        <button type="button" class="btn btn-sm btn-outline-danger" (click)="closeChannel()">
+          <i class="fa fa-power-off mr-25"></i> Cerrar Túnel
+        </button>
+      }
+      @if (messages.length > 0) {
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="clearVolatileHistory()" title="Limpiar historial volátil RAM">
+          <i class="fa fa-eraser"></i>
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Banner de Invitación Entrante -->
+  @if (pendingInvite) {
+    <div class="miap-invite-alert">
+      <div class="d-flex align-items-center" style="gap: 0.5rem;">
+        <i class="fa fa-key text-primary"></i>
+        <span>
+          Invitación MIAP 1.0 de <strong>{{ pendingInvite.from_name || pendingInvite.from_login }}</strong>
+          ({{ pendingInvite.from_role || 'Operador' }})
+        </span>
+      </div>
+      <div class="d-flex align-items-center" style="gap: 0.45rem;">
+        <button type="button" class="btn btn-xs btn-primary" (click)="acceptInvite.emit(pendingInvite)">Aceptar Túnel</button>
+        <button type="button" class="btn btn-xs btn-outline-secondary" (click)="rejectInvite.emit()">Rechazar</button>
+      </div>
+    </div>
+  }
+
+  <!-- Aviso de Aislamiento de Medio -->
+  <div class="miap-isolation-strip">
+    <i class="fa fa-info-circle mr-25"></i>
+    <span>
+      Medio aislado (<strong>{{ snapshot.transport }}</strong> · RAM volátil · sin descarga local en Web/SPA). Protección activa frente a telemetría e IAs modernas.
+    </span>
+  </div>
+
+  <!-- Cara de Seguridad MIAP (Guía inteligente) -->
+  @if (showSecurityCard) {
+    <div class="miap-security-card">
+      <div class="d-flex justify-content-between align-items-start mb-50">
+        <strong><i class="fa fa-user-shield mr-25 text-primary"></i> Guía de Seguridad MIAP 1.0 · Cero Rastro</strong>
+        <button type="button" class="btn btn-xs btn-outline-secondary" (click)="showSecurityCard = false">Cerrar</button>
+      </div>
+      <ul class="mb-0 pl-1">
+        <li><strong>Cifrado Doble-AEAD (X25519 + AES-256-GCM):</strong> Ni Sandra Server ni modelos de IA externos pueden inspeccionar tus textos, secretos o archivos.</li>
+        <li><strong>Solo memoria en Web/SPA:</strong> Los archivos recibidos (PDF, imágenes, audio, video, TXT) se descifran en RAM y se destruyen al cerrar el canal; la descarga a disco está bloqueada en navegador.</li>
+        <li><strong>FileBuckets opacos:</strong> Los adjuntos viajan cifrados en cliente hacia <code>miap/filebuckets</code> sin nombre ni MIME real.</li>
+      </ul>
+    </div>
+  }
+
+  <!-- Feed exclusivo E2EE -->
+  <div class="miap-feed" #privateScroll>
+    @if (!peer) {
+      <div class="miap-empty-state">
+        <i class="fa fa-user-secret fa-2x mb-50"></i>
+        <p class="mb-0">Selecciona un usuario conectado en la barra lateral para negociar un canal privado MIAP 1.0.</p>
+      </div>
+    } @else if (messages.length === 0) {
+      <div class="miap-empty-state">
+        <i class="fa fa-lock fa-2x mb-50"></i>
+        @if (!isActiveForPeer) {
+          <p class="mb-50">El túnel privado con <strong>{{ peer.displayName || peer.name }}</strong> aún no se ha iniciado.</p>
+          <button type="button" class="btn btn-sm btn-outline-primary" (click)="startChannel()">
+            <i class="fa fa-shield mr-25"></i> Negociar Túnel E2EE
+          </button>
+        } @else if (!isE2eeReady) {
+          <p class="mb-0">Esperando que <strong>{{ peer.displayName || peer.name }}</strong> acepte la invitación <code>miap://{{ snapshot.sessionId.slice(0, 8) }}</code>...</p>
+        } @else {
+          <p class="mb-0">Túnel E2EE verificado (SAS <strong>{{ snapshot.fingerprintSas }}</strong>). Todo lo enviado aquí se cifra extremo a extremo.</p>
+        }
+      </div>
+    } @else {
+      @for (msg of messages; track msg.id) {
+        <div class="miap-msg" [class.sent]="msg.type === 'sent'" [class.received]="msg.type === 'received'" [class.system]="msg.type === 'system'">
+          <div class="miap-bubble">
+            @if (msg.secretBox) {
+              <div class="secret-box">
+                <div class="secret-box-head">
+                  <i class="fa fa-key mr-25"></i>
+                  <strong>{{ msg.secretBox.label }}</strong>
+                  <span class="badge badge-light-primary ml-auto">{{ msg.secretBox.secretKind }}</span>
+                </div>
+                <div class="secret-box-val">
+                  @if (revealSecretId === msg.id) {
+                    <code>{{ revealSecretValue }}</code>
+                  } @else {
+                    <code>••••••••••••••••••••</code>
+                  }
+                </div>
+                <div class="secret-box-actions">
+                  @if (revealSecretId === msg.id) {
+                    <button type="button" class="btn btn-xs btn-outline-secondary" (click)="hideRevealedSecret()">Ocultar</button>
+                  } @else {
+                    <button type="button" class="btn btn-xs btn-outline-primary" (click)="revealSecret(msg)">Revelar {{ msg.secretBox.ttlRevealSec || 10 }}s</button>
+                  }
+                  <button type="button" class="btn btn-xs btn-outline-dark" (click)="copySecret(msg)">Copiar seguro</button>
+                </div>
+              </div>
+            } @else if (msg.attachment) {
+              <div class="miap-file-box">
+                @if (loadingAttachmentIds.has(msg.id)) {
+                  <i class="fa fa-spinner fa-spin mr-50 text-primary"></i>
+                } @else {
+                  <i [class]="attachmentIconClass(msg) + ' mr-50'"></i>
+                }
+                <div class="mr-auto">
+                  <div class="font-weight-bold">{{ msg.attachment.origName }}</div>
+                  <small class="text-muted">{{ msg.attachment.sizeLabel }}</small>
+                  @if (isUnknownFormat(msg)) {
+                    <div class="text-warning" style="font-size: 0.72rem;">
+                      Formato no soportado para vista en plataforma; se descargará al abrir.
+                    </div>
+                  }
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-xs btn-outline-primary"
+                  [disabled]="loadingAttachmentIds.has(msg.id)"
+                  (click)="downloadAttachment(msg)"
+                  [title]="isUnknownFormat(msg) ? 'Descargar archivo externo descifrado' : 'Abrir en pestaña completa en RAM sin descarga'">
+                  @if (loadingAttachmentIds.has(msg.id)) {
+                    <i class="fa fa-spinner fa-spin mr-25"></i> Descifrando…
+                  } @else if (isUnknownFormat(msg)) {
+                    <i class="fa fa-download mr-25"></i> Descargar
+                  } @else {
+                    <i class="fa fa-external-link mr-25"></i> Ver en pestaña
+                  }
+                </button>
+              </div>
+              @if (isImageAttachment(msg) && inlineImageFor(msg); as imgUrl) {
+                <img [src]="imgUrl" [alt]="msg.attachment.origName" class="mt-50" style="max-width: 240px; max-height: 170px; border-radius: 8px; cursor: pointer;" (click)="downloadAttachment(msg)" title="Clic para abrir en pestaña completa" />
+              }
+            } @else {
+              <span>{{ msg.text }}</span>
+            }
+          </div>
+          <div class="miap-msg-meta">
+            <span>{{ msg.sender }}</span> ·
+            <span>{{ msg.timestamp | date:'HH:mm:ss' }}</span>
+            @if (msg.status) {
+              · <span>[{{ msg.status }}]</span>
+            }
+          </div>
+        </div>
+      }
+    }
+  </div>
+
+  <!-- Progreso de subida cifrada -->
+  @if (isUploading) {
+    <div class="miap-upload-bar">
+      <div class="d-flex justify-content-between font-small-2 mb-25">
+        <span>Cifrando y subiendo a FileBucket opaco...</span>
+        <strong>{{ uploadProgress }}%</strong>
+      </div>
+      <div class="progress" style="height: 5px;">
+        <div class="progress-bar bg-primary" [style.width.%]="uploadProgress"></div>
+      </div>
+    </div>
+  }
+
+  <!-- Compositor de Secretos -->
+  @if (showSecretComposer && isE2eeReady) {
+    <div class="miap-secret-composer">
+      <div class="secret-grid">
+        <input type="text" class="form-control form-control-sm" [formControl]="secretLabelCtrl" placeholder="Etiqueta" />
+        <select class="form-control form-control-sm" [formControl]="secretKindCtrl">
+          <option value="password">Contraseña</option>
+          <option value="token">Token</option>
+          <option value="key">Clave</option>
+          <option value="seed">Seed</option>
+        </select>
+        <input type="password" class="form-control form-control-sm" [formControl]="secretValueCtrl" placeholder="Valor secreto" />
+        <input type="number" min="3" max="60" class="form-control form-control-sm" [formControl]="secretTtlCtrl" title="TTL revelado (s)" />
+        <button type="button" class="btn btn-sm btn-primary" (click)="sendSecret()">Enviar Secreto</button>
+      </div>
+    </div>
+  }
+
+  <!-- Input exclusivo del Canal Privado -->
+  <div class="miap-composer">
+    <input type="file" #privateFileInput style="display: none" (change)="handleFileUpload($event)" />
+    <input
+      type="text"
+      class="form-control form-control-sm"
+      [formControl]="messageCtrl"
+      [disabled]="!isE2eeReady"
+      [placeholder]="isE2eeReady ? 'Mensaje cifrado E2EE (solo RAM, no persistido)...' : 'Inicia y empareja el túnel MIAP para escribir en este canal...'"
+      (keyup.enter)="sendText()" />
+    <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="!isE2eeReady" (click)="toggleSecretComposer()" title="Enviar secreto con TTL">
+      <i class="fa fa-key"></i>
+    </button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="!isE2eeReady" (click)="triggerFileUpload()" title="Adjuntar archivo cifrado opaco">
+      <i class="fa fa-paperclip"></i>
+    </button>
+    <button type="button" class="btn btn-sm btn-primary" [disabled]="!isE2eeReady" (click)="sendText()" title="Enviar por túnel E2EE">
+      <i class="fa fa-lock mr-25"></i> Enviar
+    </button>
+  </div>
+</div>

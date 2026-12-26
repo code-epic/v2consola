@@ -1,0 +1,384 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.miap-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.miap-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.25rem;
+  border-bottom: 1px solid #ebe9f1;
+  background: #fafaff;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.miap-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.miap-shield {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1f5f9;
+  color: #64748b;
+  flex-shrink: 0;
+  font-size: 1rem;
+
+  &.waiting {
+    background: rgba(255, 159, 67, 0.16);
+    color: #d97706;
+  }
+
+  &.active {
+    background: rgba(40, 199, 111, 0.16);
+    color: #1f8f5f;
+  }
+}
+
+.miap-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.92rem;
+  color: #3b3750;
+}
+
+.miap-uri {
+  font-size: 0.75rem;
+  padding: 0.12rem 0.45rem;
+  border-radius: 6px;
+  background: #efeefe;
+  color: #5e50ee;
+}
+
+.miap-transport-badge {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+.miap-state-sub {
+  font-size: 0.78rem;
+  color: #6e6b7b;
+  margin-top: 2px;
+
+  &.is-waiting {
+    color: #b45309;
+    font-weight: 600;
+  }
+
+  &.is-ready {
+    color: #1f8f5f;
+    font-weight: 600;
+  }
+}
+
+.miap-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.miap-invite-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 1.25rem;
+  background: #f3f2ff;
+  border-bottom: 1px solid #dcd8ff;
+  font-size: 0.82rem;
+  color: #3b3750;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.miap-isolation-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 1.25rem;
+  background: #f8fafc;
+  border-bottom: 1px solid #ebe9f1;
+  font-size: 0.75rem;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.miap-feed {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  background: #fcfcfd;
+}
+
+.miap-empty-state {
+  margin: auto;
+  max-width: 440px;
+  text-align: center;
+  color: #6e6b7b;
+  padding: 2rem 1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+
+  i {
+    color: #7367f0;
+    opacity: 0.75;
+  }
+}
+
+.miap-msg {
+  display: flex;
+  flex-direction: column;
+  max-width: 78%;
+
+  &.sent {
+    align-self: flex-end;
+    align-items: flex-end;
+
+    .miap-bubble {
+      background: linear-gradient(135deg, #f1efff 0%, #e4e0fd 100%);
+      border: 1px solid rgba(115, 103, 240, 0.25);
+      color: #2d2a3e;
+    }
+  }
+
+  &.received {
+    align-self: flex-start;
+    align-items: flex-start;
+
+    .miap-bubble {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      color: #2d2a3e;
+    }
+  }
+
+  &.system {
+    align-self: center;
+    align-items: center;
+    max-width: 92%;
+
+    .miap-bubble {
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      color: #475569;
+      font-size: 0.8rem;
+    }
+  }
+}
+
+.miap-bubble {
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.65rem;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.miap-msg-meta {
+  font-size: 0.7rem;
+  color: #94a3b8;
+  margin-top: 3px;
+  padding: 0 2px;
+}
+
+.secret-box {
+  min-width: 240px;
+}
+
+.secret-box-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  margin-bottom: 0.45rem;
+}
+
+.secret-box-val {
+  margin-bottom: 0.5rem;
+
+  code {
+    display: block;
+    padding: 0.45rem 0.6rem;
+    border-radius: 6px;
+    background: #f1f5f9;
+    color: #1e293b;
+    word-break: break-all;
+  }
+}
+
+.secret-box-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.miap-file-box {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 230px;
+}
+
+.miap-upload-bar {
+  padding: 0.55rem 1.25rem;
+  border-top: 1px solid #ebe9f1;
+  background: #fafaff;
+  flex-shrink: 0;
+}
+
+.miap-secret-composer {
+  padding: 0.65rem 1.25rem;
+  border-top: 1px solid #ebe9f1;
+  background: #fafaff;
+  flex-shrink: 0;
+
+  .secret-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 0.9fr 1.8fr 0.6fr auto;
+    gap: 0.5rem;
+    align-items: center;
+  }
+}
+
+.miap-composer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid #ebe9f1;
+  background: #ffffff;
+  flex-shrink: 0;
+
+  input.form-control {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 992px) {
+  .miap-secret-composer .secret-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.miap-security-card {
+  padding: 0.75rem 1.25rem;
+  background: #f5f3ff;
+  border-bottom: 1px solid #dcd8ff;
+  font-size: 0.78rem;
+  color: #3b3750;
+  flex-shrink: 0;
+
+  ul {
+    line-height: 1.5;
+  }
+}
+
+.miap-ram-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1080;
+  background: rgba(15, 23, 42, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.miap-ram-modal {
+  width: min(920px, 96vw);
+  max-height: 88vh;
+  background: #ffffff;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.miap-ram-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1.25rem;
+  border-bottom: 1px solid #ebe9f1;
+  background: #fafaff;
+}
+
+.miap-ram-modal-body {
+  padding: 1rem;
+  overflow: auto;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f8fafc;
+}
+
+.miap-ram-img {
+  max-width: 100%;
+  max-height: 70vh;
+  border-radius: 8px;
+}
+
+.miap-ram-frame {
+  width: 100%;
+  height: 70vh;
+  border: 0;
+  border-radius: 8px;
+}
+
+.miap-ram-video {
+  max-width: 100%;
+  max-height: 70vh;
+  border-radius: 8px;
+}
+
+.miap-ram-text {
+  width: 100%;
+  max-height: 70vh;
+  overflow: auto;
+  padding: 1rem;
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  margin: 0;
+}

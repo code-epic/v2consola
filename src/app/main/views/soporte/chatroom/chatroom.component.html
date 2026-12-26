@@ -1,5 +1,5 @@
 <div class="content-wrapper container-xxl p-0">
-  <div class="chatroom-container">
+  <div class="chatroom-container" [class.private-theme]="activeChannelSegment === 'private'">
 
     <!-- Barra Lateral: Usuarios y Canales -->
     <aside class="chat-sidebar">
@@ -12,6 +12,10 @@
           </span>
         </h2>
         <div class="chat-ws-mini-hud">
+          <span class="hud-chip" [title]="sseConnected ? 'SSE presencia activo' : 'SSE desconectado'">
+            <i data-feather="radio"></i>
+            {{ sseConnected ? 'SSE' : 'WS' }}
+          </span>
           <span class="hud-chip">
             <i data-feather="activity"></i>
             {{ wsLatencyMs !== null ? (wsLatencyMs + ' ms') : '—' }}
@@ -32,53 +36,89 @@
         </div>
 
         <div class="section-title d-flex justify-content-between align-items-center">
-          <span>Conexiones Activas ({{ filteredUsers.length }})</span>
+          <span>{{ activeChannelSegment === 'private' ? 'Pares Canal Privado MIAP' : 'Conexiones Activas' }} ({{ activeChannelSegment === 'private' ? filteredPrivatePeers.length : filteredUsers.length }})</span>
         </div>
-        <ul class="user-list">
-          @for (user of filteredUsers; track user.id) {
-            <li class="user-item"
-              [class.active]="activeUser && user.id === activeUser.id" (click)="selectUser(user)">
-              <div class="avatar-wrapper">
-                <div class="avatar-initials">
-                  {{ user.name.charAt(0) }}
-                </div>
-                <span class="status-indicator" [class.online]="user.status === 'online'"
-                [class.busy]="user.status === 'busy'"></span>
-              </div>
-              <div class="user-info">
-                <div class="user-name">
-                  {{ user.name }}
-                  @if (user.name === currentUserName) {
-                    <span class="badge badge-light-primary ml-25" style="font-size: 0.65rem;">Tú</span>
-                  }
-                </div>
-                <div class="user-status">{{ user.remote_addr || user.mac_address }}</div>
-              </div>
-            </li>
-          } @empty {
-            <li class="px-1 py-1 text-muted font-small-1">Sin conexiones activas</li>
-          }
-        </ul>
 
-        <div class="section-title d-flex justify-content-between align-items-center">
-          <span>Canales y Difusión</span>
-          <button type="button" class="btn btn-xs btn-primary py-0 px-1" (click)="openCampaignModal('all')" title="Enviar campaña masiva">
-            Masivo
-          </button>
-        </div>
-        <ul class="user-list">
-          @for (grp of groups; track grp.id) {
-            <li class="user-item" [class.active]="activeGroup?.id === grp.id" (click)="selectGroup(grp)">
-              <div class="avatar-wrapper">
-                <div class="avatar-group-icon">#</div>
-              </div>
-              <div class="user-info">
-                <div class="user-name">{{ grp.name }}</div>
-                <div class="user-status">{{ grp.desc }}</div>
-              </div>
-            </li>
-          }
-        </ul>
+        @if (activeChannelSegment === 'private') {
+          <ul class="user-list">
+            @for (peer of filteredPrivatePeers; track peer.login + peer.id) {
+              <li class="user-item"
+                [class.active]="activePrivatePeer && peer.login === activePrivatePeer.login"
+                (click)="selectPrivatePeer(peer)">
+                <div class="avatar-wrapper">
+                  <div class="avatar-initials">
+                    {{ (peer.displayName || peer.login).charAt(0) }}
+                  </div>
+                  <span class="status-indicator" [class.online]="peer.presence !== 'in_private_channel'" [class.busy]="peer.presence === 'in_private_channel'"></span>
+                </div>
+                <div class="user-info">
+                  <div class="user-name">
+                    {{ peer.displayName || peer.login }}
+                    <span class="badge badge-light-success ml-25" style="font-size: 0.6rem;">MIAP</span>
+                  </div>
+                  <div class="user-status">
+                    &#64;{{ peer.login }}
+                    @if (peer.transports?.length) {
+                      <span class="text-muted"> · {{ peer.transports.join('/') }}</span>
+                    }
+                  </div>
+                </div>
+              </li>
+            } @empty {
+              <li class="px-1 py-1 text-muted font-small-1">Sin pares MIAP disponibles</li>
+            }
+          </ul>
+        } @else {
+          <ul class="user-list">
+            @for (user of filteredUsers; track user.id) {
+              <li class="user-item"
+                [class.active]="activeUser && user.id === activeUser.id" (click)="selectUser(user)">
+                <div class="avatar-wrapper">
+                  <div class="avatar-initials">
+                    {{ user.name.charAt(0) }}
+                  </div>
+                  <span class="status-indicator" [class.online]="user.status === 'online'"
+                  [class.busy]="user.status === 'busy'"></span>
+                </div>
+                <div class="user-info">
+                  <div class="user-name">
+                    {{ user.name }}
+                    @if (user.name === currentUserName) {
+                      <span class="badge badge-light-primary ml-25" style="font-size: 0.65rem;">Tú</span>
+                    }
+                  </div>
+                  <div class="user-status">
+                    {{ user.remote_addr || user.mac_address }}
+                  </div>
+                </div>
+              </li>
+            } @empty {
+              <li class="px-1 py-1 text-muted font-small-1">Sin conexiones activas</li>
+            }
+          </ul>
+        }
+
+        @if (activeChannelSegment !== 'private') {
+          <div class="section-title d-flex justify-content-between align-items-center">
+            <span>Canales y Difusión</span>
+            <button type="button" class="btn btn-xs btn-primary py-0 px-1" (click)="openCampaignModal('all')" title="Enviar campaña masiva">
+              Masivo
+            </button>
+          </div>
+          <ul class="user-list">
+            @for (grp of groups; track grp.id) {
+              <li class="user-item" [class.active]="activeGroup?.id === grp.id" (click)="selectGroup(grp)">
+                <div class="avatar-wrapper">
+                  <div class="avatar-group-icon">#</div>
+                </div>
+                <div class="user-info">
+                  <div class="user-name">{{ grp.name }}</div>
+                  <div class="user-status">{{ grp.desc }}</div>
+                </div>
+              </li>
+            }
+          </ul>
+        }
       </div>
     </aside>
 
@@ -88,11 +128,13 @@
         @if (activeUser) {
           <div class="active-user-info">
             <h3>sandra-app://{{ activeUser.name }}</h3>
-            @if (encryptionActiveCtrl.value) {
-              <span class="encryption-status">
-                {{ activeUser.id }}
-              </span>
-            }
+            <span class="encryption-status" [class.miap-active]="activeChannelSegment === 'private' && isPrivateModeForActive()">
+              @if (activeChannelSegment === 'real') {
+                Canal Real Activo ({{ sseConnected ? 'SSE' : 'WS' }}) · {{ wsStatusLabel }}
+              } @else {
+                {{ miapBannerText() }}
+              }
+            </span>
           </div>
         } @else {
           <div class="active-user-info">
@@ -103,6 +145,16 @@
           </div>
         }
         <div class="header-actions">
+          @if (activeUser && !isPrivateModeForActive()) {
+            <button type="button" title="Iniciar canal privado MIAP 1.0" class="btn-miap-start" (click)="startPrivateChannel()">
+              <i data-feather="shield"></i>
+            </button>
+          }
+          @if (activeUser && isPrivateModeForActive()) {
+            <button type="button" title="Cerrar canal privado MIAP" class="btn-miap-stop" (click)="closePrivateChannel()">
+              <i data-feather="shield-off"></i>
+            </button>
+          }
           <button type="button" title="Difusión Masiva" (click)="openCampaignModal('all')">
             <i data-feather="radio"></i>
           </button>
@@ -113,14 +165,62 @@
         </div>
       </header>
 
-      <!-- Contenedor Mensajes -->
-      <section class="chat-messages" #scrollMe>
+      <!-- Barra de Segmentación Explícita: Canal Real Activo vs Canal Privado Seguro -->
+      <div class="channel-segment-bar">
+        <button
+          type="button"
+          class="segment-tab"
+          [class.active]="activeChannelSegment === 'real'"
+          (click)="switchChannelSegment('real')">
+          <span class="seg-dot" [class.online]="wsStatusTone === 'online' || sseConnected"></span>
+          <span>Canal Real Activo</span>
+          <span class="seg-proto">{{ sseConnected ? 'SSE / WS' : 'WebSocket' }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="segment-tab segment-private"
+          [class.active]="activeChannelSegment === 'private'"
+          (click)="switchChannelSegment('private')">
+          <i class="fa" [ngClass]="miapSnapshot?.state === 'active_e2ee' ? 'fa-lock' : 'fa-shield'"></i>
+          <span>Canal Privado Seguro</span>
+          <span class="seg-proto" [class.is-e2ee]="miapSnapshot?.state === 'active_e2ee'" [class.is-wait]="miapSnapshot?.state === 'awaiting_peer' || !!pendingMiapInvite">
+            @if (pendingMiapInvite) {
+              Invitación
+            } @else if (miapSnapshot?.state === 'active_e2ee') {
+              E2EE Activo
+            } @else if (miapSnapshot?.state === 'awaiting_peer') {
+              Esperando par
+            } @else {
+              MIAP 1.0
+            }
+          </span>
+        </button>
+      </div>
+
+      @if (pendingMiapInvite && activeChannelSegment === 'real') {
+        <div class="miap-invite-banner">
+          <div class="miap-invite-text">
+            <i data-feather="lock"></i>
+            <span>Solicitud de canal privado MIAP 1.0 de <strong>{{ pendingMiapInvite.from_name || pendingMiapInvite.from_login }}</strong> ({{ pendingMiapInvite.from_role || 'Operador' }})</span>
+          </div>
+          <div class="miap-invite-actions">
+            <button type="button" class="btn btn-sm btn-primary" (click)="acceptMiapInvite()">Aceptar en Canal Privado</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="rejectMiapInvite()">Rechazar</button>
+          </div>
+        </div>
+      }
+
+      <!-- SEGMENTO 1: CANAL REAL ACTIVO (WS / SSE REGULAR) -->
+      <div class="channel-segment-pane" [hidden]="activeChannelSegment !== 'real'">
+        <!-- Contenedor Mensajes -->
+        <section class="chat-messages" #scrollMe>
         @for (msg of messages; track msg) {
           <div class="message-wrapper" [class.sent]="msg.type === 'sent'"
-            [class.received]="msg.type === 'received'">
-            <div class="message-content" [class.console-type]="!msg.fileInfo">
+            [class.received]="msg.type === 'received'" [class.system]="msg.type === 'system' || msg.status === 'SEGURIDAD MIAP'">
+            <div class="message-content" [class.console-type]="!msg.fileInfo && !isSecretMessage(msg)">
               <!-- Texto normal -->
-              @if (!msg.fileInfo) {
+              @if (!msg.fileInfo && !isSecretMessage(msg)) {
                 <span class="typewriter-text">
                   {{ msg.displayedText || msg.text }}@if (msg.displayedText && msg.displayedText.length < msg.text.length) {
                   <span class="typing-cursor"
@@ -128,9 +228,35 @@
                 }
               </span>
             }
-            <!-- Tarjeta de Archivo Elegante -->
+            <!-- Secreto MIAP (enmascarado) -->
+            @if (isSecretMessage(msg)) {
+              <div class="secret-card">
+                <div class="secret-card-head">
+                  <i data-feather="key" class="mr-25"></i>
+                  <strong>{{ secretMeta(msg)?.label || 'Secreto protegido' }}</strong>
+                  <span class="secret-kind-pill">{{ secretMeta(msg)?.secretKind }}</span>
+                </div>
+                <div class="secret-card-body">
+                  @if (revealSecretId === msg.id) {
+                    <code class="secret-value revealed">{{ revealSecretValue }}</code>
+                  } @else {
+                    <code class="secret-value masked">••••••••••••••••••••</code>
+                  }
+                </div>
+                <div class="secret-card-actions">
+                  @if (revealSecretId === msg.id) {
+                    <button type="button" class="btn btn-xs btn-outline-secondary" (click)="hideRevealedSecret()">Ocultar</button>
+                  } @else {
+                    <button type="button" class="btn btn-xs btn-outline-primary" (click)="revealSecret(msg)">Revelar {{ secretMeta(msg)?.ttlRevealSec || 10 }}s</button>
+                  }
+                  <button type="button" class="btn btn-xs btn-outline-dark" (click)="copySecret(msg)">Copiar seguro</button>
+                </div>
+                <div class="secret-card-note">Cifrado MIAP E2EE · no persistido · copia con borrado automático</div>
+              </div>
+            }
+            <!-- Tarjeta de Archivo -->
             @if (msg.fileInfo) {
-              <div class="file-card">
+              <div class="file-card" [class.miap-file]="isMiapFileMessage(msg)">
                 <div class="file-icon-container">
                   <i [data-feather]="msg.fileInfo.icon" [inner]="true"></i>
                   <span class="file-badge">{{ msg.fileInfo.extension }}</span>
@@ -139,12 +265,12 @@
                   <div class="file-name">{{ msg.fileInfo.name }}</div>
                   <div class="file-meta">
                     <span class="file-size">{{ msg.fileInfo.size }}</span>
-                    <span class="file-action">Listo para descargar</span>
+                    <span class="file-action">{{ isMiapFileMessage(msg) ? 'Cifrado E2EE (FileBucket opaco)' : 'FileBucket' }}</span>
                   </div>
                 </div>
-                <div class="file-download-action">
+                <button type="button" class="file-download-action" title="Abrir / descargar" (click)="openMiapAttachment(msg)">
                   <i data-feather="download"></i>
-                </div>
+                </button>
               </div>
             }
           </div>
@@ -153,7 +279,6 @@
             @if (msg.status) {
               <span>[{{ msg.status }}]</span>
             }
-            <!-- Indicador de estado de envío para mensajes del Admin (Usando SVG directo para evitar duplicación) -->
             @if (msg.type === 'sent') {
               <span class="delivery-status">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
@@ -190,15 +315,37 @@
 
     <!-- Área de Entrada de Mensajes -->
     <div class="chat-input-container">
+      @if (isPrivateModeForActive() && showSecretComposer) {
+        <div class="secret-composer">
+          <div class="secret-composer-grid">
+            <input type="text" class="form-control form-control-sm" [formControl]="secretLabelCtrl" placeholder="Etiqueta (ej. Token servicio)" />
+            <select class="form-control form-control-sm" [formControl]="secretKindCtrl">
+              <option value="password">Contraseña</option>
+              <option value="token">Token</option>
+              <option value="key">Clave</option>
+              <option value="seed">Seed</option>
+            </select>
+            <input type="password" class="form-control form-control-sm" [formControl]="secretValueCtrl" placeholder="Secreto (no se persiste)" />
+            <input type="number" min="3" max="60" class="form-control form-control-sm" [formControl]="secretTtlCtrl" title="TTL revelado (s)" />
+            <input type="number" min="0" max="120" class="form-control form-control-sm" [formControl]="secretClipboardTtlCtrl" title="TTL clipboard (s)" />
+            <button type="button" class="btn btn-sm btn-primary" (click)="sendSecret()">Enviar secreto</button>
+          </div>
+          <small class="text-muted">Se envía cifrado (AES-256-GCM MIAP) y no se guarda en localStorage ni en logs.</small>
+        </div>
+      }
       <div class="input-wrapper">
-        <!-- Input de archivo oculto -->
         <input type="file" #fileInput style="display: none" (change)="handleFileUpload($event)">
 
-        <input type="text" [formControl]="newMessageCtrl" placeholder="Escriba un comando o mensaje..."
+        <input type="text" [formControl]="newMessageCtrl" [placeholder]="isPrivateModeForActive() ? 'Mensaje privado MIAP (E2EE, no persistido)...' : 'Escriba un comando o mensaje...'"
           (keyup.enter)="sendMessage()">
 
         <div class="action-icons">
-          <span class="action-icon" (click)="onAttach()" title="Adjuntar Documento">
+          @if (isPrivateModeForActive()) {
+            <span class="action-icon" (click)="toggleSecretComposer()" title="Enviar secreto cifrado">
+              <i data-feather="key"></i>
+            </span>
+          }
+          <span class="action-icon" (click)="onAttach()" [title]="isPrivateModeForActive() ? 'Adjuntar archivo cifrado MIAP (FileBucket opaco)' : 'Adjuntar Documento'">
             <i data-feather="paperclip"></i>
           </span>
           <span class="action-icon" (click)="sendMessage()" title="Enviar (Enter)">
@@ -207,6 +354,19 @@
         </div>
       </div>
     </div>
+      </div>
+
+      <!-- SEGMENTO 2: CANAL PRIVADO SEGURO (MIAP 1.0 E2EE) -->
+      <div class="channel-segment-pane" [hidden]="activeChannelSegment !== 'private'">
+        <app-miap-private-channel
+          [peer]="activePeer()"
+          [selfIdentity]="selfIdentity()"
+          [pendingInvite]="pendingMiapInvite"
+          (acceptInvite)="acceptMiapInvite()"
+          (rejectInvite)="rejectMiapInvite()"
+          (channelStateChange)="handlePrivateStateChange($event)">
+        </app-miap-private-channel>
+      </div>
   </main>
 
   <!-- Panel de Herramientas y Configuración -->
