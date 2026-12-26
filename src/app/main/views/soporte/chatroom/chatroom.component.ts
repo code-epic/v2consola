@@ -17,7 +17,7 @@ import { MiapSessionOrchestratorService } from './services/miap-session-orchestr
 import { ChatroomRichMessage, ConnectedPeer, MiapInviteSignal, MiapSessionSnapshot } from './models/miap-chatroom.models';
 import { MiapPrivateChannelComponent } from './components/miap-private-channel/miap-private-channel.component';
 
-declare var feather: any;
+import * as feather from 'feather-icons';
 
 interface Message {
     id: string;
